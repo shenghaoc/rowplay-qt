@@ -5,14 +5,22 @@ as static glTF. The files come from one bake of
 the MIT venue builders of rowplay at `011e830` (ADR 0005). They are vendored
 assets, and this repository has no generator for them (ADR 0020).
 
-The SkiErg files do not have the hills and the snowbanks of the bake.
-`assets/replay/authored/ski-environment.blend` supplies that scenery.
+The SkiErg files do not have the hills, the snowbanks and the trees of the
+bake. `assets/replay/authored/ski-environment.blend` supplies that
+scenery. They do not have the timing arch, the pavilions, the terrace and
+the floodlight poles and panels of the bake.
+`assets/replay/authored/ski-dressing.blend` supplies those. The SkiErg Low
+file thus has no instance group.
 
 The RowErg regatta basin of the bake is not here. The authored rowing
 assets (`rowing-environment.blend`, `rowing-dressing.blend` and the water)
 replaced every one of its nodes, so its files, its `water-sheen` maps and
 the five texture sets that only it used were removed. The last version is
 in git history at `7e60c6c`.
+
+The BikeErg files do not have the stands, the finish gantry, the scoreboard
+and the roof trusses of the bake. `assets/replay/authored/bike-dressing.blend`
+supplies those.
 
 ## Files
 

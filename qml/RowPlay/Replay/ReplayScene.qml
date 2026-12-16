@@ -97,22 +97,24 @@ Item {
     property var ghostGripNodes: ({})
     property var ghostBasketNodes: ({})
     // Gate hook: the live athlete and its equipment do not cast a shadow
-    // (Main.qml). The venue casts as before, thus the difference from the
+    // (GateHarness.qml). The venue casts as before, thus the difference from the
     // capture of before is the shadow of the athlete and the equipment only.
+    // The `shadowCasts` of the live athlete and equipment are bound to it.
     property bool athleteShadowSuppressed: false
-    onAthleteShadowSuppressedChanged: setLiveCasting(!athleteShadowSuppressed)
     // Gate hook: the instanced draws of the shown venue variant hidden
-    // (Main.qml).
+    // (GateHarness.qml).
     property bool venueInstancesSuppressed: false
     property var venueSuppressedModels: []
     onVenueInstancesSuppressedChanged: {
         if (venueInstancesSuppressed) {
-            let draws = venueInstanceDraws[Replay.sportIndex + "|" + Replay.effectiveQuality] || []
+            let item = shownVenue()
+            let groups = item ? item.venueGroups : ({})
             let hidden = []
-            for (let i = 0; i < draws.length; ++i) {
-                if (draws[i].model.visible) {
-                    draws[i].model.visible = false
-                    hidden.push(draws[i].model)
+            for (let name in groups) {
+                let model = groups[name].model
+                if (model.visible) {
+                    model.visible = false
+                    hidden.push(model)
                 }
             }
             venueSuppressedModels = hidden
@@ -172,9 +174,10 @@ Item {
     // the frame values that `placeLeaf7` used, for the blade-roll check. `p` is
     // the leaf's scene position with the hull roll.
     // The reflection roles of the BikeErg scene for the gate. Each model of
-    // the four hall tiers, the track, the athletes and the equipment must
-    // receive the light of the hall probe. Each visible model that moves
-    // (below `courseNode` and `ghostCourseNode`) must not be in its cube.
+    // the four hall tiers, the BikeErg dressing, the track, the athletes and
+    // the equipment must receive the light of the hall probe. Each visible
+    // model that moves (below `courseNode` and `ghostCourseNode`) must not be
+    // in its cube.
     // Returns `receivers=N movers=N faults=N`, then up to eight faults.
     function gateReflectionReport() {
         var faults = []
@@ -199,6 +202,7 @@ Item {
         var hall = [venueBikeLow, venueBikeMedium, venueBikeHigh, venueBikeUltra]
         for (let tier = 0; tier < hall.length; ++tier)
             walk(hall[tier], "venue" + tier, true, false)
+        walk(bikeDressing, "dressing", true, false)
         walk(bikeCourse, "track", true, false)
         var receivers = { athlete: athlete, rigs: rigs, rigsMirror: rigsMirror,
                           ghostAthlete: ghostAthlete, ghostRigs: ghostRigs,
@@ -369,7 +373,7 @@ Item {
         // filters the cube. Each model in the box with `receivesReflections`
         // takes its diffuse, specular and clearcoat light from the cube, in
         // place of image-based lighting. The lamps and the skylights have an
-        // emission (`styleVenueMaterial`), thus they are light sources of the
+        // emission (build.rs, `venue_qml::style_venue`), thus they are light sources of the
         // cube, with the surfaces in the key light and the clear colour.
         //
         // - The box is the hall: build.rs calculates it from the wall bays
@@ -555,6 +559,21 @@ Item {
                      && replayRoot.shows("environment")
             tier: Replay.effectiveQuality
         }
+        // The SkiErg structures and floodlights. They replace the arch, the
+        // pavilions, the terrace and the floodlights of the baked venue.
+        SkiDressing {
+            visible: Replay.sportIndex === 1 && Replay.loadState !== "error"
+                     && replayRoot.shows("dressing")
+            tier: Replay.effectiveQuality
+        }
+        // The BikeErg structures. They replace the stands, the finish gantry,
+        // the scoreboard and the roof trusses of the baked venue.
+        BikeDressing {
+            id: bikeDressing
+            visible: Replay.sportIndex === 2 && Replay.loadState !== "error"
+                     && replayRoot.shows("dressing")
+            tier: Replay.effectiveQuality
+        }
         // The banks, the woodland and the far bank of the rowing course.
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
@@ -619,46 +638,76 @@ Item {
         // balsam component is not reliably in the renderable scene
         // (docs/qt-bridges-notes.md). Only the variant of the sport and
         // effective tier is visible, thus a governor step changes the venue
-        // without a reload.
+        // without a reload. build.rs writes the shadow roles, the
+        // instancing and the materials into each variant. The scene sets
+        // only the scheme, the bench's casters and the tier's normal maps.
         Node {
             id: venueRoot
             visible: replayRoot.shows("venue")
 
             VenueSkiLow {
+                id: venueSkiLow
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 1
                          && Replay.effectiveQuality === 0
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
             VenueSkiMedium {
+                id: venueSkiMedium
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 1
                          && Replay.effectiveQuality === 1
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
             VenueSkiHigh {
+                id: venueSkiHigh
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 1
                          && Replay.effectiveQuality === 2
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
             VenueSkiUltra {
+                id: venueSkiUltra
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 1
                          && Replay.effectiveQuality === 3
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
             VenueBikeLow {
                 id: venueBikeLow
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 0
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
             VenueBikeMedium {
                 id: venueBikeMedium
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 1
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
             VenueBikeHigh {
                 id: venueBikeHigh
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 2
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
             VenueBikeUltra {
                 id: venueBikeUltra
                 visible: Replay.loadState !== "error" && Replay.sportIndex === 2
                          && Replay.effectiveQuality === 3
+                venueDark: Replay.schemeDark
+                venueCasters: replayRoot.venueCasters
+                venueNormalMaps: replayRoot.venueNormalMaps
             }
         }
 
@@ -667,9 +716,16 @@ Item {
             Node {
                 id: rigGroup
 
+                // The shadow roles (build.rs binds each Model to them): the
+                // live equipment only casts, the live athlete casts and
+                // receives, and the ghost does neither. The gate can stop
+                // the live casting (`athleteShadowSuppressed`). The SkiPole
+                // keeps Qt's default, both.
                 Rigs {
                     id: rigs
                     visible: Replay.loadState !== "error"
+                    shadowCasts: !replayRoot.athleteShadowSuppressed
+                    shadowReceives: false
 
                     // The values copy `MaterialRole::spec()`
                     // (`validateMaterials`).
@@ -687,6 +743,8 @@ Item {
                 Rigs {
                     id: rigsMirror
                     visible: Replay.loadState !== "error"
+                    shadowCasts: !replayRoot.athleteShadowSuppressed
+                    shadowReceives: false
                 }
 
                 // The authored shell and sculls, with the names and roles of
@@ -695,10 +753,14 @@ Item {
                 RowingRig {
                     id: rowingRig
                     visible: Replay.loadState !== "error"
+                    shadowCasts: !replayRoot.athleteShadowSuppressed
+                    shadowReceives: false
                 }
                 RowingRig {
                     id: rowingRigMirror
                     visible: Replay.loadState !== "error"
+                    shadowCasts: !replayRoot.athleteShadowSuppressed
+                    shadowReceives: false
                 }
 
                 // The authored SkiErg pole, with the names and roles of the V3
@@ -726,6 +788,8 @@ Item {
                     eyeColor: Theme.replayEye
                     faceDetailColor: Theme.replayFaceDetail
                     sport: Replay.sportIndex
+                    shadowCasts: !replayRoot.athleteShadowSuppressed
+                    lodBias: replayRoot.gateAthleteFull ? 0 : replayRoot.athleteLodBias
                     visible: Replay.loadState !== "error"
                              && replayRoot.shows("athlete")
                 }
@@ -740,6 +804,8 @@ Item {
                 Rigs {
                     id: ghostRigs
                     visible: Replay.hasGhost && Replay.loadState !== "error"
+                    shadowCasts: false
+                    shadowReceives: false
 
                     // The ghost equipment has 45 % opacity
                     // (`materialSpecs.ghostOpacity`).
@@ -754,14 +820,20 @@ Item {
                 Rigs {
                     id: ghostRigsMirror
                     visible: Replay.hasGhost && Replay.loadState !== "error"
+                    shadowCasts: false
+                    shadowReceives: false
                 }
                 RowingRig {
                     id: ghostRowingRig
                     visible: Replay.hasGhost && Replay.loadState !== "error"
+                    shadowCasts: false
+                    shadowReceives: false
                 }
                 RowingRig {
                     id: ghostRowingRigMirror
                     visible: Replay.hasGhost && Replay.loadState !== "error"
+                    shadowCasts: false
+                    shadowReceives: false
                     // The mirrored winding of the left ghost blade (see
                     // `walkRigs`).
                     PrincipledMaterial { id: gMatPaintedMirror; baseColor: Replay.ghostPaint; metalness: 0.05; roughness: 0.35; opacity: 0.45; alphaMode: PrincipledMaterial.Blend; cullMode: Material.FrontFaceCulling }
@@ -794,6 +866,9 @@ Item {
                     faceDetailColor: Theme.replayFaceDetail
                     sport: Replay.sportIndex
                     ghost: true
+                    shadowCasts: false
+                    shadowReceives: false
+                    lodBias: replayRoot.gateGhostFull ? 0 : replayRoot.athleteLodBias
                     visible: Replay.hasGhost && Replay.loadState !== "error"
                              && replayRoot.shows("athlete")
                 }
@@ -1521,52 +1596,21 @@ Item {
         trace("materials.validate.end", "valid=" + materialsValid)
         if (!materialsValid) return
         applySceneRules()
-        // The shadow roles: the live athlete casts and receives, the live equipment only casts, the ghost
-        // does not cast or receive.
-        setLiveCasting(!athleteShadowSuppressed)
-        setShadowRoles(ghostAthlete, false, false)
-        setShadowRoles(ghostRigs, false, false)
-        setShadowRoles(ghostRigsMirror, false, false)
-        setShadowRoles(ghostRowingRig, false, false)
-        setShadowRoles(ghostRowingRigMirror, false, false)
-        setLodBias(athlete, athleteLodBias)
-        setLodBias(ghostAthlete, athleteLodBias)
         syncVenue()
         Replay.reportReady()
         trace("setup.end", "sport=" + traceSport())
     }
 
-    function setLiveCasting(casts) {
-        setShadowRoles(athlete, casts, true)
-        setShadowRoles(rigs, casts, false)
-        setShadowRoles(rigsMirror, casts, false)
-        setShadowRoles(rowingRig, casts, false)
-        setShadowRoles(rowingRigMirror, casts, false)
-    }
-
-    function setShadowRoles(node, casts, receives) {
-        if (!node) return
-        if (node.castsShadows !== undefined) {
-            node.castsShadows = casts
-            node.receivesShadows = receives
-        }
-        var ch = node.children
-        for (let i = 0; ch && i < ch.length; ++i) setShadowRoles(ch[i], casts, receives)
-    }
-
     // The athlete meshes have automatic levels of detail (build.rs). Qt
     // selects one level for each view from the size of the model on the
     // screen. A bias below 1 keeps more detail, and 0 draws the full mesh.
-    // The bias is on the Models, thus the scene camera and the mirror camera
-    // both use it (docs/qt-bridges-notes.md).
+    // The bias is on the Models (build.rs binds them to the root's
+    // `lodBias`), thus the scene camera and the mirror camera both use it
+    // (docs/qt-bridges-notes.md).
     readonly property real athleteLodBias: 0.25
-    function setLodBias(node, bias) {
-        if (!node) return
-        if (node.levelOfDetailBias !== undefined)
-            node.levelOfDetailBias = bias
-        var ch = node.children
-        for (let i = 0; ch && i < ch.length; ++i) setLodBias(ch[i], bias)
-    }
+    // Gate hooks: the athlete or the ghost at full detail.
+    property bool gateAthleteFull: false
+    property bool gateGhostFull: false
 
     // The close-up lens for the captures of the athlete. Its camera bias is
     // 0, thus it draws the full meshes. At 2.4 m, the Model bias alone still
@@ -1582,8 +1626,8 @@ Item {
     property bool gateRenderStats: false
     function gateLodDraw(athleteFull, ghostFull) {
         gateRenderStats = true
-        setLodBias(athlete, athleteFull ? 0 : athleteLodBias)
-        setLodBias(ghostAthlete, ghostFull ? 0 : athleteLodBias)
+        gateAthleteFull = athleteFull
+        gateGhostFull = ghostFull
     }
     function gateRedraw() {
         sceneView.update()
@@ -1870,44 +1914,44 @@ Item {
                     sets.length > 0 ? sets.join(",") : "(none)")
     }
 
-    // The venue of the SkiErg and the BikeErg. Each variant is walked one
-    // time, on its first show. Its materials get the scheme's colour and the
-    // tier's textures from `venueMaterials`, and each instance group gets its
-    // `FileInstancing` table from `venueGroups` (build.rs). The rower has no
-    // venue.
-    // The styled materials, by variant and name, for a scheme change.
-    property var venueMaterials: ({})
-    property var venueTextureCache: ({})
-    property var venueWalked: ({})
-    // The instanced models of each variant, for the draw inventory.
-    property var venueInstanceDraws: ({})
-    property bool venueSchemeCached: false
-    // The normal-map flag of the tier, read one time for each walk.
-    property bool venueNormalMaps: false
+    // The venue of the SkiErg and the BikeErg. build.rs declares in each
+    // variant what the scene used to set by walking it
+    // (`venue_qml::style_venue`). On its first show, the scene logs the
+    // inventory of each variant and checks its draws. The rower has no venue.
+    //
+    // The level of the venue casters (`VenueCasters::level`): the replay
+    // bench can select a subset.
+    readonly property int venueCasters: Replay.venueCasters()
+    // The tier's normal maps.
+    readonly property bool venueNormalMaps: !!(Replay.tierSettings && Replay.tierSettings.normalMaps)
+    property var venueChecked: ({})
+    // The variants of the SkiErg, by tier.
+    readonly property var skiVenues: [venueSkiLow, venueSkiMedium, venueSkiHigh, venueSkiUltra]
+    // The variants of each sport, by tier. The rower has none.
+    readonly property var venueVariants: [
+        [],
+        skiVenues,
+        [venueBikeLow, venueBikeMedium, venueBikeHigh, venueBikeUltra]
+    ]
+
+    // The variant of the sport and effective tier, or null for the rower.
+    function shownVenue() {
+        return venueVariants[Replay.sportIndex][Replay.effectiveQuality] || null
+    }
 
     function syncVenue() {
-        // Before each return, thus a scheme change on the rower or during a
-        // load also colours the walked venues.
-        if (venueSchemeCached !== Replay.schemeDark) {
-            venueSchemeCached = Replay.schemeDark
-            retintVenue()
-        }
         if (Replay.loadState !== "ready" || Replay.sportIndex === 0) return
-        var key = Replay.sportIndex + "|" + Replay.effectiveQuality
-        if (venueWalked[key] === true) return
-        venueWalked[key] = true
-        var tiers = Replay.tierSettings
-        venueNormalMaps = !!(tiers && tiers.normalMaps)
-        // The 8 variants are in `venueRoot` in declaration order: sport (the
-        // SkiErg, then the BikeErg), then tier.
-        let item = venueRoot.children[(Replay.sportIndex - 1) * 4 + Replay.effectiveQuality]
-        if (!item || item.venueMaterials === undefined) {
+        let key = Replay.sportIndex + "|" + Replay.effectiveQuality
+        if (venueChecked[key] === true) return
+        venueChecked[key] = true
+        let item = shownVenue()
+        if (!item) {
             failVenue("no static component for " + key)
             return
         }
-        trace("venue.walk.begin", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
-        applyVenue(item, key)
-        trace("venue.walk.end", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
+        trace("venue.check.begin", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
+        logVenue(item)
+        trace("venue.check.end", "sport=" + traceSport() + " tier=" + Replay.effectiveQuality)
     }
 
     function failVenue(reason) {
@@ -1916,139 +1960,44 @@ Item {
         Replay.reportError("venue load failed: " + reason)
     }
 
-    function venueBaseColor(entry) {
-        return Replay.schemeDark ? entry.dark : entry.light
-    }
-
-    // Styles one material one time for each variant. Returns the number of
-    // texture bindings.
-    function styleVenueMaterial(item, key, material) {
-        var name = material.objectName
-        if (venueMaterials[key + "|" + name] !== undefined) return 0
-        var spec = item.venueMaterials[name]
-        if (spec === undefined) {
-            failVenue("no data for material " + name)
-            return 0
-        }
-        var entry = { material: material, name: name, light: spec.light, dark: spec.dark,
-                      emission: spec.emission }
-        venueMaterials[key + "|" + name] = entry
-        if (spec.emission !== undefined) {
-            // A light source of the hall (`hall::lamp_emission`). An
-            // unlit material draws only its base colour, which cannot be
-            // more than 1. Thus the material is lit, black and without a
-            // specular term, and its colour is its emission. The glow panel
-            // of a lamp points up in the bake, thus the material draws the
-            // two sides.
-            material.lighting = PrincipledMaterial.FragmentLighting
-            material.baseColor = "black"
-            material.specularAmount = 0
-            material.cullMode = Material.NoCulling
-        }
-        paintVenueMaterial(entry)
-        // The roughness of a tier without the roughness map of Ultra
-        // (build.rs).
-        if (spec.roughness !== undefined) material.roughness = spec.roughness
-        if (spec.vertexColors) material.vertexColorsEnabled = true
-        return bindVenueTextures(material, spec)
-    }
-
-    // The variant's data has only the bindings of its tier: none at Low,
-    // procedural at Medium, sets at High, normals also at Ultra. The UV repeat
-    // is in the GLB's UVs, thus the textures must repeat. The data uses the
-    // three.js slot names, and Qt's slot for `map` is `baseColorMap`.
-    function bindVenueTextures(material, spec) {
-        var textures = spec.textures
-        if (!textures) return 0
-        var bindings = 0
-        for (let slot in textures) {
-            if (slot === "normalMap" && !venueNormalMaps) continue
-            let source = textures[slot]
-            let texture = venueTextureCache[source]
-            if (texture === undefined) {
-                texture = Qt.createQmlObject(
-                    "import QtQuick3D; Texture { tilingModeHorizontal: Texture.Repeat; tilingModeVertical: Texture.Repeat }",
-                    venueRoot, "venueTexture") as Texture
-                texture.source = source
-                venueTextureCache[source] = texture
-            }
-            material[slot === "map" ? "baseColorMap" : slot] = texture
-            if (slot === "normalMap" && spec.normalStrength !== undefined)
-                material.normalStrength = spec.normalStrength
-            bindings += 1
-        }
-        return bindings
-    }
-
-    function walkVenue(item, key, node) {
-        var children = node.children
-        var applied = 0
-        for (let i = 0; children && i < children.length; ++i) {
-            let child = children[i]
-            if (child.instancing !== undefined && child.source !== undefined) {
-                let shadowFlags = Replay.venueShadowFlags(child.objectName)
-                child.castsShadows = (shadowFlags & 1) !== 0
-                child.receivesShadows = (shadowFlags & 2) !== 0
-                let offsetY = Replay.venueOffsetY(child.objectName)
-                // Added to the node's own height. The walk runs one time.
-                if (offsetY !== 0) child.y += offsetY
-                let group = item.venueGroups[child.objectName]
-                if (group !== undefined) {
-                    // The archetype is at identity, because the baker
-                    // multiplied the group transform into the instance records.
-                    child.instancing = group.instancing
-                    venueInstanceDraws[key].push({ name: child.objectName, model: child,
-                                                   group: group })
-                }
-                for (let m = 0; m < child.materials.length; ++m)
-                    applied += styleVenueMaterial(item, key, child.materials[m])
-            }
-            applied += walkVenue(item, key, child)
-        }
-        return applied
-    }
-
-    function applyVenue(item, key) {
-        venueInstanceDraws[key] = []
-        var applied = walkVenue(item, key, item)
-        var groupCount = 0
-        var instances = 0
+    function logVenue(item) {
+        let groupCount = 0
+        let instances = 0
         for (let name in item.venueGroups) {
             groupCount += 1
             instances += item.venueGroups[name].instances
         }
-        var sportTag = ["row", "ski", "bike"][Replay.sportIndex]
+        let sportTag = ["row", "ski", "bike"][Replay.sportIndex]
         console.log("replay venue " + sportTag + ":", item.venueNodes, "nodes,",
                     groupCount, "instanced groups,", instances, "instances,",
-                    Object.keys(item.venueMaterials).length, "materials")
-        var tierTag = ["low", "medium", "high", "ultra"][Replay.effectiveQuality] || "medium"
+                    item.venueMaterialCount, "materials")
+        // The texture bindings of the tier: none at Low, procedural at
+        // Medium, sets at High, normals also at Ultra. The normal maps count
+        // only where the tier turns them on.
+        let tierTag = ["low", "medium", "high", "ultra"][Replay.effectiveQuality] || "medium"
         console.log("replay venue " + sportTag + " textures " + tierTag + ":",
-                    applied)
-        logVenueDraws(item, key, sportTag, tierTag)
+                    item.venueTextureBindings
+                    + (item.venueNormalMaps ? item.venueNormalBindings : 0))
+        logVenueDraws(item, sportTag, tierTag)
     }
 
     // The draw inventory of the venue. Each instance group is drawn (visible up
-    // to the variant root) or broken, which fails the venue. The walk does not read
-    // the visibility of the variant root, because its binding is possibly not
-    // updated in this notification.
-    function logVenueDraws(item, key, sportTag, tierTag) {
-        var draws = venueInstanceDraws[key] || []
-        var found = {}
+    // to the variant root, with its table) or broken, which fails the venue.
+    // The check does not read the visibility of the variant root, because its
+    // binding is possibly not updated in this notification.
+    function logVenueDraws(item, sportTag, tierTag) {
         let shown = [0, 0], broken = []
-        for (let d = 0; d < draws.length; ++d) {
-            let draw = draws[d]
-            found[draw.name] = true
-            let node = draw.model
+        for (let name in item.venueGroups) {
+            let group = item.venueGroups[name]
+            let node = group.model
             while (node && node !== item && node.visible) node = node.parent
-            if (node === item) {
+            if (node === item && group.model.instancing === group.instancing) {
                 shown[0] += 1
-                shown[1] += draw.group.instances
+                shown[1] += group.instances
             } else {
-                broken.push(draw.name)
+                broken.push(name)
             }
         }
-        for (let name in item.venueGroups)
-            if (found[name] !== true) broken.push(name)
         console.log("replay venue " + sportTag + " draws " + tierTag + ":",
                     shown[0], "instanced groups,", shown[1], "instances drawn;",
                     broken.length, "broken")
@@ -2056,42 +2005,24 @@ Item {
             failVenue("instance groups not drawn: " + broken.join(", "))
     }
 
-    // The gate's check of the SkiErg materials against the current scheme.
-    // `two-tone` counts the materials whose two colours differ.
+    // The gate's check of the SkiErg materials against the current scheme:
+    // the colour that each generated material has now, against the colour of
+    // the scheme in the variant's `venueMaterials`. `two-tone` counts the
+    // materials whose two colours differ. The SkiErg has no light source.
     function gateVenueSchemeReport() {
         let total = 0, stale = 0, twoTone = 0
-        for (let key in venueMaterials) {
-            if (!key.startsWith("1|")) continue
-            let entry = venueMaterials[key]
-            total += 1
-            if (!Qt.colorEqual(entry.material.baseColor, venueBaseColor(entry))) stale += 1
-            if (!Qt.colorEqual(entry.light, entry.dark)) twoTone += 1
+        for (let tier = 0; tier < skiVenues.length; ++tier) {
+            let entries = skiVenues[tier].venueMaterials
+            for (let i = 0; i < entries.length; ++i) {
+                let entry = entries[i]
+                if (entry.emits) continue
+                total += 1
+                let expected = Replay.schemeDark ? entry.dark : entry.light
+                if (!Qt.colorEqual(entry.material.baseColor, expected)) stale += 1
+                if (!Qt.colorEqual(entry.light, entry.dark)) twoTone += 1
+            }
         }
         return total + " materials, " + twoTone + " two-tone, " + stale + " stale"
-    }
-
-    // A scheme change colours the styled materials again, without a walk.
-    function retintVenue() {
-        for (let key in venueMaterials) {
-            let entry = venueMaterials[key]
-            paintVenueMaterial(entry)
-        }
-    }
-
-    // Gives a styled material the colour of the scheme: its base colour, or
-    // its emission for a light source of the hall. `emissiveFactor` is
-    // linear, thus the function decodes the sRGB colour.
-    function paintVenueMaterial(entry) {
-        var colour = Qt.color(venueBaseColor(entry))
-        if (entry.emission === undefined) {
-            entry.material.baseColor = colour
-            return
-        }
-        function linear(c) {
-            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-        }
-        entry.material.emissiveFactor = Qt.vector3d(linear(colour.r), linear(colour.g),
-                                                    linear(colour.b)).times(entry.emission)
     }
 
     // Walks one `Rigs` component: assigns materials, shows nodes by sport,

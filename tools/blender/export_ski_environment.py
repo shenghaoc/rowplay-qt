@@ -13,27 +13,49 @@ for each tier, with the meshes `environment:ski:terrain-<tier>` and
 `environment:ski:drifts-<tier>`. The rules of a mesh and the axes of the
 export are those of `export_environment.py`.
 
+`ski-tree-variants` holds the conifer variants, and `ski-forest-<tier>`
+holds the trees that the tier adds, as linked duplicates of a variant. The
+script writes the variants to the GLB and the trees to
+`instances/ski-forest-<variant>.xml`. `validate_forest` examines each tree
+on the terrain triangles of the exported GLB (`exported_grounds`), not on
+the quads of the source. A tree keeps 1 m from the structures of the venue
+files and from the structures and the floodlights of the SkiErg dressing,
+read from the exported `ski-dressing.glb` and its floodlight table, each at
+the tiers that show it.
+
 The course comes from `rowplay_viewmodel::replay::piste`
 (`environment_contract`). `cargo xtask blender` gives it to `build_all.py`
 as `--ski-course`, thus this script has no copy of the course dimensions.
 """
 
 import hashlib
+import json
 import math
 from pathlib import Path
+import re
+import shutil
+import struct
+import tempfile
 
 import bpy
+from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
+from common import instance_table
 from export_environment import (TIERS, ContractError, _above_within, _check_ground, _check_mesh, _triangles,
-                                export)
+                                export, instance_entry)
 
 PARTS = ("terrain", "drifts")
+VARIANTS = ("spruce", "fir", "young-spruce")
 PREFIX = "environment:ski:"
 
 # The triangles of each part at each tier (docs/assets.md).
 BUDGET = {
     "terrain": {"low": 1_200, "medium": 3_200, "high": 7_000, "ultra": 12_000},
     "drifts": {"low": 500, "medium": 1_200, "high": 2_400, "ultra": 4_000},
+    "variant": 400,
+    "instances": {"low": 60, "medium": 140, "high": 220, "ultra": 300},
+    "drawn": {"low": 15_000, "medium": 35_000, "high": 55_000, "ultra": 75_000},
 }
 # The drifts lie in this band outside the snow edge of the course, in metres.
 DRIFT_BAND = 6.0
@@ -43,6 +65,26 @@ GATE_CLEARANCE = 0.5
 # of the venue is at 0, and the snow plain of the scene is at -0.02
 # (ReplayScene.qml). Thus the scene shows no edge.
 EDGE_MAX = -0.03
+# The snow plain of the scene (ReplayScene.qml), beyond the terrain.
+PLAIN = -0.02
+# A tree stands with its base at or below the ground, and no deeper than this.
+SINK_MAX = 0.8
+# A tree is this far outside the drift band of the course, in metres.
+FOREST_CLEARANCE = 8.0
+# A tree is this far from the footprint of a structure of the venue or of the
+# SkiErg dressing, in metres.
+STRUCTURE_CLEARANCE = 1.0
+# The SkiErg dressing that the forest keeps away from (`export_ski_dressing.py`
+# writes them): the GLB, whose meshes are the structures and the floodlight,
+# and the table of the floodlight placements, with the tier that shows each.
+DRESSING_GLB = "ski-dressing.glb"
+DRESSING_FLOODLIGHT = "instances/ski-dressing-floodlight.xml"
+DRESSING_PREFIX = "dressing:ski:"
+# A venue node lower than this, in metres, is a mark on the snow.
+FLAT = 0.05
+# The venue files of each tier (assets/replay/venues). The instance groups
+# of the venue are read from the contract, the other nodes from the GLB.
+VENUE = "venues/rowplay-venue-skierg-{tier}"
 
 
 def _open_edge_vertices(mesh):
@@ -61,15 +103,263 @@ def _gate_centres(course, tier):
             for angle in course["gates"][tier]]
 
 
+def _glb_json(path):
+    data = Path(path).read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    return json.loads(data[20:20 + size])
+
+
+def glb_triangles(path, name):
+    """Returns the triangles of a mesh of a GLB, each as three points in
+    Blender axes. The components are the 32-bit floats of the file."""
+    data = Path(path).read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + size])
+    binary = 20 + size + 8
+
+    def read(accessor, code, width):
+        a = doc["accessors"][accessor]
+        view = doc["bufferViews"][a["bufferView"]]
+        start = binary + view.get("byteOffset", 0) + a.get("byteOffset", 0)
+        values = struct.unpack_from(f"<{a['count'] * width}{code}", data, start)
+        return [values[i:i + width] for i in range(0, len(values), width)]
+
+    mesh = next((m for m in doc["meshes"] if m.get("name") == name), None)
+    if mesh is None:
+        raise ContractError(f"{Path(path).name} has no mesh {name}")
+    triangles = []
+    for primitive in mesh["primitives"]:
+        if primitive.get("mode", 4) != 4 or "indices" not in primitive:
+            raise ContractError(f"{name} of {Path(path).name} is not an indexed triangle list")
+        # glTF is Y-up: (x, y, z) there is (x, -z, y) in Blender.
+        points = [(x, -z, y) for x, y, z in read(primitive["attributes"]["POSITION"], "f", 3)]
+        code = {5121: "B", 5123: "H", 5125: "I"}[doc["accessors"][primitive["indices"]]["componentType"]]
+        indices = [i for (i,) in read(primitive["indices"], code, 1)]
+        triangles += [tuple(points[i] for i in indices[at:at + 3]) for at in range(0, len(indices), 3)]
+    return triangles
+
+
+def exported_grounds(glb):
+    """Returns the ground of each tier as a BVH of the terrain triangles
+    that `glb` holds, in Blender axes.
+
+    The scene draws these triangles. The glTF export divides each quad of
+    the source along one diagonal, and `BVHTree.FromPolygons` can divide a
+    quad that is not flat along the other diagonal. Thus a BVH of the quads
+    gives a different height between the two diagonals. `glb` must be the
+    export of the open file: the triangles of each terrain are compared
+    with the triangles of its mesh (`loop_triangles`), and a difference is a
+    ContractError."""
+    grounds = []
+    for tier in TIERS:
+        name = f"{PREFIX}terrain-{tier}"
+        triangles = glb_triangles(glb, name)
+        # From the mesh data: a collection of a tier can be hidden in the file.
+        mesh = bpy.data.objects[name].data
+        mesh.calc_loop_triangles()
+        single = [struct.unpack("<3f", struct.pack("<3f", *v.co)) for v in mesh.vertices]
+        source = sorted(tuple(sorted(single[i] for i in t.vertices)) for t in mesh.loop_triangles)
+        if sorted(tuple(sorted(t)) for t in triangles) != source:
+            raise ContractError(f"the triangles of {name} in {Path(glb).name} are not the triangles of the open "
+                                "file; export the environment again (cargo xtask blender ski-environment)")
+        points = [p for t in triangles for p in t]
+        grounds.append(BVHTree.FromPolygons(points, [(i, i + 1, i + 2) for i in range(0, len(points), 3)]))
+    return grounds
+
+
+def _venue_footprints(assets, tier):
+    """Returns the footprints of the structures of the venue of a tier, as
+    (x0, z0, x1, z1) in Qt axes: the box of each mesh node and of each
+    instance of a group. A node whose box holds the centre (the ground, the
+    horizon rings) or that is flat (a mark on the snow) is not a structure."""
+    stem = assets / VENUE.format(tier=tier)
+    doc = _glb_json(stem.with_suffix(".glb"))
+    groups = json.loads(stem.with_suffix(".json").read_text(encoding="utf-8"))["instancing"]
+
+    def local(node):
+        t, r, s = node.get("translation", (0, 0, 0)), node.get("rotation", (0, 0, 0, 1)), node.get("scale", (1, 1, 1))
+        return Matrix.LocRotScale(Vector(t), Quaternion((r[3], r[0], r[1], r[2])), Vector(s))
+
+    def box(mesh, matrix):
+        lo, hi = [math.inf] * 3, [-math.inf] * 3
+        for primitive in doc["meshes"][mesh]["primitives"]:
+            a = doc["accessors"][primitive["attributes"]["POSITION"]]
+            lo = [min(u, v) for u, v in zip(lo, a["min"])]
+            hi = [max(u, v) for u, v in zip(hi, a["max"])]
+        corners = [matrix @ Vector((x, y, z)) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
+        if max(c.y for c in corners) - min(c.y for c in corners) < FLAT:
+            return None
+        return (min(c.x for c in corners), min(c.z for c in corners),
+                max(c.x for c in corners), max(c.z for c in corners))
+
+    found = []
+    parents = {c: i for i, n in enumerate(doc["nodes"]) for c in n.get("children", [])}
+    for index, node in enumerate(doc["nodes"]):
+        if "mesh" not in node:
+            continue
+        name = node.get("name", "")
+        if name in groups:
+            for row in groups[name]:
+                q, s = row.get("q", (0, 0, 0, 1)), row.get("s", (1, 1, 1))
+                found.append((name, box(node["mesh"], Matrix.LocRotScale(
+                    Vector(row["p"]), Quaternion((q[3], q[0], q[1], q[2])), Vector(s)))))
+            continue
+        matrix, at = local(node), index
+        while at in parents:
+            at = parents[at]
+            matrix = local(doc["nodes"][at]) @ matrix
+        found.append((name, box(node["mesh"], matrix)))
+    return [(name, b) for name, b in found if b and not (b[0] <= 0.0 <= b[2] and b[1] <= 0.0 <= b[3])]
+
+
+def _dressing_shapes(authored):
+    """Returns the structures and the floodlights of the SkiErg dressing as
+    (name, first tier, triangles in plan), the plan in Blender axes (x, y).
+
+    The structures come from the triangles of the exported
+    `ski-dressing.glb`, shown at every tier. Each floodlight is the mesh of
+    the variant, placed by a row of its table (`yaw` about +Z, `scale`),
+    shown from the tier of the row. The dressing exporter reads the ground
+    of `ski-environment.glb`, and this check reads the dressing: export the
+    dressing first when a structure or a floodlight moves, then the
+    environment."""
+    glb, table = Path(authored) / DRESSING_GLB, Path(authored) / DRESSING_FLOODLIGHT
+    if not glb.is_file() or not table.is_file():
+        raise ContractError(f"the forest keeps away from the SkiErg dressing: {glb.name} and {table.name} "
+                            f"are missing (cargo xtask blender ski-dressing)")
+    doc = _glb_json(glb)
+    shapes = []
+    for mesh in doc["meshes"]:
+        name = mesh.get("name", "")
+        triangles = [tuple((x, y) for x, y, _ in t) for t in glb_triangles(glb, name)]
+        if name == DRESSING_PREFIX + "floodlight":
+            for row in re.finditer(r"<Instance ([^>]*)/>", table.read_text(encoding="utf-8")):
+                a = dict(re.findall(r'(\w+)="([^"]*)"', row.group(1)))
+                px, _, pz = (float(v) for v in a["position"].split())
+                yaw = math.radians(float(a["eulerRotation"].split()[1]))
+                scale = float(a["scale"].split()[0])
+                c, d = math.cos(yaw) * scale, math.sin(yaw) * scale
+                placed = [tuple((px + c * x - d * y, -pz + d * x + c * y) for x, y in t) for t in triangles]
+                shapes.append((f"floodlight at ({px:g}, {pz:g})", int(a.get("tier", 0)), placed))
+        else:
+            shapes.append((name, 0, triangles))
+    return shapes
+
+
+def _plan_distance(triangles, x, y):
+    """The distance in plan from a point to the nearest of `triangles`, 0
+    inside one."""
+    best = math.inf
+    for a, b, c in triangles:
+        inside = []
+        for (ax, ay), (bx, by) in ((a, b), (b, c), (c, a)):
+            ex, ey = bx - ax, by - ay
+            length = ex * ex + ey * ey
+            t = 0.0 if length == 0.0 else max(0.0, min(1.0, ((x - ax) * ex + (y - ay) * ey) / length))
+            best = min(best, math.hypot(x - ax - t * ex, y - ay - t * ey))
+            inside.append(ex * (y - ay) - ey * (x - ax))
+        if all(v >= 0.0 for v in inside) or all(v <= 0.0 for v in inside):
+            return 0.0
+    return best
+
+
+def _outside(footprint, x, z, margin):
+    x0, z0, x1, z1 = footprint
+    return math.hypot(max(x0 - x, 0.0, x - x1), max(z0 - z, 0.0, z - z1)) >= margin
+
+
+def _ground(bvh, x, z):
+    """The height of the ground at a point (Qt axes): the terrain or the plain."""
+    hit = bvh.ray_cast(Vector((x, -z, 500.0)), Vector((0.0, 0.0, -1.0)))
+    return PLAIN if hit[0] is None else max(PLAIN, hit[0].z)
+
+
+def validate_variants(problems):
+    """Examines the conifer variants. Returns the objects and their triangle
+    counts, or None."""
+    variants = {o.name: o for o in bpy.data.collections["ski-tree-variants"].objects}
+    if set(variants) != {PREFIX + v for v in VARIANTS}:
+        problems.append(f"ski-tree-variants holds {sorted(variants)}, expected {[PREFIX + v for v in VARIANTS]}")
+        return None
+    triangles = {}
+    for name, obj in variants.items():
+        _check_mesh(obj, problems)
+        if obj.type == "MESH":
+            triangles[name] = _triangles(obj)
+            if triangles[name] > BUDGET["variant"]:
+                problems.append(f"{name}: {triangles[name]} triangles over its budget of {BUDGET['variant']}")
+    return None if problems else {"variants": variants, "triangles": triangles}
+
+
+def validate_forest(assets, authored, course, variants, triangles, grounds):
+    """Examines the forest on `grounds`, the ground of each tier from the
+    exported GLB (`exported_grounds`). Returns the plan of the forest."""
+    problems = []
+    footprints = [_venue_footprints(assets, tier) for tier in TIERS]
+    dressing = _dressing_shapes(authored)
+    forest_min = course["snowEdge"] + DRIFT_BAND + FOREST_CLEARANCE
+    seen = {}
+    instances = []
+    for tier, tier_name in enumerate(TIERS):
+        for obj in bpy.data.collections[f"ski-forest-{tier_name}"].objects:
+            if obj.name in seen:
+                problems.append(f"{obj.name} is in two tiers")
+                continue
+            seen[obj.name] = tier
+            variant = obj.data.name[len(PREFIX):] if obj.type == "MESH" else None
+            if variant not in VARIANTS:
+                problems.append(f"{obj.name} is not a linked duplicate of a variant")
+                continue
+            entry = instance_entry(obj, variant, tier, problems)
+            x, base, z = obj.location.x, obj.location.z, -obj.location.y
+            if math.hypot(x, z) < forest_min:
+                problems.append(f"{obj.name} is nearer than {forest_min} m to the course (r {math.hypot(x, z):.2f} m)")
+            for shown in range(tier, len(TIERS)):
+                ground = _ground(grounds[shown], x, z)
+                if not ground - SINK_MAX <= base <= ground:
+                    problems.append(f"{obj.name} stands at {base:.2f} m on the {TIERS[shown]} ground at "
+                                    f"{ground:.2f} m; its base is at or below it, by at most {SINK_MAX} m")
+                for name, footprint in footprints[shown]:
+                    if not _outside(footprint, x, z, STRUCTURE_CLEARANCE):
+                        problems.append(f"{obj.name} stands in {name} of the {TIERS[shown]} venue")
+                for name, first, plan in dressing:
+                    if first <= shown and _plan_distance(plan, x, -z) < STRUCTURE_CLEARANCE:
+                        problems.append(f"{obj.name} is nearer than {STRUCTURE_CLEARANCE} m to {name} of the "
+                                        f"SkiErg dressing at {TIERS[shown]}")
+            instances.append(entry)
+    instanced = {o.name for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith(PREFIX)
+                 and o.data.name[len(PREFIX):] in VARIANTS and o.name not in variants}
+    stray = sorted(instanced - set(seen))
+    if stray:
+        problems.append(f"trees outside every tier: {stray[:5]}")
+    instances.sort(key=lambda e: (e["variant"], e["tier"], e["name"]))
+    counts = {v: [sum(1 for e in instances if e["variant"] == v and e["tier"] <= t)
+                  for t in range(len(TIERS))] for v in VARIANTS}
+    for variant, per_tier in counts.items():
+        if per_tier[0] == 0:
+            problems.append(f"{variant} has no Low tree; an empty instance table is never drawn")
+    shown = {t: sum(c[i] for c in counts.values()) for i, t in enumerate(TIERS)}
+    drawn = {t: sum(counts[v][i] * triangles[PREFIX + v] for v in VARIANTS) for i, t in enumerate(TIERS)}
+    for t in TIERS:
+        if shown[t] > BUDGET["instances"][t]:
+            problems.append(f"{t}: {shown[t]} trees over {BUDGET['instances'][t]}")
+        if drawn[t] > BUDGET["drawn"][t]:
+            problems.append(f"{t}: {drawn[t]} tree triangles drawn over {BUDGET['drawn'][t]}")
+    if problems:
+        raise ContractError("ski forest: " + "; ".join(problems))
+    return {"instances": instances, "counts": counts, "shown": shown, "drawn": drawn}
+
+
 def validate(course):
-    """Examines the open file against its contract and the course. Returns
-    the meshes and their triangle counts."""
+    """Examines the meshes of the open file against their contract and the
+    course. Returns the meshes, the variants and their triangle counts.
+    `validate_forest` examines the placements, after the export."""
     bpy.context.view_layer.update()
     root = bpy.data.collections.get("rowplay-ski-environment")
     if root is None:
         raise ContractError("no collection 'rowplay-ski-environment'")
     names = {c.name for c in root.children}
-    expected = {f"ski-{tier}" for tier in TIERS}
+    expected = {*(f"ski-{tier}" for tier in TIERS), "ski-tree-variants", *(f"ski-forest-{tier}" for tier in TIERS)}
     if names != expected:
         raise ContractError(f"rowplay-ski-environment holds {sorted(names)}, expected {sorted(expected)}")
 
@@ -122,23 +412,42 @@ def validate(course):
                 if min(radii) < snow_edge or max(radii) > snow_edge + DRIFT_BAND:
                     problems.append(f"{name} spans {min(radii):.2f}-{max(radii):.2f} m, outside the band of "
                                     f"{DRIFT_BAND} m at the snow edge ({snow_edge} m)")
+    variants = validate_variants(problems)
     if problems:
         raise ContractError("ski environment: " + "; ".join(problems))
-    return {"meshes": meshes, "triangles": triangles}
+    return {"meshes": meshes, "triangles": {**triangles, **variants["triangles"]},
+            "variants": variants["variants"]}
 
 
 def build(source, output, course):
-    """Opens the source, examines it against `course` and writes the GLB.
+    """Opens the source, examines it against `course` and writes the GLB and
+    the instance tables.
 
     Returns the `skiEnvironment` section of the manifest."""
+    assets = Path(source).resolve().parents[1]
     bpy.ops.wm.open_mainfile(filepath=str(source))
     plan = validate(course)
-    export(output / "ski-environment.glb", plan["meshes"].values())
+    # The forest is examined on the triangles of the export. The GLB goes to
+    # the output only if the forest passes.
+    with tempfile.TemporaryDirectory() as staging:
+        glb = Path(staging) / "ski-environment.glb"
+        export(glb, [*plan["meshes"].values(), *plan["variants"].values()])
+        forest = validate_forest(assets, output, course, plan["variants"], plan["triangles"], exported_grounds(glb))
+        shutil.copyfile(glb, output / "ski-environment.glb")
+    tables = output / "instances"
+    tables.mkdir(exist_ok=True)
+    for variant in VARIANTS:
+        rows = [e for e in forest["instances"] if e["variant"] == variant]
+        (tables / f"ski-forest-{variant}.xml").write_text(instance_table(rows), encoding="utf-8", newline="\n")
+    triangles = plan["triangles"]
     return {
         "source": Path(source).name,
         "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
         "blender": bpy.app.version_string,
-        "triangles": {name[len(PREFIX):]: count for name, count in plan["triangles"].items()},
+        "triangles": {name[len(PREFIX):]: count for name, count in triangles.items()},
+        "instances": forest["counts"],
+        "shown": forest["shown"],
+        "drawnTriangles": forest["drawn"],
         "budget": BUDGET,
         "course": course,
     }

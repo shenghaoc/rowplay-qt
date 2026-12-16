@@ -22,7 +22,7 @@ the sets of each sport and tier.
 | Sport | Sets at High | Sets at Ultra |
 | --- | --- | --- |
 | RowErg | none | none |
-| SkiErg | `rock-01`, `bark-brown-01`, `forest-leaves-04` | the same three and `brown-planks-03` |
+| SkiErg | `rock-01` | `rock-01` |
 | BikeErg | `brushed-concrete-2`, `concrete-floor-painted`, `brown-planks-03` | the same three |
 
 If a tier budget changes, change this table in the same commit.
@@ -34,9 +34,7 @@ The surface column gives the use of the set in the web venue builder.
 | Directory | Poly Haven asset | Creator | Retrieved | Surface |
 | --- | --- | --- | --- | --- |
 | `rock-01` | [Rock 01](https://polyhaven.com/a/rock_01) | Rob Tuytel | 2026-07-26 | SkiErg rock shoulder |
-| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | BikeErg track and safety boards, SkiErg terrace (Ultra) |
-| `bark-brown-01` | [Bark Brown 01](https://polyhaven.com/a/bark_brown_01) | Rob Tuytel | 2026-07-25 | SkiErg pine trunks |
-| `forest-leaves-04` | [Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel | 2026-07-25 | SkiErg tree canopies |
+| `brown-planks-03` | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 2026-07-25 | BikeErg track and safety boards |
 | `brushed-concrete-2` | [Brushed Concrete 2](https://polyhaven.com/a/brushed_concrete_2) | Dimitrios Savva (Photography), Dario Barresi (Processing) | 2026-07-25 | BikeErg arena slab and infield |
 | `concrete-floor-painted` | [Concrete Floor Painted](https://polyhaven.com/a/concrete_floor_painted) | Rob Tuytel | 2026-07-25 | BikeErg wall and staging bays |
 
@@ -53,12 +51,6 @@ Poly Haven.
 | `brown-planks-03/brown-planks-03-diffuse-512.jpg` | `3b53a63afb2a1ce6ee1fa45e6c7bab5b0241cb5f03f267e8c223b3e7694b66c2` | `6c9fdc21afcdf171d0a39999392a70f4` |
 | `brown-planks-03/brown-planks-03-roughness-512.jpg` | `edc3f1996678a5d3ba5a306180ff6b4a0d0364b9cbdcf4e2ef0362cafbf0e3ee` | `7c205220c96d8fc72b1fae2ae8d7ccb6` |
 | `brown-planks-03/brown-planks-03-normal-gl-512.jpg` | `6ef4b139a08ef9f0bf75e84c0182176d5866fa2e4364c0ba5685b45e16834f37` | `4944cb903b7d7c4029310deb8a51d69e` |
-| `bark-brown-01/bark-brown-01-diffuse-512.jpg` | `3a5c636bf35244e6bf436b5a5da999f29efffa04882c24d42387f80ec9e21049` | `b6d5dcde10b7cd1b36d70cd33a34724a` |
-| `bark-brown-01/bark-brown-01-roughness-512.jpg` | `c8392e995cb7040fc022fba4099dcbced67662a3a52ba99c4b7452c627e4b7c0` | `b7a1aa42ecf0b30aba7f587769d13910` |
-| `bark-brown-01/bark-brown-01-normal-gl-512.jpg` | `572f31a0c68bd0ecd3b1680ae939cb669db901419850525edf0261caf5143170` | `8ae9907be7ce562c11aab619615d30d4` |
-| `forest-leaves-04/forest-leaves-04-diffuse-512.jpg` | `0c4a19d3e4f81ac2bd28475d1c0c15e0b951cf68e6b35a72ec48bdd790331b47` | `4ab1368d2d0d7fee652caa5f71f706bf` |
-| `forest-leaves-04/forest-leaves-04-roughness-512.jpg` | `001bfa94e88d2debe0b3f91c8aa72577a6d4db4e79392ba9d0354b1c86d5b925` | `60a2f7467861802b99c55480f8ac0801` |
-| `forest-leaves-04/forest-leaves-04-normal-gl-512.jpg` | `d3b4bed87b801470ec1567bb582a618883ce06e6051298db38731a28362c4644` | `ca21a728629bf25d9dcbe327e0f005db` |
 | `brushed-concrete-2/brushed-concrete-2-diffuse-512.jpg` | `e0552acd803f63c2e055aac8c096f5a1dddc4668cd3008017bcdc0f46a2e173f` | `a8dcaf190900eff56de4571eef76cb7d` |
 | `brushed-concrete-2/brushed-concrete-2-roughness-512.jpg` | `500e543fa6bf4a14a43233352ff6273b326ab63f0e49b5d0af14edb729e43f55` | `c77b5b219f98aa5e458d183c9700fde2` |
 | `brushed-concrete-2/brushed-concrete-2-normal-gl-512.jpg` | `18a8e69e29c18478b07ac00cdb4ceada80f3be3a5fdfd4a0b3b05824ba2fd7b4` | `83544a8457287355d3c854791b7e7915` |

@@ -46,8 +46,10 @@ scene.
 | `ski-pole.glb` | 704 | One SkiErg pole: shaft, grip and basket |
 | `buoy.glb` | 224 | One course buoy, drawn as 256 instances |
 | `rowing-environment.glb` | 24,669 | The land and six vegetation variants (nine meshes) |
-| `ski-environment.glb` | 27,024 | The SkiErg terrain and snowdrifts, one mesh of each for each tier (eight meshes) |
+| `ski-environment.glb` | 27,628 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
 | `rowing-dressing.glb` | 16,254 | 14 structures and six furniture variants (20 meshes) |
+| `ski-dressing.glb` | 628 | Five SkiErg structures and one floodlight variant (six meshes) |
+| `bike-dressing.glb` | 1,162 | Five BikeErg structures (five meshes) |
 
 The athlete has these triangles for each region:
 
@@ -90,6 +92,8 @@ the centre of the basin. Each card is two triangles and faces the centre.
 The three card images are `impostor-tree-broadleaf-a.png` (213 x 164 px),
 `impostor-tree-broadleaf-b.png` (220 x 214 px) and
 `impostor-tree-conifer.png` (92 x 236 px), at 16 px for each metre.
+`impostor-cards.glb` has one rectangle for each image, with the size of
+the image in metres. Thus each card has one scale for its three axes.
 
 ### SkiErg environment
 
@@ -98,11 +102,38 @@ The three card images are `impostor-tree-broadleaf-a.png` (213 x 164 px),
 | `terrain` | 934 | 2,698 | 5,714 | 10,222 |
 | `drifts` | 360 | 1,056 | 2,200 | 3,840 |
 
-The terrain is the foothills and the range beyond the trees of the venue,
-in two arcs. The drifts are the snowdrifts along the outside of the course.
-The scene draws the two meshes of the tier. The vendored SkiErg venue has
-no hills and no snowbanks. The terrain casts and receives no shadow. The
+The terrain is the foothills and the range beyond the forest, in two arcs.
+The drifts are the snowdrifts along the outside of the course. The scene
+draws the two meshes of the tier. The vendored SkiErg venue has no hills,
+no snowbanks and no trees. The terrain casts and receives no shadow. The
 drifts receive the shadow of the key light.
+
+| Conifer variant | Triangles |
+| --- | ---: |
+| `spruce` | 236 |
+| `fir` | 220 |
+| `young-spruce` | 148 |
+
+The forest stands on the snow plain 57 m to 92 m from the centre, where
+the trees of the venue stood, and on the lower slopes to 138 m. It keeps
+1 m from the structures and the floodlights of the SkiErg dressing, at
+each tier that shows them. The scene
+draws each variant as one instanced model. The forest casts and receives
+no shadow.
+
+| | Low | Medium | High | Ultra |
+| --- | ---: | ---: | ---: | ---: |
+| Trees | 16 | 52 | 151 | 227 |
+| Tree triangles drawn | 3,184 | 10,600 | 31,548 | 47,452 |
+| Ridge cards | 86 | 151 | 206 | 206 |
+
+The ridge cards stand on the upper slopes, 140 m to 178 m from the centre.
+Each faces the centre. The foot of a card is at or below the ground of each
+tier that shows it, by at most 0.8 m. The three card images are `impostor-ski-spruce.png`
+(56 x 122 px), `impostor-ski-fir.png` (63 x 107 px) and
+`impostor-ski-young-spruce.png` (37 x 69 px), at 16 px for each metre.
+`impostor-ski-cards.glb` has one rectangle for each image, with the size of
+the image in metres. Thus each card has one scale for its three axes.
 
 ### Course dressing
 
@@ -134,12 +165,53 @@ furniture has no shadows.
 | `finish-buoy` | 144 | 2 | 2 | 2 | 2 |
 | Triangles drawn | | 288 | 1,488 | 2,764 | 3,432 |
 
+### SkiErg dressing
+
+`ski-dressing.glb` has the contract of the rowing dressing and replaces the
+structures of the vendored SkiErg venue. The structures are in the scene at
+all tiers:
+
+- The timing arch across the course, with its legs outside the course and
+  its beam 4.2 m above the snow
+- The timing lodge, the wax hut and the rescue shelter: timber pavilions
+  with a glazed front to the course and a red gable roof
+- The spectator terrace: three timber steps and a canopy
+
+The structures have 584 triangles together, and the arch has the most
+(192). The material classes are `paint`, `timber`, `metal`, `glass` and
+`lamp`. The lamp class is lit in both schemes. The structures cast and
+receive shadows at High and Ultra. The floodlights have no shadows.
+
+| Furniture variant | Triangles | Low | Medium | High | Ultra |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `floodlight` | 44 | 0 | 4 | 6 | 8 |
+
+### BikeErg dressing
+
+`bike-dressing.glb` has the contract of the rowing dressing, with no
+furniture, and replaces the structures of the vendored BikeErg venue. The
+structures are in the scene at all tiers:
+
+| Structure | Triangles | Kind | Shadow |
+| --- | ---: | --- | --- |
+| `stands-east`, `stands-west`: five stepped tiers with risers and a back wall, at the venue's tier radii and heights | 240, 174 | land | Casts and receives |
+| `finish-gantry`: over the finish line, its legs off the track, its deck 3.9 m above it | 104 | span | Casts and receives |
+| `scoreboard`: on the top tier of the east stand, facing the centre, with no text | 56 | land | Casts and receives |
+| `roof-trusses`: seven Warren trusses under the roof shell | 588 | roof | None |
+
+The material classes are `paint`, `metal`, `glass` and `lamp`. The venue
+showed two to five stand tiers and two to seven trusses by tier. The pack
+draws all of them at every tier.
+
 ### Textures
 
 | File | Contents |
 | --- | --- |
 | `water-normal.png` | A periodic normal map, 512 px square, for an 8 m tile. It has 360 wave components from 6 cm to 2.8 m and an RMS slope of 0.11 |
-| The three `impostor-*.png` files | The tree-line cards (above), 8-bit RGBA |
+| The three `impostor-tree-*.png` files | The tree-line cards (above), 8-bit RGBA |
+| The three `impostor-ski-*.png` files | The SkiErg ridge cards (above), 8-bit RGBA |
+| `impostor-cards.glb` | The rectangles of the tree-line cards, one for each image (6 triangles) |
+| `impostor-ski-cards.glb` | The rectangles of the SkiErg ridge cards, one for each image (6 triangles) |
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
 SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. A `ReflectionProbe`
@@ -151,14 +223,18 @@ no file.
 | File | Contents |
 | --- | --- |
 | `rowing-environment.blend` | The source of the rowing environment and of the tree-line cards |
-| `ski-environment.blend` | The source of the SkiErg environment |
+| `ski-environment.blend` | The source of the SkiErg environment and of the ridge cards |
 | `rowing-dressing.blend` | The source of the course dressing |
+| `ski-dressing.blend` | The source of the SkiErg dressing |
+| `bike-dressing.blend` | The source of the BikeErg dressing |
 | `rowplay-athlete.blend` | The source of the athlete: geometry, UVs, materials, rig and weights |
 | `sources/rowplay-human-base-male-v1.4.1.blend` | The CC0 base of the athlete, kept as approved (ADR 0021) |
 | `instances/course.xml` | 256 buoys |
 | `instances/vegetation-*.xml` | Six tables, one for each vegetation variant |
-| `instances/impostor-*.xml` | Three tables, one for each card image |
+| `instances/impostor-*.xml` | Six tables, one for each card image |
+| `instances/ski-forest-*.xml` | Three tables, one for each conifer variant |
 | `instances/dressing-*.xml` | Six tables, one for each furniture variant |
+| `instances/ski-dressing-floodlight.xml` | The eight SkiErg floodlights |
 
 Each table is a Qt Quick 3D instance table, with one instance on each
 line. `build.rs` converts it with the `instancer` tool of Qt to the binary
@@ -186,7 +262,7 @@ the test, the exporter and this document together.
 | Vegetation triangles drawn, Low / Medium / High / Ultra | 60,000 / 90,000 / 120,000 / 150,000 | Yes |
 | Tree-line cards, Low / Medium / High / Ultra | 500 / 750 / 1,000 / 1,000 | Yes |
 | Tree-line card images, all three | 131,072 texels | Yes |
-| Tree-line card images and their tables | 262,144 bytes | Yes |
+| Tree-line card images, their rectangles and their tables | 262,144 bytes | Yes |
 | Each structure | 5,000 triangles | Yes |
 | All structures together | 30,000 triangles | Yes |
 | Each furniture variant | 600 triangles | Yes |
@@ -194,8 +270,19 @@ the test, the exporter and this document together.
 | Furniture triangles drawn, Low / Medium / High / Ultra | 4,000 / 10,000 / 20,000 / 30,000 | Yes |
 | SkiErg terrain, Low / Medium / High / Ultra | 1,200 / 3,200 / 7,000 / 12,000 triangles | Yes |
 | SkiErg snowdrifts, Low / Medium / High / Ultra | 500 / 1,200 / 2,400 / 4,000 triangles | Yes |
+| Each SkiErg conifer variant | 400 triangles | Yes |
+| SkiErg trees, Low / Medium / High / Ultra | 60 / 140 / 220 / 300 | Yes |
+| SkiErg tree triangles drawn, Low / Medium / High / Ultra | 15,000 / 35,000 / 55,000 / 75,000 | Yes |
+| SkiErg ridge cards, Low / Medium / High / Ultra | 150 / 260 / 360 / 360 | Yes |
+| SkiErg ridge card images, all three | 65,536 texels | Yes |
+| SkiErg ridge card images and their tables | 131,072 bytes | Yes |
+| Each SkiErg structure, and all together | 600 and 2,000 triangles | Yes |
+| Each SkiErg furniture variant | 120 triangles | Yes |
+| SkiErg furniture instances, Low / Medium / High / Ultra | 0 / 4 / 6 / 8 | Yes |
+| SkiErg furniture triangles drawn, Low / Medium / High / Ultra | 0 / 500 / 750 / 1,000 | Yes |
+| Each BikeErg structure, and all together | 800 and 2,000 triangles | Yes |
 
-The files of `authored/` use approximately 96 % of the 20 MiB budget. Before you add
+The files of `authored/` use approximately 76 % of the 20 MiB budget. Before you add
 a modelled asset, get a decision on the budget.
 
 ADR 0021 gives the triangle budget of the athlete. `export_athlete.py` and
@@ -211,7 +298,7 @@ The same test file also holds these facts:
 - No furniture instance is in the lane band, 22.8 m to 33.6 m. Its scale is
   0.5 to 2.0. A finish buoy floats at a height of 0.
 - Each card is on the ring, faces the centre in 0.02 degrees and has one
-  scale on its two axes.
+  scale on its three axes.
 - The tile of `water-normal.png` is the tile that `RowingWater.qml`
   repeats.
 - The skin, hair and eye colours in the manifest are the light colours in
@@ -264,6 +351,20 @@ The same test file also holds these facts:
 - No solid object is in the lane band below the bridge. The exporter of the
   dressing refuses a structure that does not stand on the terrain or float
   correctly.
+- No face of a SkiErg structure is in the course or 0.3 m from its edges
+  below 4 m. The exporter cuts each triangle at 4 m and examines the part
+  below it, thus a flat roof across the course at 3 m is refused though its
+  corners are outside. The arch crosses the course above that height, and a
+  span has a connected part that reaches beyond both edges, with their
+  margins. Each SkiErg structure and floodlight stands on the ground of
+  every tier. The ground of a tier is the highest of the snow plain, its
+  terrain and its drifts, in the triangles of the exported
+  `ski-environment.glb`.
+- No face of a BikeErg structure is on the track or 0.3 m from its edges
+  below 3.5 m (the same face test), and a span or a roof structure has a
+  connected part that reaches beyond both edges, with their margins. Each
+  BikeErg structure stands on the floor or a stand, but the roof trusses,
+  which end within 0.6 m below the roof shell (13.7 m).
 - No plant is in the footprint of a structure, but the lawn of the island
   can have plants.
 - An instance turns around the vertical axis only and has a uniform scale.

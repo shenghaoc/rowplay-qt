@@ -39,7 +39,7 @@ use rowplay_viewmodel::replay::pose::{PolePlacement, rig_targets};
 use rowplay_viewmodel::replay::race::Race;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
 use rowplay_viewmodel::replay::water;
-use rowplay_viewmodel::replay::{anchors, glb, palette, venue_runtime};
+use rowplay_viewmodel::replay::{anchors, glb, palette};
 
 use crate::backend::{AppState, trace};
 use crate::replay::assets;
@@ -122,6 +122,7 @@ pub(crate) struct ReplayBackend {
     ground_color: String,
     track_colors: serde_json::Value,
     snow_colors: serde_json::Value,
+    dressing_colors: serde_json::Value,
     live_paint: String,
     ghost_paint: String,
     // The key light, in m.
@@ -335,6 +336,7 @@ impl Default for ReplayBackend {
             ground_color: String::new(),
             track_colors: serde_json::Value::Null,
             snow_colors: serde_json::Value::Null,
+            dressing_colors: serde_json::Value::Null,
             live_paint: String::new(),
             ghost_paint: String::new(),
             sun_offset: Vec::new(),
@@ -612,6 +614,13 @@ impl ReplayBackend {
     // The paint of the SkiErg course and its surroundings (SkiCourse.qml,
     // SkiEnvironment.qml).
     qproperty!("snowColors", Member = snow_colors, Notify = replay_changed);
+    // The colours of the SkiErg and BikeErg structures, by sport
+    // (SkiDressing.qml, BikeDressing.qml).
+    qproperty!(
+        "dressingColors",
+        Member = dressing_colors,
+        Notify = replay_changed
+    );
     qproperty!("livePaint", Member = live_paint, Notify = replay_changed);
     qproperty!("ghostPaint", Member = ghost_paint, Notify = replay_changed);
     // The position of the key light from its target, [x, y, z] in m.
@@ -801,36 +810,22 @@ impl ReplayBackend {
         self.notify_replay();
     }
 
-    /// Returns the shadow mask of a baked venue mesh for the key light: 1
-    /// (casts) and 2 (receives). The scene calls it one time for each mesh.
+    /// Returns the level of the venue casters (`VenueCasters::level`). The
+    /// generated venue QML compares it with the rank of each mesh (build.rs).
+    /// The scene reads it one time.
     #[expect(
         clippy::unused_self,
-        clippy::needless_pass_by_value,
-        reason = "qtbridge gives a slot an owned `String`, and a slot is a method"
+        reason = "a slot is a method; the value is the bench's, not the object's"
     )]
     #[qslot]
-    fn venue_shadow_flags(&self, name: String) -> i64 {
+    fn venue_casters(&self) -> i64 {
         // The bench can select the casters. No other walk and no user build
         // reads its variable.
-        static CASTERS: std::sync::LazyLock<venue_runtime::VenueCasters> =
-            std::sync::LazyLock::new(|| {
-                crate::backend::gate::bench_shadows()
-                    .ok()
-                    .and_then(|shadows| shadows.casters)
-                    .unwrap_or_default()
-            });
-        i64::from(venue_runtime::venue_shadow_flags(&name, *CASTERS))
-    }
-
-    /// The change of the height of a venue mesh, in m (`venue_runtime`).
-    #[expect(
-        clippy::needless_pass_by_value,
-        clippy::unused_self,
-        reason = "qtbridge gives a slot an owned `String`, and a slot is a method"
-    )]
-    #[qslot]
-    fn venue_offset_y(&self, name: String) -> f64 {
-        f64::from(venue_runtime::venue_offset_y(&name))
+        let casters = crate::backend::gate::bench_shadows()
+            .ok()
+            .and_then(|shadows| shadows.casters)
+            .unwrap_or_default();
+        i64::from(casters.level())
     }
 
     /// Sets the load state to ready on the report of the scene. An error
@@ -1197,6 +1192,7 @@ impl ReplayBackend {
         }
         self.track_colors["plankRoughness"] = serde_json::Value::from(PLANK_MEAN.1);
         self.snow_colors = palette::snow_colors(self.scheme_dark);
+        self.dressing_colors = palette::dressing_colors(self.scheme_dark);
         palette::live_paint(self.scheme_dark).clone_into(&mut self.live_paint);
         palette::ghost_paint(self.scheme_dark).clone_into(&mut self.ghost_paint);
         palette::foam(self.scheme_dark).clone_into(&mut self.foam_color);
@@ -2035,9 +2031,17 @@ mod tests {
         assert_eq!(replay.sport_index, 1, "1003 is the demo SkiErg workout");
         assert_eq!(replay.sky_sun, "#fff5cf", "the SkiErg light key colour");
         assert_eq!(replay.sky_colors["sun"], "#fff5cf", "the SkiErg sky's sun");
+        assert_eq!(
+            replay.dressing_colors["skierg"]["lamp"], "#fff2d1",
+            "the SkiErg structures' lamp"
+        );
         replay.load_workout(1004);
         assert_eq!(replay.sport_index, 2);
         assert_eq!(replay.hall_haze, "#dad4ca", "the BikeErg hall's light haze");
+        assert_eq!(
+            replay.dressing_colors["bike"]["lamp"], "#ffd18c",
+            "the BikeErg structures' lamp"
+        );
         assert_eq!(
             replay.track_colors["timberPlain"],
             times_linear("#dbc09a", PLANK_MEAN.0),

@@ -79,7 +79,8 @@ and scanned HDRIs stay prohibited, whatever their licence.
   variant. `FileInstancing` loads the instance tables
   (`assets/replay/authored/instances/`). Each tier is a prefix of its
   table.
-- The far-bank tree line is cards from `tools/blender/impostors.py`. The
+- The far-bank tree line is cards from `tools/blender/impostors.py`. Each
+  card is a rectangle of the size of its image, with a uniform scale. The
   cards do not turn, because the camera stays near the basin centre.
 - Only High and Ultra draw the key-light shadow. The structures cast and
   receive it, with two exceptions: the distance boards cast it only, and
@@ -94,9 +95,10 @@ and scanned HDRIs stay prohibited, whatever their licence.
 
 ### The SkiErg scene
 
-- `ski-environment.blend` is the hills and the snowdrifts of the SkiErg
-  scene. The vendored SkiErg venue does not have the foothills, the
-  mountain peaks, the snowcaps and the snowbanks of its bake.
+- `ski-environment.blend` is the hills, the snowdrifts and the conifer
+  forest of the SkiErg scene. The vendored SkiErg venue does not have the
+  foothills, the mountain peaks, the snowcaps, the snowbanks and the trees
+  of its bake.
 - Each tier has one terrain mesh and one snowdrift mesh. The scene draws
   the two meshes of the tier, with no instancing.
 - `tools/blender/export_ski_environment.py` examines the meshes against the
@@ -104,6 +106,30 @@ and scanned HDRIs stay prohibited, whatever their licence.
   gives to it.
 - The terrain casts and receives no shadow. The snowdrifts receive the
   key-light shadow at High and Ultra.
+- The forest is three conifer variants, drawn with instancing from one
+  table each, in tier order. The exporter keeps each tree on the ground of
+  each tier that shows it and 1 m out of the structures of the venue and of
+  the SkiErg dressing (its exported GLB and floodlight table). The
+  ground is the terrain triangles of the exported GLB. Cards of the
+  variants (`impostors.py`) cover the upper slopes. Each card is a
+  rectangle of the size of its image, with a uniform scale. The forest
+  casts and receives no shadow, as the rowing vegetation.
+- `ski-dressing.blend` is the structures and the floodlights of the SkiErg
+  scene, with the contract of the rowing dressing. They replace the timing
+  arch, the pavilions, the terrace and the floodlights of the vendored
+  venue. The structures cast and receive the key-light shadow at High and
+  Ultra. The floodlights do not. The dressing shows no real venue, brand,
+  timing company, logo, emblem or sponsor.
+
+### The BikeErg scene
+
+- `bike-dressing.blend` is the stands, the finish gantry, the scoreboard
+  and the roof trusses of the BikeErg scene, with the contract of the
+  rowing dressing and no furniture. They replace those of the vendored
+  venue. The stands, the gantry and the scoreboard cast and receive the
+  key-light shadow, and the trusses do neither. The stands also cast,
+  unlike those of the venue, so that the shadow of the key light covers
+  at least 1 % of the high-tier capture that the walk checks. The scoreboard shows no text, brand or sponsor.
 
 The exporters and `asset_hashes.rs` enforce these budgets:
 
@@ -120,6 +146,11 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 | Card images and tables | 131,072 texels and 262,144 bytes |
 | SkiErg terrain triangles, Low to Ultra | 1,200, 3,200, 7,000, 12,000 |
 | SkiErg snowdrift triangles, Low to Ultra | 500, 1,200, 2,400, 4,000 |
+| SkiErg conifer triangles, each variant | 400 |
+| SkiErg trees, Low to Ultra | 60, 140, 220, 300 |
+| SkiErg tree triangles drawn, Low to Ultra | 15,000, 35,000, 55,000, 75,000 |
+| SkiErg cards, Low to Ultra | 150, 260, 360, 360 |
+| SkiErg card images and tables | 65,536 texels and 131,072 bytes |
 
 ### The BikeErg hall
 
@@ -136,9 +167,9 @@ The exporters and `asset_hashes.rs` enforce these budgets:
   roof must hide.
 - The lamps and the skylights have an emission. The bake gives them unlit
   materials, and an unlit material in Qt draws a colour of 1.0 at most.
-  Thus the scene makes them lit, black materials whose colour is their
-  emission (`styleVenueMaterial`). `build.rs` writes the emission into the
-  venue component. The vendored files do not change.
+  Thus `build.rs` makes them lit, black materials whose colour is their
+  emission (`venue_qml::style_venue`), in the generated venue component.
+  The vendored files do not change.
 - The glow panel of a lamp points up in the bake, thus it does not show
   from the track. The scene draws its two sides.
 - The emission of a lamp at Ultra is 71 times the white of the scene
@@ -188,8 +219,9 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 - The athletes and the equipment have `castsReflections: false`. They
   move, and the cube does not change. Thus the cube does not contain them.
 - `build.rs` writes `receivesReflections` and `castsReflections` into the
-  generated venue, athlete and equipment components. `BikeCourse.qml` sets
-  `receivesReflections` on the track.
+  generated venue, athlete and equipment components, and into the models
+  of the BikeErg dressing scene (`build_dressing`), which stand in the
+  hall. `BikeCourse.qml` sets `receivesReflections` on the track.
 - `refreshMode` is `FirstFrame` and `timeSlicing` is `IndividualFaces`. In
   Qt 6.12.1, that pair renders and filters one face for each scheduled
   update, and the filter of a face reads the six faces. Thus the scene

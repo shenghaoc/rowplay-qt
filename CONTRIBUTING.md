@@ -142,7 +142,7 @@ A check of one screen's logic (bindings, signals and state changes, not
 how the screen looks) is a QML test, not a gate step. The gate walk keeps
 what needs the full app in a real window: the 3D scene, the captures,
 native rendering and the shortcut contract. The walk passes over the step
-numbers in `gate::NO_STEP`, which have no step in `Main.qml`; a step
+numbers in `gate::NO_STEP`, which have no step in `GateHarness.qml`; a step
 removed from the walk adds its numbers there.
 
 To add a test, add `tests/quick/tst_<name>.qml`. Register in
@@ -215,6 +215,17 @@ All builds read these variables:
   `QSG_INFO=1 QSG_RENDER_TIMING=1` for the Qt frame times.
 
 ## The gate walk
+
+The walk is `qml/RowPlay/GateHarness.qml`. `Main.qml` does not name
+`GateHarness` as a type, and `qmldir` does not list it. When
+`Settings.gateMode` is on, the `Loader` `gateHarness` of `Main.qml` loads
+the file by its URL (`setSource`). Thus a normal start does not read,
+compile or create it, and an error in the file cannot stop a normal start.
+The harness reaches the window through its `shell` property and the items
+of `Main.qml` that it drives through `ui`, a map of their ids. The walk
+refers to an item by its name in that map, not by its position in a
+layout. A new item that the walk must reach gets an `id` and an entry in
+the map in `Main.qml`.
 
 ### Gate profiles
 
@@ -420,7 +431,8 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
   run.
 - `ROWPLAY_REPLAY_HIDE` is a list of parts with commas, to attribute a cost
   without a rebuild: `venue`, `course`, `environment` (the rowing scenery
-  and the SkiErg terrain and snowdrifts), `dressing` (the rowing
+  and the SkiErg terrain, snowdrifts and forest), `dressing` (the rowing
+  structures, the SkiErg structures and floodlights and the BikeErg
   structures), `water` (the surface and the well below the rival),
   `mirror` (the second view for the reflection and its light), `shadows`,
   `athlete` (both athletes) and `ghost` (the rival). The mirror view draws
@@ -438,9 +450,10 @@ ROWPLAY_GATE_PROFILE=bench ROWPLAY_BENCH=ski-ultra cargo test --release \
   | `soft` | `hard`, `pcf4`, `pcf8`, `pcf16`, `pcf32`, `pcf64` | `softShadowQuality` |
   | `map` | `256`, `512`, `1024`, `2048`, `4096` | `shadowMapQuality`, as the size of the map |
   | `depth` | `16`, `32` | `use32BitShadowmap` |
-  | `casters` | `all`, `structures`, `none` | The meshes of the baked venue that cast (`venue_runtime::VenueCasters`). `structures` removes the instanced posts. |
+  | `casters` | `all`, `structures`, `none` | The meshes of the baked venue that cast (`venue_runtime::VenueCasters`). `structures` removes the instanced posts, and no other baked mesh casts, because the dressing packs hold the structures (`ROWPLAY_REPLAY_HIDE=dressing` removes those). |
 
-  The athlete, the equipment and the rowing structures always cast.
+  The athlete, the equipment and the authored dressing keep their shadow
+  roles.
 - An unknown name or value in one of the three lists stops the run with an
   error.
 - The test sets `QSG_NO_VSYNC=1` and uses the platform of the session. Keep

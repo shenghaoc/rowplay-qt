@@ -91,7 +91,7 @@ fn high_sets(sport: Sport) -> Vec<&'static str> {
         // The rower has no baked venue: the authored rowing assets draw its
         // scene with vertex colours and their own maps.
         Sport::Rower => Vec::new(),
-        Sport::Skierg => vec!["rock-01", "bark-brown-01", "forest-leaves-04"],
+        Sport::Skierg => vec!["rock-01"],
         Sport::Bike => vec![
             "brushed-concrete-2",
             "concrete-floor-painted",
@@ -100,13 +100,11 @@ fn high_sets(sport: Sport) -> Vec<&'static str> {
     }
 }
 
-/// Returns the Ultra sets: the High sets with normal maps.
+/// Returns the Ultra sets: the High sets, with normal maps. No SkiErg
+/// material has a set that High lacks, now that the spectator terrace (the
+/// Ultra-only user of `brown-planks-03`) is an authored structure.
 fn ultra_sets(sport: Sport) -> Vec<&'static str> {
-    let mut sets = high_sets(sport);
-    if sport == Sport::Skierg {
-        sets.push("brown-planks-03"); // Ultra-only spectator terrace
-    }
-    sets
+    high_sets(sport)
 }
 
 /// Returns the tier settings as JSON for the QML scene.
@@ -139,8 +137,8 @@ mod tests {
     fn texture_set_counts_match_the_readme() {
         assert!(high_sets(Sport::Rower).is_empty());
         assert!(ultra_sets(Sport::Rower).is_empty());
-        assert_eq!(high_sets(Sport::Skierg).len(), 3);
-        assert_eq!(ultra_sets(Sport::Skierg).len(), 4);
+        assert_eq!(high_sets(Sport::Skierg).len(), 1);
+        assert_eq!(ultra_sets(Sport::Skierg).len(), 1);
         assert_eq!(high_sets(Sport::Bike).len(), 3);
         assert_eq!(ultra_sets(Sport::Bike).len(), 3);
     }

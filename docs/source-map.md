@@ -129,7 +129,7 @@ equivalent.
 | `crates/rowplay-viewmodel/src/replay/hud.rs` | `routes/replay/[id]/+page.svelte` | `ReplayRivalGapFormatting` | |
 | `crates/rowplay-viewmodel/src/replay/race.rs` | `comparabilityGuard.ts`, `engine.ts` | `ReplayRaceGap.swift` | |
 | `crates/rowplay-viewmodel/src/replay/tier.rs` | `renderer3d.ts` (`QUALITY`) | `ReplayRenderConfiguration` | |
-| `crates/rowplay-viewmodel/src/replay/venue.rs`, `crates/rowplay-viewmodel/src/replay/venue_runtime.rs` | `renderer3dEnvironment.ts`, `renderer3dVenueKit.ts` | `ReplayEnvironment*.swift` | Contract check, shadow flags. |
+| `crates/rowplay-viewmodel/src/replay/venue.rs`, `crates/rowplay-viewmodel/src/replay/venue_runtime.rs` | `renderer3dEnvironment.ts`, `renderer3dVenueKit.ts` | `ReplayEnvironment*.swift` | Contract check, shadow roles, height changes. `crates/rowplay-viewmodel/src/replay/venue_qml.rs` writes them, the materials and the instance groups of the 8 venue variants (the SkiErg and the BikeErg) into the balsam QML at build time. |
 | `crates/rowplay-viewmodel/src/replay/water.rs` | `renderer3d.ts` (`WakeTrail`, catch spray, drive mist) | `ReplayWakeHistory` | [water-effects.md](water-effects.md). |
 | `crates/rowplay-viewmodel/src/replay/frame.rs` | — | `ReplayFrame` | 241 floats. |
 | `crates/rowplay-viewmodel/src/replay/rowing_shell.rs`, `crates/rowplay-viewmodel/src/replay/ski_pole.rs`, `crates/rowplay-viewmodel/src/replay/environment.rs`, `crates/rowplay-viewmodel/src/replay/dressing.rs`, `crates/rowplay-viewmodel/src/replay/instance_table.rs` | — | — | Checks of the authored assets. |
@@ -170,7 +170,9 @@ equivalent.
 | `assets/replay/authored/ski-pole.glb`, `tools/blender/ski_pole.py` | V3 pole leaves, `renderer3dSkiAvatar.ts` fit | — | |
 | `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
 | `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | zones and angles of the venue builder | — | Rowing venue (ADR 0016). |
-| `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder | — | SkiErg terrain and snowdrifts (ADR 0016). |
+| `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder, and the tree sites of its bake | — | SkiErg terrain, snowdrifts and conifer forest (ADR 0016). |
+| `tools/blender/export_ski_dressing.py`, `qml/RowPlay/Replay/SkiDressing.qml` | positions and sizes of the SkiErg structures of the venue builder | — | SkiErg structures and floodlights (ADR 0016). |
+| `tools/blender/export_bike_dressing.py`, `qml/RowPlay/Replay/BikeDressing.qml` | positions and sizes of the BikeErg structures of the venue builder | — | BikeErg stands, gantry, scoreboard and roof trusses (ADR 0016). |
 
 ### Desktop supplement
 
@@ -335,12 +337,15 @@ in the Rust column shows that the port follows Studio.
 | Fog | `THREE.Fog` from the venue contract (`fog`, `fogNear`, `fogFar`) | — | Qt depth `Fog` in the horizon colour of the sky. Rowing: 10 m to 700 m. SkiErg: 70 m to 220 m, at each tier. BikeErg: the contract's depths (72 m to 165 m) in a faint warm grey, at each tier. | ADR 0016. The SkiErg fog of the web (74 m to 205 m) has its own colour. The BikeErg fog of the contract is blue-grey; the hall's haze is warm grey. |
 | Sun angles | — | — | Pinned f32 constants in `palette.rs` | `atan2f` differs by one ULP between platforms. |
 | Shadows | Orthographic envelopes, normal bias | — | Three cascades (two splits) to 60 m, bias 0.05, 32-bit map, PCF16 | Qt defaults assume a scene 100 times larger. |
-| Shadow roles | Flags on some meshes | — | `venue_shadow_flags`, `setShadowRoles` | A Qt `Model` casts and receives by default. |
+| Shadow roles | Flags on some meshes | — | `venue_caster_rank`, `venue_receives`, `venue_qml` (build.rs writes the roles into the generated QML) | A Qt `Model` casts and receives by default. |
 | Camera | Near 0.1, far 500, QA cameras | Own camera | Web chase camera. Far 1000 (`camera::CLIP_FAR`). No QA cameras. | The QA cameras are for the web capture harness only. |
 | Rowing land and plants | Flat banks, ridge bands | Own port | `rowing-environment.glb`, instance tables, tree cards for the far bank | ADR 0016. |
 | SkiErg hills and snowbanks | Instanced foothills, peaks, snowcaps and snowbanks | Own port | `ski-environment.glb`: one terrain mesh and one snowdrift mesh for each tier | ADR 0016. |
+| SkiErg forest | Instanced pines, pine trunks and broadleaves | Own port | `ski-environment.glb`: three conifer variants, drawn from `instances/ski-forest-*.xml`; ridge cards from `impostors.py` | ADR 0016. |
 | Reed wind | — | — | The `wind` shape key of the reeds, a morph target. Four instanced groups with their own weight (`write_reed_groups`, `RowingEnvironment.qml`). | The clock stops while the replay is paused and when reduce motion is on. Not a `CustomMaterial` (docs/qt-bridges-notes.md). |
 | Rowing structures | Venue builder | Own port | `rowing-dressing.glb`, numbered boards, start jetty on the finish line | ADR 0016. The web zones and angles stay. |
+| SkiErg structures | Venue builder | Own port | `ski-dressing.glb`: timing arch, three pavilions, terrace, eight floodlights | ADR 0016. The web positions stay. The arch's legs stand outside the course. |
+| BikeErg structures | Venue builder | Own port | `bike-dressing.glb`: stepped stands, finish gantry, scoreboard, roof trusses | ADR 0016. The web positions stay. The gantry's legs stand off the track. |
 | Rowing water | Flat surface, painted overlays | — | Fixed normal map. From Medium up, a mirror view and a dark body. Wet bank band. | ADR 0016. No scroll and no speed term. |
 | Cockpit water | — | — | `RowingWater.qml` leaves the cockpits open. `RowingWaterWell.qml` is below the rival's keel. | No water surface in the hull. |
 | Wake length | Newest n stamps, one each 0.18 m | Bounded history | Qt particles with a life span for n alive, 20 s maximum | Qt particles live by time. |

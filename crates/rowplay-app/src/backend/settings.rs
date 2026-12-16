@@ -347,7 +347,7 @@ impl SettingsBackend {
     // ROWPLAY_SYNC_MOCK=1: a sync uses the MockConcept2Client and no token.
     qproperty!("syncMockMode", Member = sync_mock_mode, Constant);
     // A qtbridge property that does not exist reads as `undefined` without a
-    // QML error. Thus the gate examines each member that QML uses (Main.qml,
+    // QML error. Thus the gate examines each member that QML uses (GateHarness.qml,
     // tests/qml_runtime_gate.rs).
     qproperty!("gateMemberCheck", Member = gate_member_check, Constant);
     qproperty!("gateQuick", Member = gate_quick, Constant);

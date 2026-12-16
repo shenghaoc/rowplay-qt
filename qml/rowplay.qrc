@@ -9,6 +9,7 @@
     <qresource prefix="/qt/qml">
         <file>RowPlay/qmldir</file>
         <file>RowPlay/Main.qml</file>
+        <file>RowPlay/GateHarness.qml</file>
         <file>RowPlay/SmokeMain.qml</file>
         <file>RowPlay/SettingsScreen.qml</file>
         <file>RowPlay/LiveModePanel.qml</file>
@@ -49,6 +50,8 @@
         <file>RowPlay/Replay/BikeCourse.qml</file>
         <file>RowPlay/Replay/SkiCourse.qml</file>
         <file>RowPlay/Replay/SkiEnvironment.qml</file>
+        <file>RowPlay/Replay/SkiDressing.qml</file>
+        <file>RowPlay/Replay/BikeDressing.qml</file>
         <!-- build.rs does a check of the vendored replay packs
              (assets/replay/) against their contract. It converts them with
              balsam to QML components in the generated RowPlay.ReplayAssets

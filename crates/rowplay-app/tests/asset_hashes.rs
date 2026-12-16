@@ -18,21 +18,6 @@ use rowplay_fixtures::sha256_hex;
 )]
 const EXPECTED: &[(&str, u64, &str)] = &[
     (
-        "environments/bark-brown-01/bark-brown-01-diffuse-512.jpg",
-        123431,
-        "3a5c636bf35244e6bf436b5a5da999f29efffa04882c24d42387f80ec9e21049",
-    ),
-    (
-        "environments/bark-brown-01/bark-brown-01-normal-gl-512.jpg",
-        140928,
-        "572f31a0c68bd0ecd3b1680ae939cb669db901419850525edf0261caf5143170",
-    ),
-    (
-        "environments/bark-brown-01/bark-brown-01-roughness-512.jpg",
-        44822,
-        "c8392e995cb7040fc022fba4099dcbced67662a3a52ba99c4b7452c627e4b7c0",
-    ),
-    (
         "environments/brown-planks-03/brown-planks-03-diffuse-512.jpg",
         98228,
         "3b53a63afb2a1ce6ee1fa45e6c7bab5b0241cb5f03f267e8c223b3e7694b66c2",
@@ -78,21 +63,6 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "0ba04433f0a61569d4e1d19eef1e947364ad43280b92ebb0e4c7bf5cd98cc613",
     ),
     (
-        "environments/forest-leaves-04/forest-leaves-04-diffuse-512.jpg",
-        146693,
-        "0c4a19d3e4f81ac2bd28475d1c0c15e0b951cf68e6b35a72ec48bdd790331b47",
-    ),
-    (
-        "environments/forest-leaves-04/forest-leaves-04-normal-gl-512.jpg",
-        173272,
-        "d3b4bed87b801470ec1567bb582a618883ce06e6051298db38731a28362c4644",
-    ),
-    (
-        "environments/forest-leaves-04/forest-leaves-04-roughness-512.jpg",
-        121895,
-        "001bfa94e88d2debe0b3f91c8aa72577a6d4db4e79392ba9d0354b1c86d5b925",
-    ),
-    (
         "environments/rock-01/rock-01-diffuse-512.jpg",
         120693,
         "1ee06fb1752c9eab2b21d7e89e7912efd5981b923e72a6e30f5ce4c3e3bc5898",
@@ -124,83 +94,83 @@ const EXPECTED: &[(&str, u64, &str)] = &[
     ),
     (
         "venues/rowplay-venue-bike-high.glb",
-        1257000,
-        "c9d602511d9e8fcec31e9c3ebf631ae52bf5df57827fde6e5e7f1eca03b637b9",
+        930828,
+        "db8e26514aa30face925648dede8512c651287e995298b24f1411ebb9de3c387",
     ),
     (
         "venues/rowplay-venue-bike-high.json",
-        17588,
-        "fe5431a2090ea89b1901b8c7b8dedec8463c64f8d54d3f08105d504e7704adf5",
+        14795,
+        "7229b6ab54026af485fad54b69a2911f35e2419553cdbdf082143d45f8dd2179",
     ),
     (
         "venues/rowplay-venue-bike-low.glb",
-        52668,
-        "72edcdd4f7920f560f64fa8ea23e73fa71fa3eb7af67a30fb59b13506f6de70f",
+        39292,
+        "e7da2ad56abcea4aab69b566d1be837b599098d4dcfb27fd6036e50314bfdc72",
     ),
     (
         "venues/rowplay-venue-bike-low.json",
-        7370,
-        "2881d536a6f81b28d4c463725b3a9f69a609e3ae195079ed1d7f9d3e1f9fdeda",
+        6544,
+        "8c6c611003bb964adbc7c15208cb7df18b1070f8bfcf2112f2cdf4e2ae6d3675",
     ),
     (
         "venues/rowplay-venue-bike-medium.glb",
-        435412,
-        "8b6b21bce86f5ec9d2d82086645ba522d2c28bf544abd1327ae79a5f737ad490",
+        408956,
+        "9913191a1d2ee909c579312aef6c47564dfb5c262815438128e801c152cf4a5b",
     ),
     (
         "venues/rowplay-venue-bike-medium.json",
-        10197,
-        "e54f0a3f62777d04b0ae05949c881eb57228b8a21ee16419b9151d3dda68d5c3",
+        9372,
+        "5ad78157c245ff0bcc8603354c7e0fb5c74b3ae98f5b6e3093da967aa74f6de4",
     ),
     (
         "venues/rowplay-venue-bike-ultra.glb",
-        1452864,
-        "a41dae5364675539f9e59c667678c728b3724894d029ad94a9ce661e7bcbe958",
+        1097624,
+        "83569da5332c4b3c2dbb0d8bf9a3b1f1d44dfb3aa08514f4f31172b573f2be24",
     ),
     (
         "venues/rowplay-venue-bike-ultra.json",
-        20603,
-        "1fee74c1eb748480dd91a4af656b76c84be32f11dc7207d6cea4172666fea827",
+        17809,
+        "5852a0b70df0559f6b6ae655639b91d0156c66d394758d52712392284e9e9118",
     ),
     (
         "venues/rowplay-venue-skierg-high.glb",
-        654964,
-        "31fa9f06f530a90fc1ff4b6e0a01af25315c8fa98f1fb1e2a0ebe6c57e45387d",
+        304592,
+        "2674dc93241f4168da97648595ed025e07a8364aa694095890f4c3ef09a3be22",
     ),
     (
         "venues/rowplay-venue-skierg-high.json",
-        90754,
-        "e39c3325e9ae12e71f0c1084845562638857c8a64f171dfbd12c95ad63c836a4",
+        21205,
+        "2bf3ed997c91476caa09f9fe5021acaeed3695845242368b20a79141db264f7e",
     ),
     (
         "venues/rowplay-venue-skierg-low.glb",
-        306512,
-        "0ca941707ad3d3c114433263e3ed45468a99d2363e79e85b756c112bed8541f4",
+        29252,
+        "c326dd01a86d7c228379ccdad9ea4bed647da52608b785e5a634e568953d440f",
     ),
     (
         "venues/rowplay-venue-skierg-low.json",
-        13405,
-        "aed771f1529e82a8fbdbb2514216ad2a73019e6654b8b9fc03007c0164958889",
+        3775,
+        "e94abe6d116dc133b3f2bf91a623306ca0ba4644f1a636df17ac374e512a5777",
     ),
     (
         "venues/rowplay-venue-skierg-medium.glb",
-        577396,
-        "f3ba63b3e86359f797231d56f65e3fa1b283431a1b0e41933bf260efaa4a9423",
+        232528,
+        "8f3528b2707dbbdb78ebee2305777cd79bbbc0a99848423864059707f1d0b684",
     ),
     (
         "venues/rowplay-venue-skierg-medium.json",
-        45071,
-        "c069da0eb9393ea638fc0ea4be3a291d7ea6ec21a2202f5492969ba6e25cfa2c",
+        14329,
+        "6ce101e444fc31a276125f5e897b4e319f91a5f87dbed47bbb65f3ff86a40583",
     ),
     (
         "venues/rowplay-venue-skierg-ultra.glb",
-        971920,
-        "7feb8fd0499caff9ce5e9b1b27586ecb963f6c4071e3a9e5446aa25d5c78afc3",
+        335204,
+        "423b18216b73cf888790e71ddbfeb2c5272a78285355e92f1f90214d7dd27fed",
     ),
     (
         "venues/rowplay-venue-skierg-ultra.json",
-        133382,
-        "64df25282845c376d738d42bc7eaf7eee41592d02783f4f19c6e627589552fa4",
+        29789,
+        "6865e19bb72c956ee5dd2840e08c6c44c8b2532f52cf35e112e913452c21cece",
     ),
 ];
 
@@ -246,7 +216,14 @@ fn assets_dir() -> PathBuf {
 
 const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
+    "authored/bike-dressing.blend",
+    "authored/bike-dressing.glb",
     "authored/buoy.glb",
+    "authored/impostor-cards.glb",
+    "authored/impostor-ski-cards.glb",
+    "authored/impostor-ski-fir.png",
+    "authored/impostor-ski-spruce.png",
+    "authored/impostor-ski-young-spruce.png",
     "authored/impostor-tree-broadleaf-a.png",
     "authored/impostor-tree-broadleaf-b.png",
     "authored/impostor-tree-conifer.png",
@@ -257,9 +234,16 @@ const AUTHORED: &[&str] = &[
     "authored/instances/dressing-flagpole.xml",
     "authored/instances/dressing-life-ring.xml",
     "authored/instances/dressing-trestle-hull.xml",
+    "authored/instances/impostor-ski-fir.xml",
+    "authored/instances/impostor-ski-spruce.xml",
+    "authored/instances/impostor-ski-young-spruce.xml",
     "authored/instances/impostor-tree-broadleaf-a.xml",
     "authored/instances/impostor-tree-broadleaf-b.xml",
     "authored/instances/impostor-tree-conifer.xml",
+    "authored/instances/ski-dressing-floodlight.xml",
+    "authored/instances/ski-forest-fir.xml",
+    "authored/instances/ski-forest-spruce.xml",
+    "authored/instances/ski-forest-young-spruce.xml",
     "authored/instances/vegetation-reeds.xml",
     "authored/instances/vegetation-shrub.xml",
     "authored/instances/vegetation-tree-broadleaf-a.xml",
@@ -273,6 +257,8 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
     "authored/rowing-shell.glb",
+    "authored/ski-dressing.blend",
+    "authored/ski-dressing.glb",
     "authored/ski-environment.blend",
     "authored/ski-environment.glb",
     "authored/ski-pole.glb",
@@ -402,10 +388,13 @@ fn tier_counts(name: &str) -> [u64; 4] {
 
 /// `tools/blender/export_ski_environment.py` exports the SkiErg environment
 /// from the committed `.blend`. This test compares the manifest with the
-/// source, the triangle counts of the GLB and the budgets.
+/// source, the triangle counts of the GLB, the budgets and the instance
+/// tables of the forest.
 #[test]
 fn the_ski_environment_matches_its_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::validate_ski_environment;
+    use rowplay_viewmodel::replay::environment::{
+        SKI_ENVIRONMENT_VARIANTS, validate_ski_environment,
+    };
     // (part, the limit at Low, Medium, High and Ultra)
     const BUDGET: [(&str, [u64; 4]); 2] = [
         ("terrain", [1_200, 3_200, 7_000, 12_000]),
@@ -453,6 +442,67 @@ fn the_ski_environment_matches_its_source_and_budgets() {
             assert!(count > lighter, "{part} {tier}: a lower tier is lighter");
             lighter = count;
         }
+    }
+
+    // The forest: one table for each conifer variant, in tier order.
+    let budget = &environment["budget"];
+    assert_eq!(
+        budget["variant"].as_u64(),
+        Some(400),
+        "the variant budget moved; update docs/assets.md"
+    );
+    for (key, limits) in [
+        ("instances", [60, 140, 220, 300]),
+        ("drawn", [15_000, 35_000, 55_000, 75_000]),
+    ] {
+        let pinned: serde_json::Map<String, serde_json::Value> = ["low", "medium", "high", "ultra"]
+            .into_iter()
+            .zip(limits)
+            .map(|(tier, limit)| (tier.to_owned(), serde_json::Value::from(limit)))
+            .collect();
+        assert_eq!(
+            budget[key].as_object(),
+            Some(&pinned),
+            "the {key} budgets moved; update docs/assets.md"
+        );
+    }
+    // The trees stand outside the drift band of the course and 8 m more
+    // (`export_ski_environment.py`).
+    let course = &environment["course"];
+    let floor = course["snowEdge"].as_f64().unwrap() + 6.0 + 8.0;
+    let mut shown = [0_u64; 4];
+    let mut drawn = [0_u64; 4];
+    for variant in SKI_ENVIRONMENT_VARIANTS {
+        let triangles_of = triangles[variant].as_u64().unwrap();
+        assert!(triangles_of <= 400, "{variant} over its budget");
+        let name = format!("ski-forest-{variant}");
+        for tree in table(&name) {
+            let radius = tree.position[0].hypot(tree.position[2]);
+            assert!(radius >= floor, "{variant} at r {radius:.2} m");
+            assert!((0.3..=2.0).contains(&tree.scale));
+        }
+        let counts = tier_counts(&name);
+        assert!(
+            counts[0] > 0,
+            "{variant} has no Low tree: an empty instance table is not drawn"
+        );
+        let recorded: Vec<u64> = environment["instances"][variant]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_u64().unwrap())
+            .collect();
+        assert_eq!(recorded, counts, "{variant} tier counts");
+        for (i, count) in counts.iter().enumerate() {
+            shown[i] += count;
+            drawn[i] += count * triangles_of;
+        }
+    }
+    for (i, tier) in ["low", "medium", "high", "ultra"].iter().enumerate() {
+        assert_eq!(environment["shown"][tier].as_u64(), Some(shown[i]));
+        assert_eq!(environment["drawnTriangles"][tier].as_u64(), Some(drawn[i]));
+        assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
+        assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
     }
 }
 
@@ -572,48 +622,121 @@ fn the_environment_matches_its_source_and_budgets() {
 }
 
 /// The tree line of the far bank (`tools/blender/impostors.py`): one card
-/// image and one instance table for each tree variant. This test compares
-/// the manifest with the source, the image sizes, the table rows and the
-/// budgets.
+/// image, one rectangle and one instance table for each tree variant. This
+/// test compares the manifest with the source, the image sizes, the
+/// rectangles, the table rows and the budgets.
 #[test]
 fn the_tree_line_cards_match_their_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::ENVIRONMENT_CARDS as CARDS;
+    use rowplay_viewmodel::replay::environment::{ENVIRONMENT_CARDS, validate_cards};
+    check_cards(&CardSet {
+        section: "impostors",
+        source: "rowing-environment.blend",
+        task: "impostors",
+        prefix: "impostor-",
+        meshes: "impostor-cards.glb",
+        validate: validate_cards,
+        variants: &ENVIRONMENT_CARDS,
+        ring: [240.0, 300.0],
+        cards: [500, 750, 1000, 1000],
+        texels: 131_072,
+        bytes: 262_144,
+    });
+}
+
+/// The cards of the SkiErg ridges (`impostors.py`, `build_ski`), as the
+/// tree line of the far bank.
+#[test]
+fn the_ski_ridge_cards_match_their_source_and_budgets() {
+    use rowplay_viewmodel::replay::environment::{SKI_ENVIRONMENT_CARDS, validate_ski_cards};
+    check_cards(&CardSet {
+        section: "skiImpostors",
+        source: "ski-environment.blend",
+        task: "ski-impostors",
+        prefix: "impostor-ski-",
+        meshes: "impostor-ski-cards.glb",
+        validate: validate_ski_cards,
+        variants: &SKI_ENVIRONMENT_CARDS,
+        ring: [140.0, 178.0],
+        cards: [150, 260, 360, 360],
+        texels: 65_536,
+        bytes: 131_072,
+    });
+}
+
+/// The pinned contract of one set of cards.
+struct CardSet<'a> {
+    /// The section of the manifest.
+    section: &'a str,
+    /// The source file in `authored/`.
+    source: &'a str,
+    /// The part of `cargo xtask blender` that writes the cards.
+    task: &'a str,
+    /// The prefix of the image and table names.
+    prefix: &'a str,
+    /// The GLB with one rectangle for each card, of the size of its image in
+    /// metres. Thus each row of a table has one scale for its three axes.
+    meshes: &'a str,
+    /// The contract of the GLB.
+    validate: fn(
+        &[u8],
+    ) -> Result<
+        rowplay_viewmodel::replay::environment::Cards,
+        rowplay_viewmodel::replay::glb::AssetError,
+    >,
+    variants: &'a [&'a str],
+    /// The radii of the ring of the cards, in metres.
+    ring: [f64; 2],
+    /// The card budget of each tier.
+    cards: [u64; 4],
+    texels: u64,
+    bytes: u64,
+}
+
+fn check_cards(contract: &CardSet<'_>) {
     let dir = assets_dir().join("authored");
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
-    let impostors = &manifest["impostors"];
-    assert_eq!(
-        impostors["source"].as_str(),
-        Some("rowing-environment.blend")
-    );
-    let blend = std::fs::read(dir.join("rowing-environment.blend")).unwrap();
+    let impostors = &manifest[contract.section];
+    assert_eq!(impostors["source"].as_str(), Some(contract.source));
+    let blend = std::fs::read(dir.join(contract.source)).unwrap();
     assert_eq!(
         impostors["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "rowing-environment.blend changed without new cards (cargo xtask blender impostors)"
+        "{} changed without new cards (cargo xtask blender {})",
+        contract.source,
+        contract.task
     );
     let budget = &impostors["budget"];
     let pinned: serde_json::Map<String, serde_json::Value> = ["low", "medium", "high", "ultra"]
         .into_iter()
-        .zip([500, 750, 1000, 1000])
+        .zip(contract.cards)
         .map(|(tier, limit)| (tier.to_owned(), serde_json::Value::from(limit)))
         .collect();
     assert_eq!(budget["cards"].as_object(), Some(&pinned));
-    assert_eq!(budget["texels"].as_u64(), Some(131_072));
-    assert_eq!(budget["bytes"].as_u64(), Some(262_144));
+    assert_eq!(budget["texels"].as_u64(), Some(contract.texels));
+    assert_eq!(budget["bytes"].as_u64(), Some(contract.bytes));
     let ring: Vec<f64> = impostors["ring"]
         .as_array()
         .unwrap()
         .iter()
         .map(|r| r.as_f64().unwrap())
         .collect();
-    assert_eq!(ring, [240.0, 300.0]);
-    assert_eq!(impostors["cards"].as_object().unwrap().len(), CARDS.len());
+    assert_eq!(ring, contract.ring);
+    assert_eq!(
+        impostors["cards"].as_object().unwrap().len(),
+        contract.variants.len()
+    );
 
     let (mut texels, mut bytes) = (0_u64, 0_u64);
     let mut shown = [0_u64; 4];
-    for variant in CARDS {
-        let png = std::fs::read(dir.join(format!("impostor-{variant}.png"))).unwrap();
+    let glb = std::fs::read(dir.join(contract.meshes)).unwrap();
+    bytes += glb.len() as u64;
+    let rectangles = (contract.validate)(&glb)
+        .unwrap_or_else(|error| panic!("{}: {error}", contract.meshes))
+        .sizes;
+    for variant in contract.variants {
+        let name = format!("{}{variant}", contract.prefix);
+        let png = std::fs::read(dir.join(format!("{name}.png"))).unwrap();
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n") && &png[12..16] == b"IHDR");
         let field = |at: usize| u64::from(u32::from_be_bytes(png[at..at + 4].try_into().unwrap()));
         let (width, height) = (field(16), field(20));
@@ -624,9 +747,8 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
         texels += width * height;
         bytes += png.len() as u64;
 
-        // Each card is on the ridge, points to the centre of the basin and has
-        // the size of its image at one scale.
-        let name = format!("impostor-{variant}");
+        // Each card is on the ring, points to the centre and has the size of
+        // its image at one scale.
         let text = table_text(&name);
         bytes += text.len() as u64;
         let rows: Vec<&str> = text
@@ -664,17 +786,24 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
             let off = (rotation[1] - facing + 180.0).rem_euclid(360.0) - 180.0;
             assert!(
                 rotation[0] == 0.0 && rotation[2] == 0.0 && off.abs() < 0.02,
-                "{name}: a card turned {off:.3} degrees from the basin's centre"
+                "{name}: a card turned {off:.3} degrees from the centre"
             );
-            // The Qt `Rectangle` is 100 units, thus the scale is the size in
-            // metres divided by 100.
+            // The rectangle of the card has the size of the image, thus the
+            // scale is the size of the card on its three axes.
             let scale = numbers(line, "scale");
-            let size = (scale[0] * 100.0 / metres[0], scale[1] * 100.0 / metres[1]);
             assert!(
-                scale[2] == 1.0 && (0.8..=1.35).contains(&size.0) && (size.0 - size.1).abs() < 1e-3,
-                "{name}: a card scaled {size:?}"
+                scale.len() == 3
+                    && scale[0] == scale[1]
+                    && scale[1] == scale[2]
+                    && (0.8..=1.35).contains(&scale[0]),
+                "{name}: a card scaled {scale:?}"
             );
         }
+        let (_, size) = rectangles
+            .iter()
+            .find(|(card, _)| card == variant)
+            .unwrap_or_else(|| panic!("{name}: no rectangle"));
+        assert_eq!(size.to_vec(), metres, "{name}: the rectangle is the image");
         let counts = tier_counts(&name);
         assert!(counts[0] > 0, "{variant} has no Low card");
         let recorded: Vec<u64> = impostors["instances"][variant]
@@ -708,7 +837,8 @@ fn the_tree_line_cards_match_their_source_and_budgets() {
 #[test]
 fn the_dressing_matches_its_source_and_budgets() {
     use rowplay_viewmodel::replay::dressing::{
-        DRESSING_CLASSES, STRUCTURE_BUDGET, STRUCTURES_BUDGET, VARIANT_BUDGET, validate_dressing,
+        DRESSING_CLASSES, DRESSING_PREFIX, STRUCTURE_BUDGET, STRUCTURES_BUDGET, VARIANT_BUDGET,
+        validate_dressing,
     };
     let dir = assets_dir().join("authored");
     let manifest: serde_json::Value =
@@ -742,8 +872,11 @@ fn the_dressing_matches_its_source_and_budgets() {
     }
 
     // The extras of the GLB name the classes and roles of the meshes.
-    let recount = validate_dressing(&std::fs::read(dir.join("rowing-dressing.glb")).unwrap())
-        .expect("the dressing GLB honours its contract");
+    let recount = validate_dressing(
+        &std::fs::read(dir.join("rowing-dressing.glb")).unwrap(),
+        DRESSING_PREFIX,
+    )
+    .expect("the dressing GLB honours its contract");
     let triangles = dressing["triangles"].as_object().unwrap();
     assert_eq!(
         triangles.len(),
@@ -813,6 +946,165 @@ fn the_dressing_matches_its_source_and_budgets() {
         assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
         assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
     }
+}
+
+/// `tools/blender/export_ski_dressing.py` exports the SkiErg structures and
+/// floodlights from the committed `.blend`. This test compares the manifest
+/// with the source, the triangle counts of the GLB, the budgets
+/// (docs/assets.md) and the instance table.
+#[test]
+fn the_ski_dressing_matches_its_source_and_budgets() {
+    use rowplay_viewmodel::replay::dressing::{SKI_DRESSING_PREFIX, validate_dressing};
+    use rowplay_viewmodel::replay::piste::{APRON_EDGE, INSIDE_EDGE};
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let dressing = &manifest["skiDressing"];
+    assert_eq!(dressing["source"].as_str(), Some("ski-dressing.blend"));
+    let blend = std::fs::read(dir.join("ski-dressing.blend")).unwrap();
+    assert_eq!(
+        dressing["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "ski-dressing.blend changed without a re-export (cargo xtask blender ski-dressing)"
+    );
+    // The exporter examined the structures against this course.
+    assert_eq!(dressing["course"]["innerR"].as_f64(), Some(INSIDE_EDGE));
+    assert_eq!(dressing["course"]["snowEdge"].as_f64(), Some(APRON_EDGE));
+    let budget = &dressing["budget"];
+    assert_eq!(budget["structure"].as_u64(), Some(600));
+    assert_eq!(budget["structures"].as_u64(), Some(2_000));
+    assert_eq!(budget["variant"].as_u64(), Some(120));
+    for (key, limits) in [("instances", [0, 4, 6, 8]), ("drawn", [0, 500, 750, 1_000])] {
+        for (tier, limit) in ["low", "medium", "high", "ultra"].into_iter().zip(limits) {
+            assert_eq!(
+                budget[key][tier].as_u64(),
+                Some(limit),
+                "the {key} budget at {tier} moved; update docs/assets.md"
+            );
+        }
+    }
+
+    let recount = validate_dressing(
+        &std::fs::read(dir.join("ski-dressing.glb")).unwrap(),
+        SKI_DRESSING_PREFIX,
+    )
+    .expect("the ski dressing GLB honours its contract");
+    let triangles = dressing["triangles"].as_object().unwrap();
+    assert_eq!(
+        triangles.len(),
+        recount.structures.len() + recount.variants.len()
+    );
+    for mesh in recount.structures.iter().chain(&recount.variants) {
+        assert_eq!(
+            triangles[&mesh.name].as_u64(),
+            Some(mesh.triangles),
+            "{}: the manifest's triangle count is not the GLB's",
+            mesh.name
+        );
+    }
+    // The limits of docs/assets.md, on the triangles of the GLB: the manifest
+    // can agree with a GLB that is over them.
+    for structure in &recount.structures {
+        assert!(
+            structure.triangles <= 600,
+            "{}: {} triangles, over 600 for each SkiErg structure (docs/assets.md)",
+            structure.name,
+            structure.triangles
+        );
+    }
+    for variant in &recount.variants {
+        assert!(
+            variant.triangles <= 120,
+            "{}: {} triangles, over 120 for each SkiErg furniture variant (docs/assets.md)",
+            variant.name,
+            variant.triangles
+        );
+    }
+    let structure_total: u64 = recount.structures.iter().map(|s| s.triangles).sum();
+    assert!(
+        structure_total <= 2_000,
+        "the SkiErg structures have {structure_total} triangles, over 2,000 (docs/assets.md)"
+    );
+
+    let tiers = ["low", "medium", "high", "ultra"];
+    let mut shown = [0_u64; 4];
+    let mut drawn = [0_u64; 4];
+    for variant in &recount.variants {
+        let name = format!("ski-dressing-{}", variant.name);
+        for instance in table(&name) {
+            // Clear of the course, its margin and the reach of a variant.
+            let radius = instance.position[0].hypot(instance.position[2]);
+            assert!(
+                !(INSIDE_EDGE - 5.0..=APRON_EDGE + 5.0).contains(&radius),
+                "{} at r {radius:.2} m",
+                variant.name
+            );
+        }
+        let counts = tier_counts(&name);
+        let recorded: Vec<u64> = dressing["instances"][&variant.name]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_u64().unwrap())
+            .collect();
+        assert_eq!(recorded, counts, "{} tier counts", variant.name);
+        for (i, count) in counts.iter().enumerate() {
+            shown[i] += count;
+            drawn[i] += count * variant.triangles;
+        }
+    }
+    for (i, tier) in tiers.iter().enumerate() {
+        assert_eq!(dressing["shown"][tier].as_u64(), Some(shown[i]));
+        assert_eq!(dressing["drawnTriangles"][tier].as_u64(), Some(drawn[i]));
+        assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
+        assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
+    }
+}
+
+/// `tools/blender/export_bike_dressing.py` exports the BikeErg structures
+/// from the committed `.blend`. This test compares the manifest with the
+/// source, the triangle counts of the GLB, the budgets (docs/assets.md) and
+/// the track that the exporter examined.
+#[test]
+fn the_bike_dressing_matches_its_source_and_budgets() {
+    use rowplay_viewmodel::replay::dressing::{BIKE_DRESSING_PREFIX, validate_dressing};
+    use rowplay_viewmodel::replay::velodrome::{INSIDE_EDGE, OUTSIDE_EDGE};
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let dressing = &manifest["bikeDressing"];
+    assert_eq!(dressing["source"].as_str(), Some("bike-dressing.blend"));
+    let blend = std::fs::read(dir.join("bike-dressing.blend")).unwrap();
+    assert_eq!(
+        dressing["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "bike-dressing.blend changed without a re-export (cargo xtask blender bike-dressing)"
+    );
+    assert_eq!(dressing["track"]["innerR"].as_f64(), Some(INSIDE_EDGE));
+    assert_eq!(dressing["track"]["outerR"].as_f64(), Some(OUTSIDE_EDGE));
+    let budget = &dressing["budget"];
+    assert_eq!(budget["structure"].as_u64(), Some(800));
+    assert_eq!(budget["structures"].as_u64(), Some(2_000));
+
+    let recount = validate_dressing(
+        &std::fs::read(dir.join("bike-dressing.glb")).unwrap(),
+        BIKE_DRESSING_PREFIX,
+    )
+    .expect("the bike dressing GLB honours its contract");
+    assert!(recount.variants.is_empty(), "the BikeErg has no furniture");
+    let triangles = dressing["triangles"].as_object().unwrap();
+    assert_eq!(triangles.len(), recount.structures.len());
+    for mesh in &recount.structures {
+        assert_eq!(
+            triangles[&mesh.name].as_u64(),
+            Some(mesh.triangles),
+            "{}: the manifest's triangle count is not the GLB's",
+            mesh.name
+        );
+        assert!(mesh.triangles <= 800, "{}", mesh.name);
+    }
+    let total: u64 = recount.structures.iter().map(|s| s.triangles).sum();
+    assert!(total <= 2_000);
 }
 
 /// The tile of the water normal is the tile that the scene repeats.
