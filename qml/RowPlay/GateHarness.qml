@@ -792,10 +792,16 @@ Item {
         console.log("gate water tier " + tier + ": " + harness.ui.replayScene.gateWaterReport())
     }
 
+    // Seeks to a replay time in seconds. A stroke phase is at the same time
+    // whatever the length of the workout.
+    function seekTo(seconds) {
+        Replay.seek(seconds / Replay.durationSeconds)
+    }
+
     // Plays the replay to `progress`, then pauses and grabs that frame as
     // `name`. `tag` names the sport in the log.
-    function gatePlayWaterTo(progress, name, tag) {
-        gateWaterTarget = progress
+    function gatePlayWaterTo(seconds, name, tag) {
+        gateWaterTarget = seconds / Replay.durationSeconds
         gateWaterGrab = name
         gateWaterTag = tag
         gateWaterWaits = 0
@@ -1407,8 +1413,8 @@ Item {
             // does not compare this capture pixel for pixel.
             case 110:
                 Replay.loadGhost(1002)
-                Replay.seek(0.4990)
-                harness.gatePlayWaterTo(0.50091, "water-row-middrive", "")
+                harness.seekTo(208.033)
+                harness.gatePlayWaterTo(208.884, "water-row-middrive", "")
                 break
             case 111: harness.gateHoldIdle(); break
             // The same paused frame without the particles.
@@ -1417,29 +1423,29 @@ Item {
             // replay pauses 0.15 s after the plant.
             case 113: Replay.loadGhost(-1); Replay.loadWorkout(1003); break
             case 114:
-                Replay.seek(0.5000)
-                harness.gatePlayWaterTo(0.50137, "water-ski-plant", " ski")
+                harness.seekTo(117.050)
+                harness.gatePlayWaterTo(117.345, "water-ski-plant", " ski")
                 break
             // The phase shots (`ROWPLAY_PHASE_SHOTS=1`): captures of the stroke
-            // phases of each sport, with the ghost. The fractions are stroke
+            // phases of each sport, with the ghost. The seconds are stroke
             // phases in the demo timelines.
             case 66:
                 break
             case 67: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
-            case 68: Replay.seek(0.49995); harness.grabSettledScene("phase-row-catch"); break
-            case 69: Replay.seek(0.50091); harness.grabSettledScene("phase-row-middrive"); break
-            case 70: Replay.seek(0.50187); harness.grabSettledScene("phase-row-finish"); break
-            case 71: Replay.seek(0.50343); harness.grabSettledScene("phase-row-midrecovery"); break
+            case 68: harness.seekTo(208.404); harness.grabSettledScene("phase-row-catch"); break
+            case 69: harness.seekTo(208.884); harness.grabSettledScene("phase-row-middrive"); break
+            case 70: harness.seekTo(209.371); harness.grabSettledScene("phase-row-finish"); break
+            case 71: harness.seekTo(209.884); harness.grabSettledScene("phase-row-midrecovery"); break
             case 72: Replay.loadWorkout(1003); Replay.loadGhost(1008); break
-            case 73: Replay.seek(0.50073); harness.grabSettledScene("phase-ski-catch"); break
-            case 74: Replay.seek(0.50201); harness.grabSettledScene("phase-ski-middrive"); break
-            case 75: Replay.seek(0.49710); harness.grabSettledScene("phase-ski-finish"); break
-            case 76: Replay.seek(0.50500); harness.grabSettledScene("phase-ski-midrecovery"); break
+            case 73: harness.seekTo(117.202); harness.grabSettledScene("phase-ski-catch"); break
+            case 74: harness.seekTo(117.399); harness.grabSettledScene("phase-ski-middrive"); break
+            case 75: harness.seekTo(117.600); harness.grabSettledScene("phase-ski-finish"); break
+            case 76: harness.seekTo(118.150); harness.grabSettledScene("phase-ski-midrecovery"); break
             case 79: Replay.loadWorkout(1004); Replay.loadGhost(1016); break
-            case 80: Replay.seek(0.49937); harness.grabSettledScene("phase-bike-catch"); break
-            case 81: Replay.seek(0.50001); harness.grabSettledScene("phase-bike-middrive"); break
-            case 82: Replay.seek(0.49960); harness.grabSettledScene("phase-bike-finish"); break
-            case 83: Replay.seek(0.50025); harness.grabSettledScene("phase-bike-midrecovery"); break
+            case 80: harness.seekTo(732.903); harness.grabSettledScene("phase-bike-catch"); break
+            case 81: harness.seekTo(733.079); harness.grabSettledScene("phase-bike-middrive"); break
+            case 82: harness.seekTo(733.255); harness.grabSettledScene("phase-bike-finish"); break
+            case 83: harness.seekTo(733.431); harness.grabSettledScene("phase-bike-midrecovery"); break
             case 84: Replay.setQualityIndex(1); Replay.loadGhost(-1); Library.closeReplay(); Library.clearSelection(); break
             // The bench profile: 600 frames for each case. `gate::BENCH_CASES`
             // gives the step of each case.

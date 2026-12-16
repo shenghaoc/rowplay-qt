@@ -35,7 +35,7 @@ a joint with "Right" in its name in the code is at +x.
 | Gate difference | 10 mm, starboard higher | [Concept2](https://www.concept2.com/support/oars/rigging): the left oarlock of the sculler is 1 cm higher. Club rigging policies: the bow-side gate 0.5–1.5 cm higher |
 | Seat | The sitting surface 0.15 m above the heels and 0.09 m above the water | British Rowing, "Rigging for success": 15–20 cm from the seat to the heels |
 | Swivel | The sill 0.258 m above the water | The rigging guides (Croker, via rowperfect.co.uk): 22–26 cm |
-| Pin, fore and aft | 0.285 m to the stern of the origin | Fitted to the catch and finish angles (`docs/hero-fit.md`) |
+| Pin, fore and aft | 0.267 m to the stern of the origin | Fitted to the finish angle: with the published blade entry the finish is at Holt's mean, 43.5° (`docs/hero-fit.md`) |
 | Pin diameter | 13 mm | [Concept2](https://www.concept2.com/product/436) |
 | Oar | 2.89 m long, 0.88 m inboard | British Rowing: 288–290 cm, 88–90 cm |
 | Blade | 0.46 m long, 0.215 m at the widest, 0.165 m at the tip | [Concept2 Smoothie2](https://www.concept2.com.au/oars/sculls/blades) |

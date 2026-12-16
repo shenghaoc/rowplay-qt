@@ -277,8 +277,8 @@ mod tests {
         .length();
         assert!(((hand - pivot).length() - arm).abs() < 1e-9);
         assert!(
-            (hand[2] - 0.328).abs() < 1e-9,
-            "0.285 + 0.043: a z-axis roll keeps z"
+            (hand[2] - 0.310).abs() < 1e-9,
+            "0.267 + 0.043: a z-axis roll keeps z"
         );
         assert!(
             hand[0] > -0.08 && hand[0] < 0.2,

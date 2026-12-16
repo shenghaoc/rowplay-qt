@@ -237,6 +237,13 @@ impl ReplayState {
         self.speed
     }
 
+    /// Returns the playback time on the clock of the logged strokes (s). The
+    /// playback starts at the end of the first logged stroke.
+    #[must_use]
+    pub fn logged_time(&self) -> f64 {
+        self.origin_t + self.time
+    }
+
     /// Returns the distance (m) and the speed (m/s) of the smooth curve at
     /// the playback time. It is a pure function of the time.
     ///
@@ -244,7 +251,7 @@ impl ReplayState {
     #[must_use]
     pub fn position(&self) -> CurvePoint {
         let end = self.strokes.last().map_or(0.0, |s| s.t);
-        self.curve.at((self.origin_t + self.time).min(end))
+        self.curve.at(self.logged_time().min(end))
     }
 
     /// Returns the interpolated frame at the playback time.

@@ -71,13 +71,15 @@ pub const SCULL_SHAFT_OFFSET: f64 = 0.043;
 /// - Height, the mean of the two pins ([`oarlock`]): [`SEAT_DATUM`] +
 ///   `GATE_HEIGHT` + `SCULL_SLEEVE_RADIUS` + `SCULL_SHAFT_DROP` = 0.325.
 /// - Fore-aft position: fitted to the athlete and the stroke together. The
-///   catch is at 58° and the finish at 43° from square. Holt et al. 2020
-///   measured 62.0 ± 5.2° and 43.5 ± 2.3° in men's single sculls
-///   (`docs/hero-fit.md`).
+///   blade is at its recovery height at the catch, as the published entry
+///   has it (`motion_graph`), and the pin is where the finish is then at
+///   the mean that Holt et al. 2020 measured in men's single sculls: the
+///   catch is at 57.6° and the finish at 43.5° from square, against 62.0 ±
+///   5.2° and 43.5 ± 2.3° (`docs/hero-fit.md`).
 pub const OARLOCK: DVec3 = DVec3::new(
     0.80,
     SEAT_DATUM + GATE_HEIGHT + SCULL_SLEEVE_RADIUS + SCULL_SHAFT_DROP,
-    0.285,
+    0.267,
 );
 /// Returns the pin of one side (m). `side` is 1 for starboard (+x) and −1 for
 /// port. The starboard pin is [`GATE_DIFFERENCE`] higher.
