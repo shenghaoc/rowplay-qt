@@ -44,3 +44,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0027](0027-qml-tests-run-qt-on-the-main-thread.md) | QML component tests are a `harness = false` test target. Each file runs Qt on the main thread of its own process. |
 | [0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md) | CC0 models, textures and HDRIs from Poly Haven and ambientCG are permitted inputs, with pinned sources outside Git. Material maps are KTX 1 files with BC1 and BC3 blocks. |
 | [0029](0029-the-velodrome-is-a-modelled-venue.md) | The velodrome is a modelled venue: a 250 m UCI track in `velodrome.blend`. The BikeErg riders ride its measuring line and stayers' line, which the export gives to Rust. |
+| [0030](0030-replay-course-is-a-route-at-an-explicit-scale.md) | The replay course is a route, an explicit scale and lane offsets. The target is one metre on the screen for each logged metre. |

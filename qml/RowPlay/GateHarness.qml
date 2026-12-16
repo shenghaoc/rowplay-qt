@@ -1020,19 +1020,22 @@ Item {
                         + harness.ui.replayScene.gateShapeRegion(harness.ui.shellRoot))
             Replay.setCorrectiveProbe(false)
         }
-        if (name === "replay-ghost") {
-            // The shapes forced again on the rower, which is smaller on
-            // screen than the skier and draws a coarser level.
+        if (name === "replay-row") {
+            // The shapes forced again on the rower at the chase camera,
+            // which is smaller on screen than the skier and draws a coarser
+            // level. The frame with the rival is not used: at 1:1 the camera
+            // frames two lanes 12.5 m apart (ADR 0030), and the rower there
+            // is too small for the check.
             Replay.setCorrectiveProbe(true)
             harness.settleTwin(name + "-shapes")
             return
         }
         harness.grabPending = false
-        // The athlete's levels of detail, on the frames the shapes were
-        // just forced on: the SkiErg's, and the rower's with its rival.
+        // The athlete's levels of detail: on the SkiErg frame the shapes
+        // were just forced on, and on the rower's frame with its rival.
         if (name === "replay-ski-shapes")
             harness.gateLodProbe("ski")
-        if (name === "replay-ghost-shapes")
+        if (name === "replay-ghost")
             harness.gateLodProbe("row")
         if (name === "replay-bike")
             harness.gateShadowPairs("bike")

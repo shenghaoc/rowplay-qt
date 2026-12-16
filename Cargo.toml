@@ -112,6 +112,8 @@ strum = { version = "0.28.0", features = ["derive"] }
 # For tests only. It percent-encodes the `file:` URL of the keyboard helper
 # of the runtime gate. ureq locks it already.
 percent-encoding = "2.3.2"
+# For tests only: the property tests of the replay motion.
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

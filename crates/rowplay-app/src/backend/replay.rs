@@ -25,10 +25,7 @@ use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase, mirror_view};
-use rowplay_viewmodel::replay::course::{
-    AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Lane, Placement, accents, advance_anim_phase,
-    loop_gap, place,
-};
+use rowplay_viewmodel::replay::course::{AccentCues, Lane, Placement, accents, advance_anim_phase};
 use rowplay_viewmodel::replay::equipment::{
     crank_rotation, layout_json as equipment_layout_json, pole_rotation, pole_visual_rotation,
     roll_rotation, write_rower_frame, yaw_rotation,
@@ -1018,7 +1015,7 @@ impl ReplayBackend {
             self.seek(f64::from(percent) / 100.0);
             let race = self.race.as_ref().expect("the race was read above");
             let rival = race.rival().expect("the rival was read above");
-            let gap = rowplay_viewmodel::replay::velodrome::lap_gap(
+            let gap = race.course().gap(
                 race.player().state().current_frame().d,
                 rival.state().current_frame().d,
             );
@@ -1409,11 +1406,11 @@ impl ReplayBackend {
             water::scene_speed(
                 water::speed_from_pace(sampled.pace),
                 playback_rate,
-                LIVE_LOOP_RADIUS,
+                race.course().lane_scale(distance, Lane::Live),
             ),
             wake_budget,
         );
-        self.wake_trail = water::wake_trail(sport, distance, LIVE_LOOP_RADIUS, wake_budget);
+        self.wake_trail = water::wake_trail(race.course(), distance, Lane::Live, wake_budget);
         {
             use water::bundle as b;
             let w = &mut self.water_frame;
@@ -1451,7 +1448,7 @@ impl ReplayBackend {
         let live_boat_roll = posed.map_or(0.0, |posed| posed.boat_roll);
         let live_poles = posed.and_then(|posed| posed.poles);
 
-        let placement = place(sport, distance, Lane::Live);
+        let placement = race.course().place(distance, Lane::Live);
         let cues = AccentCues::from_graph(&sample_motion_graph(sport, &stroke));
         self.anim_phase = advance_anim_phase(
             self.anim_phase,
@@ -1474,19 +1471,13 @@ impl ReplayBackend {
         // pair. A paused replay renders no subsequent pass to correct it.
         let ghost_distance = race.rival().map(|ghost| ghost.state().current_frame().d);
         let ghost_placement = ghost_distance.and_then(|d| {
-            let at = place(sport, d, Lane::Ghost);
+            let at = race.course().place(d, Lane::Ghost);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
         });
         // The camera frames the pair only while the ghost is close along the
         // course (`camera::GHOST_FRAME_ENGAGE`). The SkiErg camera frames it
         // at any distance.
-        let ghost_gap = ghost_distance.map_or(f64::INFINITY, |d| {
-            if sport == Sport::Bike {
-                rowplay_viewmodel::replay::velodrome::lap_gap(distance, d)
-            } else {
-                loop_gap(distance, d)
-            }
-        });
+        let ghost_gap = ghost_distance.map_or(f64::INFINITY, |d| race.course().gap(distance, d));
         self.camera = chase(
             sport,
             CameraInput {
@@ -1494,6 +1485,8 @@ impl ReplayBackend {
                 focus_z: placement.z,
                 tangent_x: placement.tx,
                 tangent_z: placement.tz,
+                normal_x: placement.nx,
+                normal_z: placement.nz,
                 advanced,
                 dt,
                 playing,
@@ -1501,6 +1494,7 @@ impl ReplayBackend {
                 reduce_motion: self.reduce_motion,
                 ghost_placement,
                 ghost_gap,
+                water_behind: race.course().water_behind(distance),
             },
             self.camera,
         );
@@ -1631,13 +1625,17 @@ impl ReplayBackend {
                 0.0
             };
             let g_wake = water::wake_emission(
-                water::scene_speed(g_speed, playback_rate, GHOST_LOOP_RADIUS),
+                water::scene_speed(
+                    g_speed,
+                    playback_rate,
+                    race.course().lane_scale(g_sampled.d, Lane::Ghost),
+                ),
                 wake_budget,
             );
             self.water_frame[water::bundle::GHOST_WAKE_RATE] = g_wake.rate as f32;
             self.water_frame[water::bundle::GHOST_WAKE_LIFE_MS] = g_wake.life_ms as f32;
             self.ghost_wake_trail =
-                water::wake_trail(sport, g_sampled.d, GHOST_LOOP_RADIUS, wake_budget);
+                water::wake_trail(race.course(), g_sampled.d, Lane::Ghost, wake_budget);
             let mut g_stroke = stroke_pose_at(ghost.timeline(), g_time);
             if self.reduce_motion {
                 g_stroke = reduced_motion(&g_stroke);
@@ -1652,7 +1650,7 @@ impl ReplayBackend {
             let ghost_boat_roll = g_posed.map_or(0.0, |posed| posed.boat_roll);
             let ghost_poles = g_posed.and_then(|posed| posed.poles);
 
-            let g_placement = place(sport, g_distance, Lane::Ghost);
+            let g_placement = race.course().place(g_distance, Lane::Ghost);
             let g_cues = AccentCues::from_graph(&sample_motion_graph(sport, &g_stroke));
             self.ghost_anim_phase = advance_anim_phase(
                 self.ghost_anim_phase,

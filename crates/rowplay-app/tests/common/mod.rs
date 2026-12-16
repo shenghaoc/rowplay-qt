@@ -188,8 +188,12 @@ fn changed_pixels(n: usize, a: &[u8], b: &[u8]) -> usize {
 pub(crate) const CORRECTIVE_SHAPES_MIN_PX: usize = 120;
 
 /// The minimum for the chase view of the rower. There the athlete is smaller
-/// and draws a coarser level of detail. The measured value is 98 px
-/// (Windows, D3D11).
+/// and draws a coarser level of detail. Measured on the solo chase frame
+/// (`replay-row`): 88 to 112 px over the physics stack (Linux, Mesa
+/// llvmpipe), with the athlete's image in the water inside the region
+/// (`gateShapeRegion`). Before the 1:1 course (ADR
+/// 0030) it was measured on the frame with the rival: 98 px (Windows,
+/// D3D11).
 pub(crate) const CORRECTIVE_SHAPES_ROWER_MIN_PX: usize = 40;
 
 /// The maximum number of pixels that the forced shoulder shapes can change
