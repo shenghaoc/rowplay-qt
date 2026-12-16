@@ -45,3 +45,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0028](0028-cc0-assets-from-poly-haven-and-ambientcg.md) | CC0 models, textures and HDRIs from Poly Haven and ambientCG are permitted inputs, with pinned sources outside Git. Material maps are KTX 1 files with BC1 and BC3 blocks. |
 | [0029](0029-the-velodrome-is-a-modelled-venue.md) | The velodrome is a modelled venue: a 250 m UCI track in `velodrome.blend`. The BikeErg riders ride its measuring line and stayers' line, which the export gives to Rust. |
 | [0030](0030-replay-course-is-a-route-at-an-explicit-scale.md) | The replay course is a route, an explicit scale and lane offsets. The target is one metre on the screen for each logged metre. |
+| [0031](0031-replay-motion-is-a-function-of-time.md) | The scene distance and the speed of each athlete are pure functions of the replay time: a monotone cubic curve through the cleaned logged samples. The figures stay on the logged line. |

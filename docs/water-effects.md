@@ -120,6 +120,8 @@ particle of the tier.
 
 ### Wake rate and life span
 
+- The replay speed is the slope of the distance curve
+  (`ReplayState::position`), which has no jump at a stroke.
 - Scene speed = replay speed x playback rate x the scale of the lane
   (`Course::lane_scale`, ADR 0030). On the rowing course the scale is 1
   for both lanes; on the SkiErg loop it is 0.188 for the live lane and

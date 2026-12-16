@@ -59,7 +59,7 @@ came from Studio.
 
 | Module | Source | Verdict | Evidence | Gap or reason |
 | --- | --- | --- | --- | --- |
-| `engine` | Web `engine.ts`. Studio for the tick-driven `ReplayState`. | covered | 12 tests: `sample_at_*`, `replay_state_*`, `replay_speed_presets_round_trip` | |
+| `engine` | Web `engine.ts`. Studio for the tick-driven `ReplayState`. | covered | 12 tests: `sample_at_*`, `replay_state_*`, `replay_speed_presets_round_trip`. `the_position_is_smooth_and_the_frame_is_linear` and the property test of the seek have no source. | |
 | `comparability` | Web `comparabilityGuard.ts` | covered | `classifies_time_axis_markers` | |
 | `race_gap` | Web `replayGap.ts`, Studio `ReplayRaceGap` | covered | `race_gap_parity` and 4 unit tests | |
 | `race_result` | Studio `ReplayRaceResult` | covered | `race_result_parity` and 8 unit tests | Intended divergence from the web: the finish is the first interpolated crossing. |
