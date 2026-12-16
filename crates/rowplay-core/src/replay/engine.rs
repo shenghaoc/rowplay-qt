@@ -4,7 +4,13 @@
 //! `sample_at` is a pure function, so that a ghost
 //! track and the live track use the same clock. The core has no clock: a
 //! QML `FrameAnimation` calls `tick(dt)`.
+//!
+//! There are two distances. [`Frame::d`] is on the straight line between two
+//! logged samples, for the figures (the HUD distance, the race gap and the
+//! race result). [`ReplayState::position`] is on the smooth curve through
+//! the same samples, for the scene.
 
+use super::monotone_curve::{CurvePoint, MonotoneCurve};
 use crate::models::Stroke;
 use glam::FloatExt as _;
 
@@ -167,6 +173,8 @@ impl ReplaySpeed {
 #[derive(Debug, Clone)]
 pub struct ReplayState {
     strokes: Vec<Stroke>,
+    /// The distance over the logged time.
+    curve: MonotoneCurve,
     /// The time of the first stroke.
     origin_t: f64,
     /// The duration in seconds, relative to the first stroke.
@@ -188,6 +196,7 @@ impl ReplayState {
         let sampled = sample_at(&strokes, origin_t);
         let current_frame = Self::relative_frame(sampled, 0.0, duration);
         ReplayState {
+            curve: MonotoneCurve::new(strokes.iter().map(|s| (s.t, s.d))),
             strokes,
             origin_t,
             duration,
@@ -226,6 +235,16 @@ impl ReplayState {
     #[must_use]
     pub fn speed(&self) -> ReplaySpeed {
         self.speed
+    }
+
+    /// Returns the distance (m) and the speed (m/s) of the smooth curve at
+    /// the playback time. It is a pure function of the time.
+    ///
+    /// At the end, the speed is that of the last stroke.
+    #[must_use]
+    pub fn position(&self) -> CurvePoint {
+        let end = self.strokes.last().map_or(0.0, |s| s.t);
+        self.curve.at((self.origin_t + self.time).min(end))
     }
 
     /// Returns the interpolated frame at the playback time.
@@ -309,6 +328,84 @@ impl ReplayState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    /// Strokes with the resolution of the logbook and a rest of one minute
+    /// in the middle. The first stroke ends after the start.
+    fn logged(steps: &[(u32, u32)]) -> Vec<Stroke> {
+        let (mut t, mut d) = (0_u32, 0_u32);
+        let mut strokes = Vec::new();
+        for (at, (dt, dd)) in steps.iter().enumerate() {
+            if at == steps.len() / 2 {
+                t += 600;
+                strokes.push(Stroke::new(
+                    f64::from(t) / 10.0,
+                    f64::from(d) / 10.0,
+                    120.0,
+                    20.0,
+                    0.0,
+                ));
+            }
+            t += dt;
+            d += dd;
+            strokes.push(Stroke::new(
+                f64::from(t) / 10.0,
+                f64::from(d) / 10.0,
+                120.0,
+                30.0,
+                200.0,
+            ));
+        }
+        strokes
+    }
+
+    proptest! {
+        /// A seek to `t` gives the same position as playback to `t`, and the
+        /// distance does not decrease on the way, also in the rest.
+        #[test]
+        fn a_seek_gives_the_same_position_as_playback(
+            steps in proptest::collection::vec((15..40_u32, 40..130_u32), 4..40),
+            dts in proptest::collection::vec(0.001..0.25_f64, 1..200),
+        ) {
+            let mut played = ReplayState::new(logged(&steps));
+            played.set_speed(4.0);
+            played.play();
+            let mut last = played.position().value;
+            for dt in dts {
+                played.tick(dt);
+                let here = played.position();
+                prop_assert!(here.value >= last);
+                last = here.value;
+                let mut sought = ReplayState::new(logged(&steps));
+                sought.seek(played.time());
+                prop_assert_eq!(sought.position(), here);
+                prop_assert_eq!(sought.current_frame(), played.current_frame());
+            }
+        }
+    }
+
+    /// The figures stay on the straight line and the scene has the curve.
+    #[test]
+    fn the_position_is_smooth_and_the_frame_is_linear() {
+        let strokes = logged(&[(20, 100), (20, 80), (20, 100), (20, 100)]);
+        let mut state = ReplayState::new(strokes.clone());
+        assert_eq!(state.position().value, 10.0);
+        state.seek(1.0);
+        assert_eq!(state.current_frame().d, 14.0);
+        // The slopes are 4 m/s at the first end and 0 at the rest.
+        assert!((state.position().value - 15.0).abs() < 1e-12);
+        state.seek(30.0);
+        assert_eq!(
+            state.position(),
+            CurvePoint {
+                value: 18.0,
+                slope: 0.0
+            }
+        );
+        state.seek(1e9);
+        assert_eq!(state.position().value, strokes[4].d);
+        assert_eq!(state.position().slope, 5.0);
+    }
 
     fn ladder_strokes() -> Vec<Stroke> {
         let mk = |t, d, pace, spm, hr, watts| Stroke {

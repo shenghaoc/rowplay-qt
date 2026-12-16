@@ -109,6 +109,10 @@ are not reasons to write the code.
   fixture pins all of their output.
 - **The i18n placeholders and `Tr.t`.** `i18n/README.md` fixes the
   catalogue format.
+- **Monotone cubic curve** (`rowplay-core::replay::monotone_curve`).
+  `scirs2-interpolate` is the one crate with many users. It brings file I/O,
+  a clock and global state, which core does not permit, and its PCHIP reads
+  out of bounds for two samples.
 - **`ChartUtils.niceInterval`.** The automatic interval of Qt Graphs does not
   give the ticks of the chart.
 

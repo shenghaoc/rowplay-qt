@@ -59,15 +59,11 @@ pub fn hud_bundle(strings: &HudStrings) -> String {
 }
 
 /// Returns the numeric HUD block of the frame bundle (`frame::HUD_DISTANCE`
-/// to `frame::HUD_PROGRESS`), in the order and units of the layout. The
-/// speed comes from the pace and the ghost gap is NaN.
+/// to `frame::HUD_PROGRESS`), in the order and units of the layout.
+/// `speed` (m/s) is that of the distance curve
+/// (`ReplayState::position`). The ghost gap is NaN.
 #[must_use]
-pub fn hud_numbers(frame: &Frame, total_seconds: f64) -> [f32; 8] {
-    let speed = if frame.pace.is_finite() && frame.pace > 0.0 {
-        500.0 / frame.pace
-    } else {
-        0.0
-    };
+pub fn hud_numbers(frame: &Frame, speed: f64, total_seconds: f64) -> [f32; 8] {
     let remaining = if total_seconds.is_finite() {
         (total_seconds - frame.t).max(0.0)
     } else {
@@ -170,9 +166,9 @@ mod tests {
 
     #[test]
     fn the_numeric_block_follows_the_layout_order() {
-        let numbers = hud_numbers(&frame(), 1200.0);
+        let numbers = hud_numbers(&frame(), 4.25, 1200.0);
         assert_eq!(numbers.len(), super::super::frame::HUD_PROGRESS);
-        assert!((numbers[4] - 500.0 / frame().pace as f32).abs() < 1e-4);
+        assert_eq!(numbers[4], 4.25);
         assert!(numbers[5].is_nan(), "no ghost");
         assert!((numbers[6] - (1200.0 - frame().t) as f32).abs() < 1e-3);
     }

@@ -4,7 +4,8 @@
 //!
 //! Qt Quick 3D Particles in QML control the emission, the flight and the
 //! fade. Rust supplies the timing from the replay. The speed is that of
-//! the replay through [`super::course`]. This module has no speed model.
+//! the distance curve (`ReplayState::position`) at the scale of
+//! [`super::course`]. This module has no speed model.
 //!
 //! `docs/water-effects.md` gives the source of each value.
 
@@ -111,16 +112,6 @@ pub fn scene_speed(speed: f64, playback_rate: f64, scale: f64) -> f64 {
         return 0.0;
     }
     (speed * playback_rate * scale).max(0.0)
-}
-
-/// Returns the course speed (m/s) for a pace in seconds per 500 m.
-#[must_use]
-pub fn speed_from_pace(pace: f64) -> f64 {
-    if pace.is_finite() && pace > 0.0 {
-        500.0 / pace
-    } else {
-        0.0
-    }
 }
 
 /// The emission of a wake emitter.
@@ -240,13 +231,6 @@ mod tests {
         }
         assert_eq!(scene_speed(f64::NAN, 1.0, scale(Lane::Live)), 0.0);
         assert_eq!(scene_speed(-1.0, 1.0, scale(Lane::Live)), 0.0);
-    }
-
-    #[test]
-    fn speed_comes_from_the_pace() {
-        assert!(close(speed_from_pace(111.1), 4.500_45, 1e-5));
-        assert_eq!(speed_from_pace(0.0), 0.0);
-        assert_eq!(speed_from_pace(f64::INFINITY), 0.0);
     }
 
     /// At 0.848230 m/s, the rate is 0.848230 / 0.18 = 4.712389 particles for
