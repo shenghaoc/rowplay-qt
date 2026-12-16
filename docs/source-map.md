@@ -270,6 +270,8 @@ in the Rust column shows that the port follows Studio.
 | `warp_stroke_phase` | Piecewise linear, C0 | The same | C1 and periodic, a cubic Hermite for each half | The C0 seam gave speed jumps on the SkiErg. The contract is the same. |
 | Stroke pose | Restrained amplitude, entry-end progress | Livelier, time progress | Web | The application uses the web pipeline only. |
 | SkiErg drive share | 0.34 from rate, power and duration | The same | `SKIERG_POLING_SHARE`, 26.61875 % | Owner decision. Holmberg et al. 2005 and Zhu et al. 2024. The web value has no source. |
+| RowErg drive share | 0.38, with changes for rate, power and duration | The same | `rower_drive_share`, 39 % at 20 spm to 54 % at 40 spm | ADR 0032. Kleshnev 2012. |
+| RowErg sequence and blade | Authored windows | The same | Published start and peak times of the legs, the trunk and the arms in the drive; the blade windows and the arms' return of the single scull, which keep the hands out of the body and reach the catch angle (`motion_graph`) | ADR 0032. Kleshnev, RBN 2007 to 2012. |
 | Playback clock | `requestAnimationFrame` loop | Tick-driven state | Studio. The clock runs only while the replay plays. | A `FrameAnimation` renders at display rate. A change while paused renders its own frame. |
 | Ghost clock | Sampled at the player's frame time | Elapsed from the ghost's first stroke | Web (`race_gap::ghost_elapsed_at`) | The two agree only for equal start times. |
 | Rival's sport | `areComparable`: sport, axis, band | The same | `race::Race` takes a rival of the same sport only | The scene draws one sport. The axis rule stays in `comparability`. |

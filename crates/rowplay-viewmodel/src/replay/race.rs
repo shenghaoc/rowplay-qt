@@ -14,7 +14,9 @@
 use rowplay_core::models::{Sport, WorkoutDetail};
 use rowplay_core::replay::engine::ReplayState;
 use rowplay_core::replay::race_gap::ghost_elapsed_at;
-use rowplay_core::replay::stroke_model::{StrokeTimeline, build_stroke_timeline};
+use rowplay_core::replay::stroke_model::{
+    StrokePose, StrokeTimeline, build_stroke_timeline, stroke_pose_at,
+};
 
 use super::course::Course;
 
@@ -42,6 +44,13 @@ impl Playback {
     #[must_use]
     pub fn state(&self) -> &ReplayState {
         &self.state
+    }
+
+    /// Returns the pose at the playback time. The catch of each stroke is on
+    /// its logged sample.
+    #[must_use]
+    pub fn stroke_pose(&self) -> StrokePose {
+        stroke_pose_at(&self.timeline, self.state.logged_time())
     }
 
     /// Returns the stroke timeline that gives the pose.
@@ -386,5 +395,22 @@ mod tests {
         }
         println!("scene to figures: {largest:.3} m, and {at_the_end:.3} m at the last row");
         assert!(largest < 0.5, "{largest}");
+    }
+
+    /// The catch of each stroke is on its logged sample, for the player and
+    /// the ghost, also where the first sample is not at 0 s.
+    #[test]
+    fn each_catch_is_on_its_logged_sample() {
+        let mut race = Race::new(&demo(1001));
+        race.set_rival(&demo(1002)).expect("a RowErg rival");
+        let origin = race.player().state().logged_time();
+        assert!(origin > 0.0, "the first sample is the end of a stroke");
+        let entries = race.player().timeline().entries.clone();
+        for pair in entries.windows(2).step_by(9) {
+            race.seek(pair[0].end_t - origin + 1e-6);
+            let pose = race.player().stroke_pose();
+            assert_eq!(pose.index, pair[1].index);
+            assert!(pose.cycle_frac < 1e-5, "{pose:?}");
+        }
     }
 }

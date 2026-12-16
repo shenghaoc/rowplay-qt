@@ -187,7 +187,9 @@ RowErg, +z points astern.
   droplets. For the SkiErg, the catch is the pole plant.
 - While `mist` is 1, each emitter also emits 21 droplets for each second.
   Rust sets `mist` for the RowErg only, while the replay plays and the
-  drive progress is between 0.08 and 0.78.
+  drive progress is between 0.104 and 0.845: the centre of the blade is
+  in the water in real sculling (`motion_graph::BLADE_CENTRE_WET`). The
+  drawn blade is in the water for longer (ADR 0032).
 - The start velocity is 0.7 m/s outward, 2.125 m/s upward and 0.8 m/s
   astern. The variation is 0.35, 0.775 and 0.35 m/s.
 - A `Gravity3D` affector of 5.5 m/s² pulls the droplets down.

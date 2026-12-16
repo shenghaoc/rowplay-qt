@@ -239,7 +239,7 @@ Only `the_skierg_thumb_wraps_the_grip_on_the_skin` measures the skinned
 mesh against the drawn equipment, and only for the SkiErg thumb. Use these
 11 phases and criteria for that check in native captures:
 
-- RowErg: catch 0, mid-drive 380, finish 760, half slide 1,380.
+- RowErg: catch 0, mid-drive 485, finish 970, half slide 1,485.
 - SkiErg: approach 1,900, plant 0, pull 300, release 540, recovery 1,100.
 - BikeErg: top 0, quarter crank 500.
 - A digit is seated when its skin is 2 mm or less from the drawn surface.

@@ -39,9 +39,9 @@ The command measures four RowErg phases of the 2,000-step cycle:
 | Phase | Step |
 | --- | ---: |
 | Catch | 0 |
-| Mid-drive | 380 |
-| Finish | 760 |
-| Half slide | 1380 |
+| Mid-drive | 485 |
+| Finish | 970 |
+| Half slide | 1485 |
 
 It also measures the full stroke: the angles of the oar, the trunk, the
 crossing of the hands, the inner-skin row and the closed parts.
@@ -82,14 +82,14 @@ The joint ranges and the contact rows are limits of that fit.
 
 | Row | Bound | Built value | Source |
 | --- | --- | --- | --- |
-| Oar angle at the catch, from square | 56.8–67.2° | 57.9° | [Holt et al. 2020](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2020.589013/full), men's single sculls: 62.0 ± 5.2° |
-| Oar angle at the finish, from square | 41.2–45.8° | 42.6° | The same: 43.5 ± 2.3° |
+| Oar angle at the catch, from square | 56.8–67.2° | 57.6° | [Holt et al. 2020](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2020.589013/full), men's single sculls: 62.0 ± 5.2° |
+| Oar angle at the finish, from square | 41.2–45.8° | 43.5° | The same: 43.5 ± 2.3° |
 | Trunk to the stern at the catch, hips to neck | 20.0–29.0° | 27.8° | Kleshnev, [body segments in the world's best rowers](https://row2k.com/features/6309/rowing-science-analysis-of-angles-of-body-segments-in-the-worlds-best-rowers/): 24.5 ± 4.5° |
-| Trunk to the bow at the finish | 21.9–30.7° | 29.8° | The same: 26.3 ± 4.4° |
+| Trunk to the bow at the finish | 21.9–30.7° | 29.7° | The same: 26.3 ± 4.4° |
 | Triangles of one arm and scull through the other | 0 | 0 | Physical |
 | Triangles of a hand and its handle through the trunk and the legs | 0 | 0 | Physical: the hands stop in front of the ribs |
 
-- The arc of the oar is 101.9°. Holt et al. measured 105.4°.
+- The arc of the oar is 101.1°. Holt et al. measured 105.4°.
 - The seat travels 0.535 m. At the catch the shins are vertical and the
   knees flex 134°. Kleshnev gives 135° for race winners, as a knee angle of
   45.4°. No source that we read gives a slide length or the distance from

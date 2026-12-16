@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dense = std::env::args().any(|arg| arg == "--dense");
     let mut reports = Vec::new();
     for (sport, name, steps) in [
-        (Sport::Rower, "rower", &[0, 380, 760, 1380][..]),
+        (Sport::Rower, "rower", &[0, 485, 970, 1485][..]),
         (Sport::Skierg, "skierg", &[1900, 0, 300, 540, 1100][..]),
         (Sport::Bike, "bike", &[0, 500][..]),
     ] {

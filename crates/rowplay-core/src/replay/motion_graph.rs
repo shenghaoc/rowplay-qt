@@ -5,7 +5,7 @@
 //! has a C2-continuous envelope.
 
 use crate::models::Sport;
-use crate::replay::stroke_model::StrokePose;
+use crate::replay::stroke_model::{StrokePose, drive_fraction};
 
 const TAU: f64 = std::f64::consts::TAU;
 /// The tolerance at a curve landmark, for phase round-off.
@@ -255,14 +255,6 @@ fn default_seconds(sport: Sport) -> f64 {
     }
 }
 
-fn default_drive_fraction(sport: Sport) -> f64 {
-    match sport {
-        Sport::Bike => 0.5,
-        Sport::Skierg => crate::replay::stroke_model::SKIERG_POLING_SHARE,
-        Sport::Rower => 0.38,
-    }
-}
-
 /// Returns the flat value of a ramp at or out of the ends of `start..end`: 0
 /// before, 1 after. Returns `None` in the ramp.
 fn ramp_end(cycle: f64, start: f64, end: f64) -> Option<Curve> {
@@ -300,15 +292,169 @@ fn quintic_ramp(cycle: f64, start: f64, end: f64) -> Curve {
     }
 }
 
-/// A C2-flat ramp with an almost constant rate in the middle. A smootherstep
-/// has a larger peak there.
-fn cruise_ramp(cycle: f64, start: f64, end: f64) -> Curve {
+/// The time window of a body segment, as parts of the drive or the recovery.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Segment {
+    start: f64,
+    end: f64,
+    speed: Speed,
+}
+
+/// The shape of the speed of a segment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Speed {
+    /// A [`late_ramp`] with the exponent that puts the peak at the published
+    /// time.
+    Late(f64),
+    /// An [`edged_ramp`] with its `rise` and `fall`, fitted to a published
+    /// speed curve.
+    Edged(f64, f64),
+}
+
+impl Segment {
+    const fn new(start: f64, end: f64, speed: Speed) -> Self {
+        Segment { start, end, speed }
+    }
+
+    /// The ramp in the phase of the stroke that starts at `from` and has the
+    /// length `span`, in cycles.
+    fn ramp(&self, cycle: f64, from: f64, span: f64) -> Curve {
+        let (start, end) = (from + span * self.start, from + span * self.end);
+        match self.speed {
+            Speed::Edged(rise, fall) => edged_ramp(cycle, start, end, rise, fall),
+            Speed::Late(p) => late_ramp(cycle, start, end, p),
+        }
+    }
+}
+
+// The sequence of a single sculler, from Kleshnev, *Rowing Biomechanics
+// Newsletter* (RBN), in parts of the drive time and the recovery time. No
+// table of these times is published.
+//
+// - Legs and trunk: RBN 2012/05 (No 134), p. 5, Figure 2, two men's singles
+//   at 32.5 spm. The speed curves are vector lines in the file, thus they
+//   are measured, not read by eye. Each curve is divided by its travel, and
+//   the segment fits the mean of the two. The trunk drive has its peak at
+//   0.615 and its end at 0.93.
+// - Arms: RBN 2007/09 (No 78), p. 11, one single at 35 spm, read off a graph
+//   in parts of the handle travel (0.08, 0.84 and 1; recovery peak 0.24).
+//   The time `t` of a travel part `x` is that of a half sine,
+//   `x = (1 − cos πt) / 2`.
+// - The legs move at the catch: 0.37 of their mean drive speed in the
+//   figure. The drive of the legs thus starts before the catch, at the end
+//   of the recovery, and the two legs segments are fitted together, through
+//   the catch: before it the speed of the legs is that of the return less
+//   that of the next drive. The fit is of the mean of the two scullers only
+//   (root mean square 0.079 of the 22 tenths, against 0.134 for two
+//   segments that both stop at the catch). The handle then turns 0.02 of
+//   the drive before the catch, 0.019 s at 34.7 spm, with the legs at 0.04 %
+//   of their travel.
+// - No source: the end of the arms in the recovery.
+// - The hands go away at the published speed, thus they are still near the
+//   body when the trunk starts to swing. The blade stays low until they are
+//   clear of it ([`BLADE_EXIT`]).
+const LEGS_DRIVE: Segment = Segment::new(-0.0479, 0.7956, Speed::Edged(0.2503, 0.5998));
+const TRUNK_DRIVE: Segment = Segment::new(0.0, 0.93, Speed::Late(1.4974));
+const ARMS_DRIVE: Segment = Segment::new(0.18, 1.0, Speed::Late(1.6016));
+const LEGS_RETURN: Segment = Segment::new(0.1957, 1.0, Speed::Edged(0.6368, 0.2332));
+const TRUNK_RETURN: Segment = Segment::new(0.0, 1.0, Speed::Edged(0.25, 0.65));
+const ARMS_RETURN: Segment = Segment::new(0.0, 0.60, Speed::Late(1.1172));
+
+/// The parts of the handle travel from the legs, the trunk and the arms:
+/// 34.1, 27.4 and 39.0 % (RBN 2010/08, No 113, p. 12, Table 2, men's
+/// sculling), divided by their sum.
+const HANDLE_SHARES: [f64; 3] = [0.341 / 1.005, 0.274 / 1.005, 0.390 / 1.005];
+
+/// The part of the drive time in which the centre of the blade is below the
+/// water in real sculling. Kleshnev 2007 (ISBS, "Temporal analysis of stroke
+/// cycle in rowing", Tables 1 and 2): the entry takes 10.4 ± 1.9 % of the
+/// drive and the exit 15.5 ± 3.4 %, and neither follows the stroke rate.
+///
+/// The drawn blade has the entry ([`BLADE_ENTRY`]). It does not have the
+/// exit ([`BLADE_EXIT`]).
+pub const BLADE_CENTRE_WET: (f64, f64) = (0.104, 0.845);
+
+/// The ramp of the blade into the water, in parts of the drive time.
+///
+/// The centre of the blade crosses the water at the first time of
+/// [`BLADE_CENTRE_WET`]. The blade is at its full depth at
+/// `0.104·√(10.0 / 4.1) = 0.162`. The ratio is that of the oar angles to
+/// the full depth and to the surface (RBN 2009/10, No 103, p. 14, 6,600
+/// samples of sculling). The root is there because the oar starts from rest
+/// at its reversal.
+///
+/// The start of the ramp follows from these two times and
+/// [`BLADE_SURFACE`]: `(0.104 − 0.4577 · 0.162) / (1 − 0.4577) = 0.055`.
+/// Thus the blade is at its recovery height at the catch, and the hands are
+/// 8.5 cm lower there than in the middle of the drive.
+const BLADE_ENTRY: (f64, f64) = (
+    (BLADE_CENTRE_WET.0 - BLADE_SURFACE * BLADE_DEEP) / (1.0 - BLADE_SURFACE),
+    BLADE_DEEP,
+);
+/// See [`BLADE_ENTRY`].
+const BLADE_DEEP: f64 = 0.162;
+
+/// The ramp of the blade out of the water, in parts of the recovery time.
+/// No source: it is fitted to this athlete in this boat with
+/// `cargo xtask hero-fit`.
+///
+/// The published exit cannot be drawn. In real sculling the blade starts to
+/// come up at `1 − 0.155·√(18.5 / 6.5) = 0.739` of the drive and its centre
+/// leaves the water at 0.845 ([`BLADE_CENTRE_WET`]), while the oar has 6.5°
+/// more to go. A blade at its recovery height holds the hands 8.5 cm lower.
+/// At that height the abdomen of this athlete is where the hands are at the
+/// finish: with the published exit they go as far as 7.7 cm into the trunk
+/// (hero-fit: 216 triangles at step 1025). A draw that stops short of the
+/// trunk at that height has a finish angle of 36° to 38°, against 43.5 ±
+/// 2.3° (Holt et al. 2020), and the arc from the catch is then 93.5°, 1.6
+/// standard deviations short at each end. The pose keeps the published
+/// finish angle and loses the published exit.
+///
+/// Thus the blade stays down until the hands are away from the body, at the
+/// published speed of the hands. It starts up at 0.10 of the recovery and is
+/// clear at 0.33, when that speed has its peak. A ramp from 0.08 to 0.30
+/// puts the hands into the trunk (30 triangles).
+const BLADE_EXIT: (f64, f64) = (0.10, 0.33);
+/// The part of a quintic ramp at which the centre of the blade is at the
+/// water: the ramp is then at `0.08 / (0.08 + 0.11) = 0.421` of the way from
+/// the clearance to the depth of [`super::row_equipment::rower_blade_height`],
+/// which a quintic ramp reaches at 0.4577 of its time (0.5423 on its way
+/// down).
+const BLADE_SURFACE: f64 = 0.4577;
+
+/// The time to turn the blade square before the catch, and flat after it
+/// leaves the water (s). RBN 2012/10 (No 139), p. 10, one men's single. The
+/// times do not follow the stroke rate.
+const SQUARING_SECONDS: f64 = 0.35;
+const FEATHERING_SECONDS: f64 = 0.25;
+
+/// A C2-flat ramp with its peak speed after the middle: the smootherstep of
+/// `u^p`.
+fn late_ramp(cycle: f64, start: f64, end: f64, p: f64) -> Curve {
     if let Some(flat) = ramp_end(cycle, start, end) {
         return flat;
     }
     let span = (end - start).max(1e-6);
-    let ease_span = span * 0.15;
-    let cruise_velocity = 1.0 / (span - ease_span);
+    let u = (cycle - start) / span;
+    let rate = p * u.powf(p - 1.0);
+    let rate2 = p * (p - 1.0) * u.powf(p - 2.0);
+    let outer = quintic_ramp(u.powf(p), 0.0, 1.0);
+    Curve {
+        value: outer.value,
+        d_cycle: outer.d_cycle * rate / span,
+        dd_cycle: (outer.dd_cycle * rate * rate + outer.d_cycle * rate2) / (span * span),
+    }
+}
+
+/// A C2-flat ramp with a constant rate between two eased ends. `rise` and
+/// `fall` are the parts of the ramp that the ends take.
+fn edged_ramp(cycle: f64, start: f64, end: f64, rise: f64, fall: f64) -> Curve {
+    if let Some(flat) = ramp_end(cycle, start, end) {
+        return flat;
+    }
+    let span = (end - start).max(1e-6);
+    let (rise_span, fall_span) = (span * rise, span * fall);
+    let cruise_velocity = 1.0 / (span - 0.5 * (rise_span + fall_span));
     let elapsed = cycle - start;
     // The rate, acceleration and distance of the eased end.
     let sample_edge = |u: f64| {
@@ -323,23 +469,23 @@ fn cruise_ramp(cycle: f64, start: f64, end: f64) -> Curve {
             u6 - 3.0 * u5 + 2.5 * u4,
         )
     };
-    if elapsed < ease_span {
-        let (velocity, acceleration, distance) = sample_edge(elapsed / ease_span);
+    if elapsed < rise_span {
+        let (velocity, acceleration, distance) = sample_edge(elapsed / rise_span);
         Curve {
-            value: cruise_velocity * ease_span * distance,
+            value: cruise_velocity * rise_span * distance,
             d_cycle: cruise_velocity * velocity,
-            dd_cycle: (cruise_velocity * acceleration) / ease_span,
+            dd_cycle: (cruise_velocity * acceleration) / rise_span,
         }
-    } else if elapsed > span - ease_span {
-        let (velocity, acceleration, distance) = sample_edge((span - elapsed) / ease_span);
+    } else if elapsed > span - fall_span {
+        let (velocity, acceleration, distance) = sample_edge((span - elapsed) / fall_span);
         Curve {
-            value: 1.0 - cruise_velocity * ease_span * distance,
+            value: 1.0 - cruise_velocity * fall_span * distance,
             d_cycle: cruise_velocity * velocity,
-            dd_cycle: (-cruise_velocity * acceleration) / ease_span,
+            dd_cycle: (-cruise_velocity * acceleration) / fall_span,
         }
     } else {
         Curve {
-            value: cruise_velocity * (elapsed - ease_span * 0.5),
+            value: cruise_velocity * (elapsed - rise_span * 0.5),
             d_cycle: cruise_velocity,
             dd_cycle: 0.0,
         }
@@ -451,14 +597,14 @@ fn timing_for(sport: Sport, pose: &StrokePose) -> MotionTiming {
     let (drive_lo, drive_hi) = if sport == Sport::Bike {
         (0.5, 0.5)
     } else {
-        (0.26, 0.48)
+        (0.2, 0.7)
     };
-    let drive_fraction = clamp(
-        finite(pose.drive_frac, default_drive_fraction(sport)),
+    let drive_share = clamp(
+        finite(pose.drive_frac, drive_fraction(sport, f64::NAN)),
         drive_lo,
         drive_hi,
     );
-    let in_drive = cycle < drive_fraction;
+    let in_drive = cycle < drive_share;
     MotionTiming {
         cycle_index: raw_cycle.floor() as i64,
         cycle,
@@ -466,16 +612,12 @@ fn timing_for(sport: Sport, pose: &StrokePose) -> MotionTiming {
         seconds_per_cycle,
         phase_velocity: TAU / seconds_per_cycle,
         phase_acceleration: 0.0,
-        drive_fraction,
-        drive_progress: if in_drive {
-            cycle / drive_fraction
-        } else {
-            1.0
-        },
+        drive_fraction: drive_share,
+        drive_progress: if in_drive { cycle / drive_share } else { 1.0 },
         recovery_progress: if in_drive {
             0.0
         } else {
-            (cycle - drive_fraction) / (1.0 - drive_fraction)
+            (cycle - drive_share) / (1.0 - drive_share)
         },
     }
 }
@@ -488,44 +630,66 @@ fn intensity_scale(pose: &StrokePose) -> f64 {
     0.88 + clamp(finite(pose.intensity, 0.5), 0.0, 1.0) * 0.12
 }
 
+/// Returns the cycle at which the centre of the drawn blade goes into the
+/// water and the cycle, in the same stroke, at which it leaves it.
+fn blade_in_the_water(drive: f64) -> (f64, f64) {
+    let recovery = 1.0 - drive;
+    (
+        drive * BLADE_CENTRE_WET.0,
+        drive + recovery * (BLADE_EXIT.0 + (BLADE_EXIT.1 - BLADE_EXIT.0) * (1.0 - BLADE_SURFACE)),
+    )
+}
+
 fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
     let cycle = timing.cycle;
     let drive = timing.drive_fraction;
     let recovery = 1.0 - drive;
 
     // The ranges overlap. In the recovery, the hands go first, then the
-    // body, then the seat.
-    let legs = pulse(cycle, 0.0, drive * 0.56, drive + recovery * 0.34, 1.0);
-    let torso = pulse(
-        cycle,
-        drive * 0.3,
-        drive * 0.8,
-        drive + recovery * 0.18,
-        drive + recovery * 0.58,
-    );
+    // body, then the seat. A drive that starts before the catch starts in
+    // the recovery before, one cycle earlier.
+    let segment = |out: Segment, back: Segment| {
+        add3(
+            &out.ramp(cycle, 0.0, drive),
+            &scale(&back.ramp(cycle, drive, recovery), -1.0),
+            &out.ramp(cycle - 1.0, 0.0, drive),
+        )
+    };
+    let legs = segment(LEGS_DRIVE, LEGS_RETURN);
+    let torso = segment(TRUNK_DRIVE, TRUNK_RETURN);
     // The draw window is the one rate profile of the arm pull. Do not add
-    // easing to it. In the recovery, the hands go away in 16 % of it, thus
-    // they leave the body before the tap-down lowers them (hero-fit).
-    let arms = add2(
-        &cruise_ramp(cycle, drive * 0.68, drive * 0.995),
-        &scale(&quintic_ramp(cycle, drive, drive + recovery * 0.16), -1.0),
-    );
+    // easing to it.
+    let arms = segment(ARMS_DRIVE, ARMS_RETURN);
     let handle = add3(
-        &scale(&legs, 0.42),
-        &scale(&torso, 0.32),
-        &scale(&arms, 0.26),
+        &scale(&legs, HANDLE_SHARES[0]),
+        &scale(&torso, HANDLE_SHARES[1]),
+        &scale(&arms, HANDLE_SHARES[2]),
     );
     let shoulders = add2(&scale(&torso, 0.45), &scale(&arms, 0.55));
-    // The blade stays in the water through the full drive and goes in again
-    // late in the recovery. Thus the contact stays C2.
-    let drive_blade_water = pulse(cycle, -drive * 0.1, 0.0, drive, drive + recovery * 0.14);
-    let pre_catch_blade_water = quintic_ramp(cycle, drive + recovery * 0.90, 1.0);
-    let blade_water = add2(&drive_blade_water, &pre_catch_blade_water);
+    // The blade goes down after the catch, and comes up in the recovery,
+    // when the hands are away from the body.
+    let blade_water = add2(
+        &quintic_ramp(cycle, drive * BLADE_ENTRY.0, drive * BLADE_ENTRY.1),
+        &scale(
+            &quintic_ramp(
+                cycle,
+                drive + recovery * BLADE_EXIT.0,
+                drive + recovery * BLADE_EXIT.1,
+            ),
+            -1.0,
+        ),
+    );
+    // The feather takes a time and not a part of the stroke: it starts when
+    // the centre of the blade leaves the water, and the blade is square at
+    // the catch. At a very high rate it keeps one half of the time out of
+    // the water.
+    let (_, out_of_water) = blade_in_the_water(drive);
+    let longest = (1.0 - out_of_water) * 0.5;
     let blade_feather = pulse(
         cycle,
-        drive + recovery * 0.07,
-        drive + recovery * 0.19,
-        drive + recovery * 0.75,
+        out_of_water,
+        out_of_water + (FEATHERING_SECONDS / timing.seconds_per_cycle).min(longest),
+        1.0 - (SQUARING_SECONDS / timing.seconds_per_cycle).min(longest),
         1.0,
     );
     let foot_pressure = pulse(
@@ -576,7 +740,7 @@ fn sample_skier(timing: &MotionTiming, pose: &StrokePose) -> SkierMotionGraph {
     let cycle = timing.cycle;
     // Forward to the pole-off, then back.
     let pole_sweep = add2(
-        &cruise_ramp(cycle, 0.0, SKI_POLE_OFF_CYCLE),
+        &edged_ramp(cycle, 0.0, SKI_POLE_OFF_CYCLE, 0.15, 0.15),
         &scale(&quintic_ramp(cycle, SKI_POLE_OFF_CYCLE, 1.0), -1.0),
     );
     let rebound = bump(cycle, 0.32, 0.9);
@@ -697,8 +861,8 @@ mod tests {
             phase: cycle * TAU,
             warped_phase: cycle * TAU,
             cycle_frac: cycle,
-            drive_frac: default_drive_fraction(sport),
-            drive: cycle < default_drive_fraction(sport),
+            drive_frac: drive_fraction(sport, 30.0),
+            drive: cycle < drive_fraction(sport, 30.0),
             drive_progress: 0.0,
             recovery_progress: 0.0,
             stroke_seconds: 2.0,
@@ -722,14 +886,14 @@ mod tests {
         assert!((t.seconds_per_cycle - 2.0).abs() < 1e-12);
         assert!((t.phase_velocity - TAU / 2.0).abs() < 1e-12);
         assert_eq!(t.phase_acceleration, 0.0);
-        assert!((t.drive_fraction - 0.38).abs() < 1e-12);
+        assert!((t.drive_fraction - 0.484_92).abs() < 1e-12);
 
-        // The drive fraction clamps to the authored range.
+        // The drive fraction clamps to a range with each published value.
         let mut p = pose(Sport::Rower, 0.0, 0.5);
         p.drive_frac = 0.9;
         p.stroke_seconds = 99.0; // clamps to 12 s
         let clamped = timing_for(Sport::Rower, &p);
-        assert!((clamped.drive_fraction - 0.48).abs() < 1e-12);
+        assert!((clamped.drive_fraction - 0.7).abs() < 1e-12);
         assert!((clamped.seconds_per_cycle - 12.0).abs() < 1e-12);
 
         let mut bike = pose(Sport::Bike, 0.0, 0.5);
@@ -755,14 +919,195 @@ mod tests {
         assert_eq!(graph.contacts.handle_grip.velocity, 0.0);
     }
 
+    /// The centre of the blade goes into the water at the published time, at
+    /// each stroke rate: 10.4 % of the drive. It leaves the water in the
+    /// recovery, where `blade_in_the_water` says.
     #[test]
-    fn rower_blade_is_wet_through_the_drive() {
-        let catch = sample_rower_motion_graph(&pose(Sport::Rower, 0.0, 0.5));
-        assert!((catch.contacts.blade_water.value - 1.0).abs() < 1e-9);
-        let mid_drive = sample_rower_motion_graph(&pose(Sport::Rower, 0.25, 0.5));
-        assert!((mid_drive.contacts.blade_water.value - 1.0).abs() < 1e-9);
-        let mid_recovery = sample_rower_motion_graph(&pose(Sport::Rower, 0.75, 0.5));
-        assert!(mid_recovery.contacts.blade_water.value < 0.5);
+    fn the_blade_centre_goes_into_the_water_at_the_published_time() {
+        use crate::replay::row_equipment::rower_blade_height;
+        for rate in [18.0, 24.0, 30.0, 40.0] {
+            let drive = drive_fraction(Sport::Rower, rate);
+            let height = |cycle: f64| {
+                let mut at = pose(Sport::Rower, cycle, 0.5);
+                at.drive_frac = drive;
+                at.stroke_seconds = 60.0 / rate;
+                rower_blade_height(sample_rower_motion_graph(&at).contacts.blade_water.value)
+            };
+            let (into, out) = blade_in_the_water(drive);
+            assert!((into / drive - 0.104).abs() < 1e-12);
+            assert!(out > drive, "{rate} spm: {out}");
+            for (cycle, sign) in [
+                (0.0, 1.0),
+                (into - 0.002, 1.0),
+                (into + 0.002, -1.0),
+                (drive * 0.5, -1.0),
+                (drive, -1.0),
+                (out - 0.002, -1.0),
+                (out + 0.002, 1.0),
+                (0.999, 1.0),
+            ] {
+                assert!(
+                    height(cycle) * sign > 0.0,
+                    "{rate} spm, {cycle}: {}",
+                    height(cycle)
+                );
+            }
+            assert!(height(into).abs() < 1e-3 && height(out).abs() < 1e-3);
+            // The blade is at its recovery height at the catch and at its
+            // full depth at 16.2 % of the drive.
+            assert!((height(0.0) - 0.08).abs() < 1e-12);
+            assert!((height(drive * 0.162) + 0.11).abs() < 1e-12);
+        }
+    }
+
+    /// The speed of each segment is largest at the published time.
+    #[test]
+    fn each_segment_has_its_peak_speed_at_the_published_time() {
+        for (segment, peak) in [
+            (TRUNK_DRIVE, 0.615),
+            (ARMS_DRIVE, 0.74),
+            (ARMS_RETURN, 0.33),
+        ] {
+            let at = segment.ramp(peak, 0.0, 1.0);
+            assert!(at.dd_cycle.abs() < 2e-2, "{segment:?}: {at:?}");
+            for step in 0..=1000 {
+                let here = f64::from(step) / 1000.0;
+                let rate = segment.ramp(here, 0.0, 1.0).d_cycle;
+                assert!((0.0..=at.d_cycle + 1e-6).contains(&rate));
+            }
+        }
+    }
+
+    /// The speed of the legs and the trunk agrees with RBN 2012/05, Figure 2:
+    /// the mean of the two scullers at each tenth of the phase, with a travel
+    /// of 1, through the catch. The legs are within 0.1 root mean square
+    /// (0.075 in the drive and 0.083 in the return).
+    #[test]
+    fn the_legs_and_the_trunk_have_the_published_speed() {
+        let published: [(Segment, [f64; 11], f64); 4] = [
+            (
+                LEGS_DRIVE,
+                [
+                    0.37, 1.70, 2.06, 2.02, 1.85, 1.34, 0.59, 0.04, 0.04, 0.07, 0.05,
+                ],
+                0.1,
+            ),
+            (
+                TRUNK_DRIVE,
+                [
+                    0.17, 0.51, 0.54, 0.67, 1.14, 1.85, 2.35, 1.82, 0.72, 0.26, 0.04,
+                ],
+                0.35,
+            ),
+            (
+                LEGS_RETURN,
+                [
+                    0.00, 0.00, 0.00, 0.13, 0.69, 1.46, 2.06, 2.29, 2.09, 1.23, 0.07,
+                ],
+                0.1,
+            ),
+            (
+                TRUNK_RETURN,
+                [
+                    0.25, 0.71, 1.38, 1.82, 1.84, 1.46, 1.02, 0.72, 0.54, 0.29, 0.09,
+                ],
+                0.25,
+            ),
+        ];
+        // The speed in the recovery is that of the return less that of a
+        // drive that starts before the catch, in parts of the recovery: the
+        // drive at the published 32.5 spm.
+        let drive = drive_fraction(Sport::Rower, 32.5);
+        let ratio = (1.0 - drive) / drive;
+        let speed = |segment: Segment, at: f64| {
+            let own = segment.ramp(at, 0.0, 1.0).d_cycle;
+            match segment {
+                LEGS_RETURN => own - LEGS_DRIVE.ramp((at - 1.0) * ratio, 0.0, 1.0).d_cycle * ratio,
+                TRUNK_RETURN => {
+                    own - TRUNK_DRIVE.ramp((at - 1.0) * ratio, 0.0, 1.0).d_cycle * ratio
+                }
+                _ => own,
+            }
+        };
+        for (segment, speeds, limit) in published {
+            let squares: f64 = (0..=10)
+                .map(|at| speed(segment, f64::from(at) / 10.0))
+                .zip(speeds)
+                .map(|(here, there)| (here - there).powi(2))
+                .sum();
+            let error = (squares / 11.0).sqrt();
+            assert!(error < limit, "{segment:?}: {error}");
+            let peak = (0..=1000)
+                .map(|at| speed(segment, f64::from(at) / 1000.0))
+                .fold(0.0, f64::max);
+            let highest = speeds.into_iter().fold(0.0, f64::max);
+            assert!((peak - highest).abs() < 0.1, "{segment:?}: {peak}");
+        }
+    }
+
+    /// The analytic derivatives agree with the values.
+    #[test]
+    fn the_rower_channels_have_the_correct_derivatives() {
+        let step = 1e-5;
+        for at in 1..400 {
+            let cycle = f64::from(at) / 400.0;
+            let sample = |here: f64| {
+                let graph = sample_rower_motion_graph(&pose(Sport::Rower, here, 0.5));
+                [
+                    graph.body.leg_extension,
+                    graph.body.torso_swing,
+                    graph.body.arm_draw,
+                    graph.contacts.blade_water,
+                    graph.contacts.blade_feather,
+                ]
+            };
+            let (before, here, after) = (sample(cycle - step), sample(cycle), sample(cycle + step));
+            for channel in 0..here.len() {
+                let seconds = 2.0 * step * 2.0;
+                let velocity = (after[channel].value - before[channel].value) / seconds;
+                let acceleration = (after[channel].velocity - before[channel].velocity) / seconds;
+                assert!(
+                    (velocity - here[channel].velocity).abs() < 1e-3,
+                    "{cycle} {channel}"
+                );
+                assert!(
+                    (acceleration - here[channel].acceleration).abs() < 0.2,
+                    "{cycle} {channel}: {acceleration} {:?}",
+                    here[channel]
+                );
+            }
+        }
+    }
+
+    /// The feather takes 0.25 s and the squaring 0.35 s at each stroke rate
+    /// up to 30 spm. At a higher rate the squaring takes at most one half of
+    /// the time the blade is out of the water (0.31 s at 36 spm, 0.27 s at
+    /// 40 spm), and the feather also.
+    #[test]
+    fn the_feather_times_do_not_follow_the_rate() {
+        for rate in [20.0, 30.0, 36.0, 40.0] {
+            let seconds = 60.0 / rate;
+            let drive = drive_fraction(Sport::Rower, rate);
+            let feather = |t: f64| {
+                let mut at = pose(Sport::Rower, t / seconds, 0.5);
+                at.drive_frac = drive;
+                at.stroke_seconds = seconds;
+                sample_rower_motion_graph(&at).contacts.blade_feather.value
+            };
+            let out = blade_in_the_water(drive).1 * seconds;
+            let half = (seconds - out) * 0.5;
+            let (feathering, squaring) = (0.25_f64.min(half), 0.35_f64.min(half));
+            if rate <= 30.0 {
+                assert_eq!((feathering, squaring), (0.25, 0.35), "{rate}");
+            } else {
+                assert!(squaring < 0.35 && squaring == half, "{rate}");
+            }
+            assert_eq!(feather(out), 0.0);
+            assert!((feather(out + feathering * 0.5) - 0.5).abs() < 1e-9);
+            assert!((feather(out + feathering) - 1.0).abs() < 1e-9);
+            assert!((feather(seconds - squaring) - 1.0).abs() < 1e-9);
+            assert!((feather(seconds - squaring * 0.5) - 0.5).abs() < 1e-9);
+        }
     }
 
     /// The rebound starts at 0.32 of the cycle, thus it is 0 in the push.

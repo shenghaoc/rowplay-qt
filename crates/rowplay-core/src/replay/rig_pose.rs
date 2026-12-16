@@ -177,11 +177,18 @@ pub(crate) const ROW_PELVIS_PITCH_FINISH: f64 = -0.66;
 pub(crate) const ROW_SHOE_PITCH_CATCH: f64 = -25.0 * std::f64::consts::PI / 180.0;
 /// The RowErg shoe pitch at the finish.
 pub const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180.0;
-/// The preferred oar sweep at the catch. It selects the branch of the yaw
-/// solve, and it is the sweep if there is no solver.
-const ROW_SWEEP_CATCH: f64 = 1.08;
-/// The preferred oar sweep at the finish.
-const ROW_SWEEP_FINISH: f64 = -0.74;
+/// The oar angle at the catch (rad), from the line across the boat. Positive
+/// is with the handle nearer to the stretcher, as the yaw of the right oar.
+/// It selects the branch of the yaw solve, and it is the sweep if there is
+/// no solver. This module owns the sweep of the oar; the height of the blade
+/// is [`rower_oar_roll`].
+///
+/// Holt et al. 2020 (doi:10.3389/fspor.2020.589013, Table 1), men's single
+/// sculls at 34.7 spm: catch −62.0 ± 5.2°, finish 43.5 ± 2.3° in the sign
+/// convention of that paper.
+pub const ROW_SWEEP_CATCH: f64 = 62.0 * std::f64::consts::PI / 180.0;
+/// The oar angle at the finish (rad). See [`ROW_SWEEP_CATCH`].
+pub const ROW_SWEEP_FINISH: f64 = -43.5 * std::f64::consts::PI / 180.0;
 /// The BikeErg spine lean.
 pub(crate) const BIKE_AERO_SPINE_LEAN: f64 = 0.8;
 /// The BikeErg head pitch that keeps the gaze forward.
@@ -642,16 +649,38 @@ mod tests {
 
     #[test]
     fn rower_seat_leads_the_cycle_from_the_catch() {
-        // At the catch, the seat is nearest to the feet.
-        let catch = fallback_stroke_pose(Sport::Rower, 0.0, 28.0);
-        let SportRigPose::Rower(rig) = solve_rig_pose(Sport::Rower, &catch, 0.0, false) else {
-            panic!("sport mismatch");
+        // The seat is nearest to the feet at the catch. The legs start their
+        // drive just before the drive of the handle (`LEGS_DRIVE`), thus the
+        // seat turns 0.011 of the cycle before it, and it is then within
+        // 0.3 mm of the end of its travel, the oar within 0.01° of the
+        // catch angle.
+        let rig_at = |cycle: f64| {
+            let phase = cycle.rem_euclid(1.0) * std::f64::consts::TAU;
+            let pose = fallback_stroke_pose(Sport::Rower, phase, 28.0);
+            let SportRigPose::Rower(rig) = solve_rig_pose(Sport::Rower, &pose, 0.0, false) else {
+                panic!("sport mismatch");
+            };
+            rig
         };
-        assert!((rig.seat_z - 0.357).abs() < 1e-9, "seat {}", rig.seat_z);
+        let (turn, nearest) = (-300..=100)
+            .map(|step| f64::from(step) / 10_000.0)
+            .map(|cycle| (cycle, rig_at(cycle).seat_z))
+            .fold((0.0, f64::NEG_INFINITY), |best, here| {
+                if here.1 > best.1 { here } else { best }
+            });
         assert!(
-            (rig.oar_sweep - 1.08).abs() < 1e-9,
-            "sweep {}",
-            rig.oar_sweep
+            (-0.015..=-0.008).contains(&turn),
+            "the seat turns at {turn}"
+        );
+        assert!((nearest - 0.357).abs() < 3e-4, "seat {nearest}");
+        let catch = rig_at(0.0);
+        assert!((catch.seat_z - 0.357).abs() < 3e-3, "seat {}", catch.seat_z);
+        let sweep = (-300..=100)
+            .map(|step| rig_at(f64::from(step) / 10_000.0).oar_sweep)
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert!(
+            (sweep - ROW_SWEEP_CATCH).abs() < 0.01_f64.to_radians(),
+            "sweep {sweep}"
         );
     }
 

@@ -46,9 +46,9 @@ const BIKE: &[u8] = include_bytes!("../../../assets/replay/authored/bike.glb");
 /// The eleven phases: a sport and a step of the 2000-step cycle.
 const PHASES: [(&str, Sport, u32); 11] = [
     ("row catch", Sport::Rower, 0),
-    ("row mid-drive", Sport::Rower, 380),
-    ("row finish", Sport::Rower, 760),
-    ("row half-slide", Sport::Rower, 1380),
+    ("row mid-drive", Sport::Rower, 485),
+    ("row finish", Sport::Rower, 970),
+    ("row half-slide", Sport::Rower, 1485),
     ("ski approach", Sport::Skierg, 1900),
     ("ski plant", Sport::Skierg, 0),
     ("ski pull", Sport::Skierg, 300),

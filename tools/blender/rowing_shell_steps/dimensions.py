@@ -38,6 +38,6 @@ BU=Vector((0,math.sin(PITCH),math.cos(PITCH))); BN=Vector((0,math.cos(PITCH),-ma
 def floor_y(x): return FLOOR_Y-.0006+.2*x*x
 def inner(z,y): return section_at_height(z,y,SKIN)
 BARE=lin('#15181b')
-PIN=Vector((.80,.325,.285))     # row_equipment::OARLOCK, the mean of the two pins
+PIN=Vector((.80,.325,.267))     # row_equipment::OARLOCK, the mean of the two pins
 GATE=.010                        # row_equipment::GATE_DIFFERENCE: the starboard gate is higher
 def pin(side): return Vector((side*PIN.x,PIN.y+side*GATE/2,PIN.z))
