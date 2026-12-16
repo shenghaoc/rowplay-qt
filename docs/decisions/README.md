@@ -47,3 +47,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0030](0030-replay-course-is-a-route-at-an-explicit-scale.md) | The replay course is a route, an explicit scale and lane offsets. The target is one metre on the screen for each logged metre. |
 | [0031](0031-replay-motion-is-a-function-of-time.md) | The scene distance and the speed of each athlete are pure functions of the replay time: a monotone cubic curve through the cleaned logged samples. The figures stay on the logged line. |
 | [0032](0032-rowerg-stroke-timing-from-published-data.md) | The drive part of the RowErg stroke, the sequence of the body, the blade and the oar angles come from published data. |
+| [0033](0033-stroke-surge-from-the-equation-of-motion.md) | The movement of the boat and the skier in a stroke comes from the equation of motion. The roll of the hull is seeded noise. |

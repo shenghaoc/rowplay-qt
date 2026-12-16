@@ -176,10 +176,11 @@ pub fn yaw_rotation(yaw: f64) -> DQuat {
     axis_angle(DVec3::Y, yaw)
 }
 
-/// Returns the roll of the rig group about its local Z as a quaternion.
+/// Returns the rotation of the rig group: the roll about its local Z, then
+/// the pitch about its local X.
 #[must_use]
-pub fn roll_rotation(roll: f64) -> DQuat {
-    axis_angle(DVec3::Z, roll)
+pub fn accent_rotation(roll: f64, pitch: f64) -> DQuat {
+    axis_angle(DVec3::X, pitch) * axis_angle(DVec3::Z, roll)
 }
 
 /// Returns the static equipment layout for QML (`Replay.equipmentLayout`).

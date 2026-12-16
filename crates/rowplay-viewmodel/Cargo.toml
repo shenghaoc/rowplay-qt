@@ -20,6 +20,7 @@ glam.workspace = true
 thiserror.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
+noise.workspace = true
 
 [dev-dependencies]
 # `utils` gives the primitive reader. Only the deformation tests read vertex

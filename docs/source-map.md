@@ -61,6 +61,7 @@ equivalent.
 | `crates/rowplay-core/src/replay/engine.rs` | `engine.ts` | `Replay/ReplaySample.swift`, `Replay/ReplayState.swift` | Web math, Studio state machine. The scene position has no source (ADR 0031). |
 | `crates/rowplay-core/src/replay/monotone_curve.rs` | — | — | rowplay-qt only. Steffen 1990 (ADR 0031). |
 | `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
+| `crates/rowplay-core/src/replay/surge.rs` | — | — | rowplay-qt only. The surge and the pitch in a stroke (ADR 0033). |
 | `crates/rowplay-core/src/replay/stroke_model.rs` | `strokeModel.ts` | `Replay/ReplayStrokePose.swift`, `Replay/ReplayStrokePoseAggregates.swift` | |
 | `crates/rowplay-core/src/replay/motion_graph.rs` | `motionGraph.ts` | `Replay/ReplayMotionGraph.swift` | Web evaluation order. No `*Into` scratch samplers. |
 | `crates/rowplay-core/src/replay/theme.rs` | `renderer.ts` (`COLORS_*`, `VENUES_*`) | — | Exact web strings. |
@@ -285,6 +286,8 @@ in the Rust column shows that the port follows Studio.
 | Rower rig phase | Seat `0.26 − 0.44·pelvisTravel`, sweep on `armDraw`, roll on `bladeWater` | Inverted, roll on feather | Web | The chain of Studio moves the athlete backward. |
 | BikeErg phase | Pedals `−(r·cos, r·sin)`, wheel radius 0.31 | Pedals π away, 0.335 | The pedal axles, the crank length (0.165 m) and the wheel radius (0.335 m) are the markers of `bike.glb` | A track bicycle with real dimensions. |
 | Oar rotation order | `qy(yaw) ⊗ qz(roll)` | `qz(roll) ⊗ qy(yaw)` | Web | The order of Studio scales the handle lift by `cos(yaw)`. |
+| Surge in a stroke | ±0.48 m (RowErg), 1.45 m (SkiErg), authored | The same | The equation of motion (`surge`), at the scale of the course | ADR 0033. |
+| Hull roll and pitch | A sine on a free clock, no pitch | — | Seeded noise over the strokes; the pitch follows the centre of mass | ADR 0033. |
 | Hull roll, buried blades | `rollDamp = 1 − 0.8·bladeWater` | None | Web (`course::BURIED_BLADE_ROLL_DAMPING`) | |
 | Opposite unit vectors | Half turn if `dot + 1 < EPSILON` | — | `glam`'s `DQuat::from_rotation_arc`: half turn if `dot < −(1 − 2ε)` (`wrist.rs`) | The web check gave the identity for some opposite pairs, where `dot + 1` is one ULP of 1. |
 | Shortest-arc dead zone | None | None | `glam`'s `DQuat::from_rotation_arc` gives the identity if `dot > 1 − 2ε` (below 3e-8 rad) | The rounding level of `f64`. The pole, the wrist rest and the hand channel all use it. |

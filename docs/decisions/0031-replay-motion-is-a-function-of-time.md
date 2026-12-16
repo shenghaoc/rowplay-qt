@@ -15,8 +15,7 @@ frames before it.
 - The scene distance and the speed of each athlete are pure functions of
   the replay time. The data for them is prepared when the workout loads. A
   seek to a time gives the same value as playback to that time. Each other
-  motion value of the athletes has this as its rule; "Consequences" names
-  the one value that does not obey it yet.
+  motion value of the athletes obeys this rule also (ADR 0033).
 - The scene distance is a monotone cubic Hermite curve through the logged
   samples, with the slopes of Steffen (1990)
   (`rowplay-core::replay::monotone_curve`). It goes through each sample, it
@@ -35,10 +34,6 @@ frames before it.
   curve.
 
 ## Consequences
-
-- The roll of the RowErg has a part that reads the free clock of the
-  renderer (`course::accents`, `anim_phase`). Playback moves that clock and
-  a seek does not, thus this roll is not a function of the replay time.
 
 - The position of the chase camera follows the athlete with a delay, and
   that delay is state between frames. It is the view and not the motion of
