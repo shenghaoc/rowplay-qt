@@ -296,12 +296,13 @@ fn build_strokes(spec: &Spec) -> (Vec<Stroke>, f64) {
         .max(1.0);
         // A Concept2 stroke row is one completed cycle, not a sample at a
         // constant distance step.
-        let dt = 60.0 / spm;
+        // The last row stops at the finish line, in the middle of a stroke.
+        let dt = (60.0 / spm).min((spec.distance - d) / speed);
         t += dt;
         d += speed * dt;
         let mut stroke = Stroke::new(
             round1(t),
-            round1(d.min(spec.distance)),
+            round1(d),
             round1(pace),
             spm,
             js_round(pace_to_watts_for_sport(spec.sport, pace)),
@@ -617,7 +618,7 @@ mod tests {
         assert_eq!(detail.workout.sport, Sport::Bike);
         assert!(detail.strokes.len() > 1000);
         let mut previous_t = 0.0;
-        for stroke in &detail.strokes {
+        for stroke in &detail.strokes[..detail.strokes.len() - 1] {
             let dt = stroke.t - previous_t;
             // The timestamps have 0.1 s resolution, thus two adjacent
             // rounding errors change the interval by 0.1 s at most.
@@ -626,6 +627,30 @@ mod tests {
         }
         let observed_cadence = detail.strokes.len() as f64 / (detail.workout.time / 60.0);
         assert!(observed_cadence > 80.0 && observed_cadence < 95.0);
+    }
+
+    /// Each row has the time that its distance needs at its pace, the last
+    /// row too. The limit is the resolution of the two values.
+    #[test]
+    fn the_distance_and_the_time_of_each_row_agree() {
+        for detail in demo_details() {
+            let (mut t, mut d) = (0.0, 0.0);
+            for stroke in &detail.strokes {
+                let speed = 500.0 / stroke.pace;
+                let apart = (stroke.d - d) - speed * (stroke.t - t);
+                let limit = 0.1 + speed * 0.1 + 0.05;
+                assert!(
+                    apart.abs() <= limit,
+                    "{} {}: {apart}",
+                    detail.id(),
+                    stroke.t
+                );
+                (t, d) = (stroke.t, stroke.d);
+            }
+            if !detail.strokes.is_empty() {
+                assert_eq!(d, detail.workout.distance);
+            }
+        }
     }
 
     #[test]
