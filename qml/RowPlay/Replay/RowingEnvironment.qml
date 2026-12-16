@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The rowing environment: the terrain, the far bank and the instanced
-// vegetation. build.rs generates EnvironmentScene from
+// vegetation along the 2 km of the course. build.rs generates EnvironmentScene from
 // rowing-environment.blend. Vertex colours give the albedo, and the material
 // colour is the tint of the scheme.
 // The shadow roles follow ADR 0016: the generated scene sets them.
@@ -53,8 +53,8 @@ Node {
         cullMode: Material.NoCulling
     }
 
-    // The tree line of the far bank is a set of cards. Each card shows the
-    // side view of one tree variant (tools/blender/impostors.py).
+    // Beyond the reach of its mesh, a plant is a card: the side view of its
+    // variant (tools/blender/impostors.py).
     component CardMaterial: PrincipledMaterial {
         id: cardMaterial
         required property string variant
@@ -71,18 +71,12 @@ Node {
         roughness: 0.85
         specularAmount: 0.25
     }
-    CardMaterial {
-        id: broadleafACard
-        variant: "tree-broadleaf-a"
-    }
-    CardMaterial {
-        id: broadleafBCard
-        variant: "tree-broadleaf-b"
-    }
-    CardMaterial {
-        id: coniferCard
-        variant: "tree-conifer"
-    }
+    CardMaterial { id: broadleafACard; variant: "tree-broadleaf-a" }
+    CardMaterial { id: broadleafBCard; variant: "tree-broadleaf-b" }
+    CardMaterial { id: coniferCard; variant: "tree-conifer" }
+    CardMaterial { id: poplarCard; variant: "tree-poplar" }
+    CardMaterial { id: shrubCard; variant: "shrub" }
+    CardMaterial { id: reedCard; variant: "reeds"; alphaCutoff: 0.3 }
 
     EnvironmentScene {
         tier: environment.tier
@@ -91,6 +85,6 @@ Node {
         canopy: canopyMaterial
         reeds: reedMaterial
         reedWind: environment.reedWind
-        cards: [broadleafACard, broadleafBCard, coniferCard]
+        cards: [broadleafACard, broadleafBCard, coniferCard, poplarCard, shrubCard, reedCard]
     }
 }

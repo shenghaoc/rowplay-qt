@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A ground surface with a CC0 material set of assets/replay/materials/
+// A surface with a CC0 material set of assets/replay/materials/
 // (ADR 0028). Each surface that uses such a set is an instance of this type.
 // The mesh and `tint` give the colour. The maps give the detail, thus the
 // colours of the scheme stay.
@@ -57,6 +57,9 @@ CustomMaterial {
     // then in the units of the mesh.
     property bool meshSpace: false
     property real meshMapping: meshSpace ? 1.0 : 0.0
+    // A building has texture coordinates in metres, and the maps follow them.
+    property bool uvSpace: false
+    property real uvMapping: uvSpace ? 1.0 : 0.0
     property real metalness: 0.0
     // Groomed ridges along a ring around the origin: the slope of a ridge,
     // the distance between two ridges in metres, and the shade in a furrow.

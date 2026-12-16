@@ -21,7 +21,7 @@ assets from Poly Haven and ambientCG.
 
 - A procedural asset has a reviewed, seeded script as its source and no
   `.blend` file. The water normals, the course buoy, the
-  far-bank cards, the shell and the oars are procedural.
+  cards of the far plants, the shell and the oars are procedural.
 - A modelled asset has a reviewed `.blend` source in the repository. A
   deterministic script exports it and does the budget and contract checks.
   Each new hero asset is a modelled asset.
@@ -31,7 +31,7 @@ assets from Poly Haven and ambientCG.
 - A rebuild gives each committed output byte for byte. An application
   build uses the committed outputs and does not run Blender.
 - `ASSET_PROVENANCE.md` records each output and its source type. The
-  authored pack has a limit of 24 MiB and the CC0 material maps have a
+  authored pack has a limit of 26 MiB and the CC0 material maps have a
   limit of 32 MiB (`asset_hashes.rs`, ADR 0011).
 - An asset and its `.blend` source are MIT (ADR 0002) when the owner holds
   the copyright and each outside input has a recorded licence that permits
@@ -66,9 +66,11 @@ assets from Poly Haven and ambientCG.
   gives `sunOffset` minus the light target to the sky and the light.
 - The horizon of the SkiErg is the terrain of `ski-environment.blend`,
   from 93 m to 180 m from the centre of the course, and the snow plane,
-  which goes past the far clip plane (1,000 m).
+  which goes past the far clip plane (3,000 m).
 - The fog has the horizon colour of the sky, and the same values at each
-  tier. Rowing: it starts at 10 m and gets a density of 0.75 at 700 m.
+  tier. Rowing: it starts at 10 m and gets a density of 0.9 at 2,400 m,
+  thus the course fades in the haze and has no end. The exponent of the
+  curve is 1: the hills, 200 m to 900 m from the boats, keep their green.
   SkiErg: it starts at 70 m, beyond the far side of the course, and gets
   its full density at 220 m. The track, the gates and the athlete stay
   clear. The terrain is 62 m to 211 m from the chase camera, thus it fades,
@@ -83,17 +85,54 @@ assets from Poly Haven and ambientCG.
   vegetation, structures and island of the baked rowing venue (ADR 0020).
   They replaced every node of it, so the rower venue files were removed.
 - The dressing shows no real venue, brand, logo or sponsor.
+- The dimensions of the venue come from the rowing rules
+  (`tools/blender/rowing-venue.md`). The positions of the web application
+  are not a contract.
+- The course is a straight 2,000 m at its true scale: 1 m of course is 1 m of
+  the scene. `rowing-course-line.json` has its centreline and its lanes. A
+  loop of 30 m radius drew 1,000 m on 176 m of line, thus no landing, lane or
+  tower could have its real size or place.
+- The water is 95 m wide: the standard course of the rules, with six lanes of
+  12.5 m, 5 m of free water and 15 m for the crews that go to the start. The
+  first version was the championship width of 150 m, with eight lanes. The
+  boats were 69 m from each bank and looked lost. The warm-up water is a
+  second channel behind an island, as the rules recommend.
+- The live boat and the ghost have lanes 2 and 1, next to the near bank. The
+  chase camera sees this bank behind the boats, thus the bank and its line of
+  buoys give the scale.
+- The chase camera has the lens of a race broadcast: 20° from the stern
+  quarter, 10.4 m behind and 1.5 m above the water. The lens of the web (40°
+  at 5.4 m) showed a large area of empty water and cut the stern off. The
+  comparison used the same seeks for four rigs. The pair of boats keeps the
+  rig and the 40° lens of the web, because a 20° lens for the pair puts the
+  camera on the bank of the loop.
+- The replay rows its loop in the clear water after the finish until it reads
+  the line. The pack must look correct from the two places.
+- A structure has texture coordinates in metres, and four CC0 sets
+  (ADR 0028) give the grain of its timber, concrete and roofs. The sets are
+  2.7 MiB of texture memory and do not increase with the number of
+  buildings.
+- A window is one flat pane. `rowing-window.frag` draws the room behind it.
+  At blue hour the lamps are on in three rooms of four.
+- A structure can have 8,000 triangles, and not 5,000: the boathouse is four
+  bays with balconies, railings and an open bay. The limit of all structures
+  is 42,000.
 - `build.rs` writes a declarative scene with one instanced draw for each
   variant. `FileInstancing` loads the instance tables
   (`assets/replay/authored/instances/`). Each tier is a prefix of its
   table.
-- The far-bank tree line is cards from `tools/blender/impostors.py`. Each
-  card is a rectangle of the size of its image, with a uniform scale. The
-  cards do not turn, because the camera stays near the basin centre.
+- Objects that repeat along 2 km are instanced: the buoys, the boards, the
+  furniture and the plants. A plant is its mesh near the camera and a card of
+  `tools/blender/impostors.py` beyond the reach of its tier. The two models
+  use one table, and `instancingLodMin` and `instancingLodMax` select one for
+  each plant. Thus the drawn triangles depend on the place and not on the
+  length of the course. A lane buoy has a near and a far mesh in the same
+  way, and it is not drawn beyond 500 m.
+- A card is two crossed rectangles. It does not turn, because a boat passes
+  it along the full course.
 - Only High and Ultra draw the key-light shadow. The structures cast and
-  receive it, with two exceptions: the distance boards cast it only, and
-  the island receives it only. The terrain receives it. The far bank, the
-  woodland, the plants and the furniture do not cast or receive it.
+  receive it. The terrain receives it. The far bank, the plants and the
+  furniture do not cast or receive it.
   `tools/blender/export_dressing.py` (`STRUCTURES`) and
   `crates/rowplay-app/build.rs` set these roles. The plants and the
   structures have occlusion in their vertex colours, because Low and Medium
@@ -145,14 +184,13 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 | Budget | Limit |
 | --- | --- |
 | Vegetation triangles, each variant | 800 |
-| Vegetation instances, Low to Ultra | 100, 200, 300, 400 |
-| Vegetation triangles drawn, Low to Ultra | 60,000, 90,000, 120,000, 150,000 |
-| Structure triangles, each and total | 5,000 and 30,000 |
+| Vegetation instances, Low to Ultra | 2,000, 4,000, 5,000, 5,000 |
+| Vegetation triangles drawn at one place, Low to Ultra | 60,000, 90,000, 120,000, 150,000 |
+| Structure triangles, each and total | 8,000 and 42,000 |
 | Furniture triangles, each variant | 600 |
-| Furniture instances, Low to Ultra | 10, 40, 80, 120 |
-| Furniture triangles drawn, Low to Ultra | 4,000, 10,000, 20,000, 30,000 |
-| Cards, Low to Ultra | 500, 750, 1,000, 1,000 |
-| Card images and tables | 131,072 texels and 262,144 bytes |
+| Furniture instances, Low to Ultra | 40, 80, 100, 120 |
+| Furniture triangles drawn, Low to Ultra | 6,000, 10,000, 20,000, 30,000 |
+| Card images and cards | 196,608 texels and 262,144 bytes |
 | SkiErg terrain triangles, Low to Ultra | 1,200, 3,200, 7,000, 12,000 |
 | SkiErg snowdrift triangles, Low to Ultra | 500, 1,200, 2,400, 4,000 |
 | SkiErg conifer triangles, each variant | 400 |
@@ -250,7 +288,7 @@ The exporters and `asset_hashes.rs` enforce these budgets:
 ## Consequences
 
 - The replay mechanics do not change: the circular replay (the BikeErg
-  rides the velodrome, ADR 0029), the camera, the
+  rides the velodrome, ADR 0029), the
   athlete and equipment contracts, the 7.8 m shell and the oarlock pivots.
 - ADR 0021 gives the budget of the athlete.
 - Qt is the renderer for visual acceptance. A comparison uses the same

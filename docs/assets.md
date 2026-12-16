@@ -51,10 +51,11 @@ scene.
 | `ski-pole.glb` | 1,964 | One SkiErg pole (shaft, grip and basket) and one ski (base, painted top deck, binding plate, toe and heel) |
 | `bike.blend` | — | The source of the bicycle |
 | `bike.glb` | 10,452 | The BikeErg track bicycle: the frame, two wheels, the crankset, two pedals and ten marker nodes |
-| `buoy.glb` | 224 | One course buoy, drawn as 256 instances |
-| `rowing-environment.glb` | 24,669 | The land and six vegetation variants (nine meshes) |
+| `buoy.glb` | 144 | One course buoy, drawn as 1,463 instances |
+| `buoy-far.glb` | 20 | The same buoy for the far distance |
+| `rowing-environment.glb` | 17,003 | The land and six vegetation variants (eight meshes) |
 | `ski-environment.glb` | 28,798 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
-| `rowing-dressing.glb` | 16,254 | 14 structures and six furniture variants (20 meshes) |
+| `rowing-dressing.glb` | 40,843 | 11 structures and 16 furniture variants (27 meshes) |
 | `ski-dressing.glb` | 628 | Five SkiErg structures and one floodlight variant (six meshes) |
 | `velodrome.glb` | 54,187 | The BikeErg velodrome: track, infield, wall, tiers, seats, shell, steel, cases and lamps (nine meshes) |
 
@@ -75,9 +76,8 @@ The athlete has these triangles for each region:
 
 | Part | Triangles |
 | --- | ---: |
-| `terrain` | 13,350 |
-| `far-bank` | 6,480 |
-| `woodland` | 2,436 |
+| `terrain` | 12,474 |
+| `far-bank` | 4,752 |
 | `tree-broadleaf-a` | 559 |
 | `tree-broadleaf-b` | 599 |
 | `tree-conifer` | 408 |
@@ -85,22 +85,23 @@ The athlete has these triangles for each region:
 | `shrub` | 300 |
 | `reeds` | 158 |
 
-The scene draws each land part as one model and each variant as one
-instanced model. The environment casts no shadow.
+The scene draws each land part as one model. It draws each vegetation
+variant as two instanced models with one instance table: the mesh near the
+camera, and a card of eight triangles beyond it. `instancingLodMin` and
+`instancingLodMax` select the model for each plant. The environment casts no
+shadow.
 
 | | Low | Medium | High | Ultra |
 | --- | ---: | ---: | ---: | ---: |
-| Vegetation instances | 89 | 179 | 273 | 368 |
-| Vegetation triangles drawn | 29,419 | 58,144 | 87,134 | 116,390 |
-| Tree-line cards | 438 | 654 | 887 | 887 |
+| Vegetation instances on the 2 km course | 1,935 | 3,573 | 4,674 | 4,674 |
+| Vegetation triangles drawn, the most at one place of the course | 19,230 | 55,320 | 107,729 | 134,497 |
+| Distance of the change to a card, trees | 60 m | 90 m | 115 m | 125 m |
+| Distance of the change to a card, shrubs | 60 m | 85 m | 105 m | 125 m |
+| Distance of the change to a card, reeds | 60 m | 78 m | 92 m | 105 m |
 
-The tree line on the far bank is a ring of flat cards, 240 m to 300 m from
-the centre of the basin. Each card is two triangles and faces the centre.
-The three card images are `impostor-tree-broadleaf-a.png` (213 x 164 px),
-`impostor-tree-broadleaf-b.png` (220 x 214 px) and
-`impostor-tree-conifer.png` (92 x 236 px), at 16 px for each metre.
-`impostor-cards.glb` has one rectangle for each image, with the size of
-the image in metres. Thus each card has one scale for its three axes.
+The six card images are `impostor-<variant>.png`, at 16 px for each metre.
+`impostor-cards.glb` has two crossed cards for each image, with the size of
+the image in metres. Each card has a front and a back face.
 
 ### SkiErg environment
 
@@ -198,31 +199,39 @@ are emissive. To bake the light again, do step 22 of
 
 The structures are in the scene at all tiers:
 
-- The finish tower
-- The start jetty
-- The launch pontoon and the coaching pontoon
-- The course bridge
-- The clubhouse, the boathouse and the regatta office
-- The wetland boardwalk and the wetland hide
-- Three distance boards (250 m, 500 m and 750 m), with numerals in
-  geometry
-- The island
+- The boathouse, with one open bay
+- The landing: the apron and three pontoons along the bank
+- The finish tower, on the finish line
+- The clubhouse
+- The start bridge with its six fingers, and the start tower behind it
+- The aligner's hut, on the start line
+- The footbridge to the island, over the cut after the finish
+- The umpires' jetty with the moored coaching launch
+- The boardwalk through the reeds, with its shelter
+- The stand
 
-The largest structure has 2,274 triangles. All structures together have
-15,186 triangles. The six material classes are `paint`, `timber`, `metal`,
-`glass`, `float` and `ground`. The structures cast and receive shadows at
+[tools/blender/rowing-venue.md](../tools/blender/rowing-venue.md) gives the
+dimensions and the modelling steps. The largest structure, the boathouse,
+has 7,534 triangles. All structures together have 38,899 triangles in 56
+draws. The eight material classes are `paint`, `metal`, `float`, `deck`, `cladding`, `concrete`, `roof` and `window`. The classes `deck`,
+`cladding`, `concrete` and `roof` have CC0 maps from Medium up. A shader
+draws a room behind each `window` pane. The structures cast and receive shadows at
 High and Ultra, as the extras of the GLB record for each structure. The
 furniture has no shadows.
 
 | Furniture variant | Triangles | Low | Medium | High | Ultra |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `bollard` | 88 | 0 | 4 | 6 | 8 |
-| `bench` | 108 | 0 | 0 | 3 | 6 |
-| `life-ring` | 168 | 0 | 1 | 3 | 4 |
-| `flagpole` | 120 | 0 | 2 | 2 | 2 |
-| `trestle-hull` | 440 | 0 | 1 | 2 | 2 |
-| `finish-buoy` | 144 | 2 | 2 | 2 | 2 |
-| Triangles drawn | | 288 | 1,488 | 2,764 | 3,432 |
+| `bench` | 180 | 0 | 3 | 9 | 12 |
+| `life-ring` | 214 | 0 | 2 | 4 | 4 |
+| `flagpole` | 208 | 0 | 3 | 5 | 5 |
+| `trestle-hull` | 340 | 0 | 2 | 3 | 4 |
+| `finish-buoy` | 172 | 1 | 1 | 1 | 1 |
+| `lane-marker` | 108 | 10 | 20 | 40 | 40 |
+| `turning-buoy` | 136 | 4 | 6 | 6 | 6 |
+| `line-mark` | 44 | 2 | 2 | 2 | 2 |
+| `timing-hut` | 104 | 3 | 3 | 3 | 3 |
+| `distance-board-<metres>`, seven variants | 180 to 212 | 2 | 2 | 2 | 2 |
+| Triangles drawn | | 5,020 | 8,644 | 13,068 | 13,948 |
 
 ### SkiErg dressing
 
@@ -250,9 +259,9 @@ receive shadows at High and Ultra. The floodlights have no shadows.
 | File | Contents |
 | --- | --- |
 | `water-normal.png` | A periodic normal map, 512 px square, for an 8 m tile. It has 360 wave components from 6 cm to 2.8 m and an RMS slope of 0.11 |
-| The three `impostor-tree-*.png` files | The tree-line cards (above), 8-bit RGBA |
+| The `impostor-*.png` files of the six rowing variants | The far plants of the rowing course (above), 8-bit RGBA |
 | The three `impostor-ski-*.png` files | The SkiErg ridge cards (above), 8-bit RGBA |
-| `impostor-cards.glb` | The rectangles of the tree-line cards, one for each image (6 triangles) |
+| `impostor-cards.glb` | The crossed cards of the far plants, one pair for each image (48 triangles) |
 | `impostor-ski-cards.glb` | The rectangles of the SkiErg ridge cards, one for each image (6 triangles) |
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
@@ -264,20 +273,21 @@ athletes and the equipment. They have no file.
 
 | File | Contents |
 | --- | --- |
-| `rowing-environment.blend` | The source of the rowing environment and of the tree-line cards |
+| `rowing-environment.blend` | The source of the rowing environment and of the cards of its plants |
 | `ski-environment.blend` | The source of the SkiErg environment and of the ridge cards |
 | `ski-environment.blend` | The source of the SkiErg environment |
 | `velodrome.blend` | The source of the BikeErg velodrome |
 | `velodrome-line.json` | The edges of the track at each column of its mesh, for the route (`export_velodrome.py`) |
 | `rowing-dressing.blend` | The source of the course dressing |
+| `rowing-course-line.json` | The centreline of the 2,000 m rowing course at its true scale, the offset of each lane and the distances of the boards (`export_dressing.py`). The replay does not read it yet |
 | `ski-dressing.blend` | The source of the SkiErg dressing |
 | `rowplay-athlete.blend` | The source of the athlete: geometry, UVs, materials, rig and weights |
 | `sources/rowplay-human-base-male-v1.4.1.blend` | The CC0 base of the athlete, kept as approved (ADR 0021) |
-| `instances/course.xml` | 256 buoys |
+| `instances/course.xml` | 1,463 lane buoys |
 | `instances/vegetation-*.xml` | Six tables, one for each vegetation variant |
-| `instances/impostor-*.xml` | Six tables, one for each card image |
+| `instances/impostor-ski-*.xml` | Three tables, one for each SkiErg card image |
 | `instances/ski-forest-*.xml` | Three tables, one for each conifer variant |
-| `instances/dressing-*.xml` | Six tables, one for each furniture variant |
+| `instances/dressing-*.xml` | 16 tables, one for each furniture variant |
 | `instances/ski-dressing-floodlight.xml` | The eight SkiErg floodlights |
 
 Each table is a Qt Quick 3D instance table, with one instance on each
@@ -294,25 +304,23 @@ the test, the exporter and this document together.
 | Item | Limit | Manifest value |
 | --- | --- | --- |
 | All files under `assets/replay/`, and the authored pack | The ceilings of ADR 0011 | No |
-| Buoy | 5,000 triangles | No |
+| Buoy near and far | 150 and 20 triangles | No |
 | Largest texture dimension (`textureMax`) | 1,024 px | No |
 | Shell and two oars, as drawn | 60,000 triangles | Yes |
 | One SkiErg pole | 2,000 triangles | Yes |
 | Bicycle | 16,000 triangles | Yes |
 | Terrain | 16,000 triangles | Yes |
 | Far bank | 8,000 triangles | Yes |
-| Woodland | 6,000 triangles | Yes |
 | Each vegetation variant | 800 triangles | Yes |
-| Vegetation instances, Low / Medium / High / Ultra | 100 / 200 / 300 / 400 | Yes |
-| Vegetation triangles drawn, Low / Medium / High / Ultra | 60,000 / 90,000 / 120,000 / 150,000 | Yes |
-| Tree-line cards, Low / Medium / High / Ultra | 500 / 750 / 1,000 / 1,000 | Yes |
-| Tree-line card images, all three | 131,072 texels | Yes |
-| Tree-line card images, their rectangles and their tables | 262,144 bytes | Yes |
-| Each structure | 5,000 triangles | Yes |
-| All structures together | 30,000 triangles | Yes |
+| Vegetation instances, Low / Medium / High / Ultra | 2,000 / 4,000 / 5,000 / 5,000 | Yes |
+| Vegetation triangles drawn at one place of the course, Low / Medium / High / Ultra | 60,000 / 90,000 / 120,000 / 150,000 | Yes |
+| Rowing card images, all six | 196,608 texels | Yes |
+| Rowing card images and their cards | 262,144 bytes | Yes |
+| Each structure | 8,000 triangles | Yes |
+| All structures together | 42,000 triangles | Yes |
 | Each furniture variant | 600 triangles | Yes |
-| Furniture instances, Low / Medium / High / Ultra | 10 / 40 / 80 / 120 | Yes |
-| Furniture triangles drawn, Low / Medium / High / Ultra | 4,000 / 10,000 / 20,000 / 30,000 | Yes |
+| Furniture instances, Low / Medium / High / Ultra | 40 / 80 / 100 / 120 | Yes |
+| Furniture triangles drawn, Low / Medium / High / Ultra | 6,000 / 10,000 / 20,000 / 30,000 | Yes |
 | SkiErg terrain, Low / Medium / High / Ultra | 1,200 / 3,200 / 7,000 / 12,000 triangles | Yes |
 | SkiErg snowdrifts, Low / Medium / High / Ultra | 500 / 1,200 / 2,400 / 4,000 triangles | Yes |
 | Each SkiErg conifer variant | 600 triangles | Yes |
@@ -328,7 +336,7 @@ the test, the exporter and this document together.
 | SkiErg furniture triangles drawn, Low / Medium / High / Ultra | 0 / 500 / 750 / 1,000 | Yes |
 | Velodrome, all nine meshes (`velodrome.rs`, `asset_hashes.rs`; `export_velodrome.py` holds one budget for each mesh) | 60,000 triangles | No |
 
-The files of `authored/` use approximately 95 % of the 24 MiB budget. Before you add
+The files of `authored/` use approximately 94 % of the 26 MiB budget. Before you add
 a modelled asset, get a decision on the budget.
 
 ADR 0021 gives the triangle budget of the athlete. `export_athlete.py` and
@@ -337,14 +345,13 @@ numbers for each region are a guide, not limits.
 
 The same test file also holds these facts:
 
-- The course has 256 buoys at a height of 0, on rings of radius 23.1 m and
-  33.3 m.
-- A vegetation instance is 38.2 m or more from the centre (reeds: 35.0 m),
-  or on the island in 12.4 m. Its scale is 0.3 to 2.0.
-- No furniture instance is in the lane band, 22.8 m to 33.6 m. Its scale is
-  0.5 to 2.0. A finish buoy floats at a height of 0.
-- Each card is on the ring, faces the centre in 0.02 degrees and has one
-  scale on its three axes.
+- The rowing course has its length, its lanes, its buoys and its boards from
+  the rules of World Rowing (`tools/blender/rowing-venue.md`).
+- No vegetation instance is in the water or in the footprint of a structure.
+  No tree is nearer than 60 m to the lanes. The scale is 0.3 to 2.0.
+- No furniture instance is in the lanes. Its scale is 0.5 to 2.0. The buoys
+  and the markers float at a height of 0.
+- The far plants and the scene use the same distances.
 - The tile of `water-normal.png` is the tile that `RowingWater.qml`
   repeats.
 - The skin, hair and eye colours in the manifest are the light colours in
@@ -395,12 +402,12 @@ The same test file also holds these facts:
   `validate_ski_pole`, `validate_bike`).
 - The dimensions of the shell that connect to the rig are equal to the Rust
   constants in `rowing_shell.rs`. The hull is 7.8 m long.
-- The land is below the water surface in 36.2 m of the centre.
+- The land is below the water surface in the 95 m of the basin.
 - The SkiErg terrain and snowdrifts are below the snow of the course inside
   its snow edge, and 0.5 m or more from each gate. The exporter gets the
   course from `piste::environment_contract`.
-- No solid object is in the lane band below the bridge. The exporter of the
-  dressing refuses a structure that does not stand on the terrain or float
+- No structure is in the lanes or in the loop of the replay. The exporter of
+  the dressing refuses a structure that does not stand on the terrain or float
   correctly.
 - No face of a SkiErg structure is in the course or 0.3 m from its edges
   below 4 m. The exporter cuts each triangle at 4 m and examines the part
@@ -411,8 +418,7 @@ The same test file also holds these facts:
   every tier. The ground of a tier is the highest of the snow plain, its
   terrain and its drifts, in the triangles of the exported
   `ski-environment.glb`.
-- No plant is in the footprint of a structure, but the lawn of the island
-  can have plants.
+- No plant is in the footprint of a structure.
 - An instance turns around the vertical axis only and has a uniform scale.
 - An instance table has one instance for each line, so a moved object
   changes one line. A table with tiers is in tier order. The scene draws

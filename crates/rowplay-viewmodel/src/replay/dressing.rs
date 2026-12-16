@@ -24,20 +24,24 @@ pub const DRESSING_PREFIX: &str = "dressing:row:";
 pub const SKI_DRESSING_PREFIX: &str = "dressing:ski:";
 
 /// The material classes of a primitive, by scene name. A pack uses a subset.
-pub const DRESSING_CLASSES: [&str; 7] = [
-    "paint", "timber", "metal", "glass", "float", "ground", "lamp",
+pub const DRESSING_CLASSES: [&str; 12] = [
+    "paint", "timber", "metal", "glass", "float", "ground", "lamp", "deck", "cladding", "concrete",
+    "roof", "window",
 ];
 
+/// The classes whose material reads texture coordinates, in metres.
+pub const UV_CLASSES: [&str; 5] = ["deck", "cladding", "concrete", "roof", "window"];
+
 /// The kinds of structure (`tools/blender/export_dressing.py`).
-pub(crate) const STRUCTURE_KINDS: [&str; 4] = ["land", "water", "span", "island"];
+pub(crate) const STRUCTURE_KINDS: [&str; 3] = ["land", "piled", "span"];
 
 /// The kind of a furniture-variant node.
 pub(crate) const FURNITURE_KIND: &str = "furniture";
 
 /// The triangle limit for one structure.
-pub const STRUCTURE_BUDGET: u64 = 5_000;
+pub const STRUCTURE_BUDGET: u64 = 8_000;
 /// The triangle limit for all the structures together.
-pub const STRUCTURES_BUDGET: u64 = 30_000;
+pub const STRUCTURES_BUDGET: u64 = 42_000;
 /// The triangle limit for one furniture variant.
 pub const VARIANT_BUDGET: u64 = 600;
 
@@ -194,11 +198,12 @@ pub fn validate_dressing(bytes: &[u8], prefix: &str) -> Result<Dressing, AssetEr
                 ),
             });
         }
-        for primitive in &primitives {
-            if let Some(missing) = ATTRIBUTES.iter().find(|attribute| {
+        for (primitive, class) in primitives.iter().zip(&classes) {
+            let uv = UV_CLASSES.contains(&class.as_str()).then_some("TEXCOORD_0");
+            if let Some(missing) = ATTRIBUTES.into_iter().chain(uv).find(|attribute| {
                 !primitive
                     .attributes()
-                    .any(|(semantic, _)| semantic.to_string() == **attribute)
+                    .any(|(semantic, _)| semantic.to_string() == *attribute)
             }) {
                 return Err(AssetError::Geometry {
                     node: full.to_owned(),
@@ -269,7 +274,7 @@ mod tests {
         let mut accessors = vec![bounds.clone(), bounds.clone(), bounds];
         let mut meshes = Vec::new();
         let mut nodes = Vec::new();
-        let footprint = json!([30.0, 42.0, 48.0, 57.0]);
+        let footprint = json!([-80.0, -70.0, -90.0, -80.0]);
         for (index, (name, classes, extras)) in [
             (
                 "finish-tower",
@@ -277,10 +282,10 @@ mod tests {
                 json!({"kind": "land", "casts": true, "receives": true, "footprint": footprint}),
             ),
             (
-                "island",
+                "landing",
                 json!(["ground"]),
-                json!({"kind": "island", "casts": false, "receives": true,
-                       "footprint": [0.0, 16.5, 0.0, 360.0]}),
+                json!({"kind": "piled", "casts": false, "receives": true,
+                       "footprint": [-30.0, 30.0, -93.0, -48.0]}),
             ),
             ("bollard", json!(["metal"]), json!({"kind": "furniture"})),
         ]

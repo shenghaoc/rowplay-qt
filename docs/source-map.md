@@ -170,7 +170,7 @@ equivalent.
 | `assets/replay/authored/ski-pole.glb`, `ski-equipment.blend` | — | — | Our model. The node names are those of the V3 pack. |
 | `assets/replay/authored/bike.blend`, `bike.glb`, `tools/blender/bike.py`, `crates/rowplay-viewmodel/src/replay/bike.rs` | — | — | A track bicycle of this project. [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md) gives the sources of its dimensions. |
 | `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
-| `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | zones and angles of the venue builder | — | Rowing venue (ADR 0016). |
+| `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | the venue builder, for the kinds of structure | — | Rowing venue (ADR 0016). |
 | `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder, and the tree sites of its bake | — | SkiErg terrain, snowdrifts and conifer forest (ADR 0016). |
 | `tools/blender/export_ski_dressing.py`, `qml/RowPlay/Replay/SkiDressing.qml` | positions and sizes of the SkiErg structures of the venue builder | — | SkiErg structures and floodlights (ADR 0016). |
 
@@ -338,12 +338,12 @@ in the Rust column shows that the port follows Studio.
 | Sun angles | — | — | Pinned f32 constants in `palette.rs` | `atan2f` differs by one ULP between platforms. |
 | Shadows | Orthographic envelopes, normal bias | — | Three cascades (two splits) to 60 m, bias 0.05, 32-bit map, PCF16 | Qt defaults assume a scene 100 times larger. |
 | Shadow roles | Flags on some meshes | — | `venue_caster_rank`, `venue_receives`, `venue_qml` (build.rs writes the roles into the generated QML) | A Qt `Model` casts and receives by default. |
-| Camera | Near 0.1, far 500, QA cameras | Own camera | Web chase camera. Far 1000 (`camera::CLIP_FAR`). No QA cameras. | The QA cameras are for the web capture harness only. |
-| Rowing land and plants | Flat banks, ridge bands | Own port | `rowing-environment.glb`, instance tables, tree cards for the far bank | ADR 0016. |
+| Camera | Near 0.1, far 500, QA cameras | Own camera | Web chase camera for the SkiErg and the pair of rowers. The BikeErg and the rower alone have their own rigs (`camera::rig`): the rower has a 20° lens from the stern quarter. Far 3000 (`camera::CLIP_FAR`), because the rowing course is 2 km long. No QA cameras. | The QA cameras are for the web capture harness only. |
+| Rowing land and plants | Flat banks, ridge bands | Own port | `rowing-environment.glb`, instance tables, cards for the far plants | ADR 0016. |
 | SkiErg hills and snowbanks | Instanced foothills, peaks, snowcaps and snowbanks | Own port | `ski-environment.glb`: one terrain mesh and one snowdrift mesh for each tier | ADR 0016. |
 | SkiErg forest | Instanced pines, pine trunks and broadleaves | Own port | `ski-environment.glb`: three conifer variants, drawn from `instances/ski-forest-*.xml`; ridge cards from `impostors.py` | ADR 0016. |
 | Reed wind | — | — | The `wind` shape key of the reeds, a morph target. Four instanced groups with their own weight (`write_reed_groups`, `RowingEnvironment.qml`). | The clock stops while the replay is paused and when reduce motion is on. Not a `CustomMaterial` (docs/qt-bridges-notes.md). |
-| Rowing structures | Venue builder | Own port | `rowing-dressing.glb`, numbered boards, start jetty on the finish line | ADR 0016. The web zones and angles stay. |
+| Rowing structures | Venue builder | Own port | `rowing-dressing.glb`: boathouse, landing, finish tower, clubhouse, start bridge and tower, aligner's hut, footbridge, jetty, boardwalk, stand and numbered boards | ADR 0016. The rules of World Rowing give the positions (`tools/blender/rowing-venue.md`). |
 | SkiErg structures | Venue builder | Own port | `ski-dressing.glb`: timing arch, three pavilions, terrace, eight floodlights | ADR 0016. The web positions stay. The arch's legs stand outside the course. |
 | BikeErg hall | Venue builder | — | `velodrome.glb`: the bowl of seats, the vault and its trusses, the catwalk and its floodlights, two scoreboards, the infield | ADR 0029. A modelled hall with baked light, not the web venue. |
 | Rowing water | Flat surface, painted overlays | — | Fixed normal map. From Medium up, a mirror view and a dark body. Wet bank band. | ADR 0016. No scroll and no speed term. |

@@ -33,6 +33,21 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "511ba59e965cdc61ee16d30cfc5b5e19cec2e99986945cc48cad0e14767766d0",
     ),
     (
+        "materials/box_profile_metal_sheet/box_profile_metal_sheet-color-512.ktx",
+        174880,
+        "5a50c90f40c51a733ad7b49bca91003bbf3dd42eadbb14eda777efbdc0d17720",
+    ),
+    (
+        "materials/box_profile_metal_sheet/box_profile_metal_sheet-normal-512.ktx",
+        349656,
+        "ecd8f43ba6836b48bbf22693e9c9eef10c8e04fa40b1eb09a0acc6bc948fdb75",
+    ),
+    (
+        "materials/box_profile_metal_sheet/box_profile_metal_sheet-orm-512.ktx",
+        174880,
+        "8b073dd69c9e88ade7a11500eb0bae96b193a0f8c10488bede88a379d65d8d96",
+    ),
+    (
         "materials/concrete_floor_painted/concrete_floor_painted-color-512.ktx",
         174880,
         "110f3028ae00ea89e4cd79dd0a11ad3b88fc806fb085b220f42ba54585534607",
@@ -48,6 +63,21 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "7bf2a962ef425542ef5e7c6b0ae450b1f0d19cb39b1134a6c782e16d524130b7",
     ),
     (
+        "materials/concrete_wall_008/concrete_wall_008-color-512.ktx",
+        174880,
+        "ed2ed7987c9e7b4fd178e568b0eceac6255283ca91b1f8f4ac00eca61d7567ba",
+    ),
+    (
+        "materials/concrete_wall_008/concrete_wall_008-normal-512.ktx",
+        349656,
+        "5a6718f947b01eb4a73e02cba1ccf7b283bd1a5d16e8fd7359900a92d97e59e8",
+    ),
+    (
+        "materials/concrete_wall_008/concrete_wall_008-orm-512.ktx",
+        174880,
+        "467d4ce3487feeda18b2975c21bda33e192c822af35fae25bb588595d243d629",
+    ),
+    (
         "materials/grass004/grass004-color-1k.ktx",
         699172,
         "e5e4b2dc22631b86d4b52a3ca72d8bb6acfcc80f9710e1626f4f43a285504e46",
@@ -61,6 +91,21 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "materials/grass004/grass004-orm-1k.ktx",
         699172,
         "9130333b0f32c57739ddbcd9a464a44acc0251bb990fa98f67c652c41b6d8a0d",
+    ),
+    (
+        "materials/japanese_cedar_planks/japanese_cedar_planks-color-512.ktx",
+        174880,
+        "172cead969db595b4cc0dff8c7cc987816c676940003315b7868218839693b91",
+    ),
+    (
+        "materials/japanese_cedar_planks/japanese_cedar_planks-normal-512.ktx",
+        349656,
+        "f14ec8f06e9508881af2b4774601654a6a83d8b44296b44d01d9be67aa74d3a8",
+    ),
+    (
+        "materials/japanese_cedar_planks/japanese_cedar_planks-orm-512.ktx",
+        174880,
+        "13fd12462b83a125c5d04833734c4ae278aad743d8132ab98e833a00f96bc363",
     ),
     (
         "materials/leather037/leather037-normal-512.ktx",
@@ -101,6 +146,21 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "materials/snow010a/snow010a-orm-1k.ktx",
         699172,
         "cd9f2a99c8728f9b7ebe0664ff9d52d173c4a18bf6e217d71ff87920ad9b7d9c",
+    ),
+    (
+        "materials/weathered_planks/weathered_planks-color-512.ktx",
+        174880,
+        "8b44e353a474aea7272ca2a9cc6bf2637fa6a018d8a696c668a9e25ebb6f7c36",
+    ),
+    (
+        "materials/weathered_planks/weathered_planks-normal-512.ktx",
+        349656,
+        "11295561a8925e08dff2927b342154ffb0bc7018d0221f3251c97fac0df3a3d0",
+    ),
+    (
+        "materials/weathered_planks/weathered_planks-orm-512.ktx",
+        174880,
+        "ba0742fefda91b6686340ce33fb28d9a8963a77992c0dc71094ab3c071d4fc46",
     ),
     (
         "rowplay-rigs-v3.glb",
@@ -207,6 +267,7 @@ const AUTHORED: &[&str] = &[
     "authored/MANIFEST.json",
     "authored/bike.blend",
     "authored/bike.glb",
+    "authored/buoy-far.glb",
     "authored/buoy.glb",
     "authored/impostor-cards.glb",
     "authored/impostor-ski-cards.glb",
@@ -216,19 +277,29 @@ const AUTHORED: &[&str] = &[
     "authored/impostor-tree-broadleaf-a.png",
     "authored/impostor-tree-broadleaf-b.png",
     "authored/impostor-tree-conifer.png",
+    "authored/impostor-tree-poplar.png",
+    "authored/impostor-reeds.png",
+    "authored/impostor-shrub.png",
     "authored/instances/course.xml",
     "authored/instances/dressing-bench.xml",
-    "authored/instances/dressing-bollard.xml",
+    "authored/instances/dressing-distance-board-1000.xml",
+    "authored/instances/dressing-distance-board-1250.xml",
+    "authored/instances/dressing-distance-board-1500.xml",
+    "authored/instances/dressing-distance-board-1750.xml",
+    "authored/instances/dressing-distance-board-250.xml",
+    "authored/instances/dressing-distance-board-500.xml",
+    "authored/instances/dressing-distance-board-750.xml",
     "authored/instances/dressing-finish-buoy.xml",
+    "authored/instances/dressing-lane-marker.xml",
+    "authored/instances/dressing-line-mark.xml",
+    "authored/instances/dressing-timing-hut.xml",
+    "authored/instances/dressing-turning-buoy.xml",
     "authored/instances/dressing-flagpole.xml",
     "authored/instances/dressing-life-ring.xml",
     "authored/instances/dressing-trestle-hull.xml",
     "authored/instances/impostor-ski-fir.xml",
     "authored/instances/impostor-ski-spruce.xml",
     "authored/instances/impostor-ski-young-spruce.xml",
-    "authored/instances/impostor-tree-broadleaf-a.xml",
-    "authored/instances/impostor-tree-broadleaf-b.xml",
-    "authored/instances/impostor-tree-conifer.xml",
     "authored/instances/ski-dressing-floodlight.xml",
     "authored/instances/ski-forest-fir.xml",
     "authored/instances/ski-forest-spruce.xml",
@@ -241,6 +312,7 @@ const AUTHORED: &[&str] = &[
     "authored/instances/vegetation-tree-poplar.xml",
     "authored/rowplay-athlete.blend",
     "authored/rowplay-athlete.glb",
+    "authored/rowing-course-line.json",
     "authored/rowing-dressing.blend",
     "authored/rowing-dressing.glb",
     "authored/rowing-environment.blend",
@@ -263,7 +335,7 @@ const AUTHORED: &[&str] = &[
 
 /// The plain-Git budget of the authored pack (ADR 0011, ADR 0016). The
 /// triangle limit of the complete athlete (75,000) is independent of it.
-const AUTHORED_PACK_BUDGET: u64 = 24 * 1024 * 1024;
+const AUTHORED_PACK_BUDGET: u64 = 26 * 1024 * 1024;
 
 #[test]
 fn authored_assets_match_manifest_and_budgets() {
@@ -290,7 +362,9 @@ fn authored_assets_match_manifest_and_budgets() {
         total <= AUTHORED_PACK_BUDGET,
         "authored pack exceeds {AUTHORED_PACK_BUDGET} bytes"
     );
-    assert!(manifest["buoyTriangles"].as_u64().unwrap() <= 5000);
+    // The buoy near the camera, and the same buoy for the far distance.
+    assert!(manifest["buoyTriangles"]["buoy"].as_u64().unwrap() <= 150);
+    assert!(manifest["buoyTriangles"]["buoy-far"].as_u64().unwrap() <= 20);
     assert!(manifest["textureMax"].as_u64().unwrap() <= 1024);
     // `build.rs` counts the shell and the two oars again from the GLB
     // (`rowing_shell::validate_rowing_shell`).
@@ -306,19 +380,11 @@ fn authored_assets_match_manifest_and_budgets() {
     let bike = &manifest["bike"];
     assert_eq!(bike["budget"].as_u64(), Some(16_000));
     assert!(bike["triangles"]["total"].as_u64().unwrap() <= 16_000);
-    // `tools/blender/build_all.py` writes one buoy on each line.
-    let course = table("course");
-    assert_eq!(course.len(), 256);
+    // `the_rowing_course_follows_the_rules_of_the_sport` examines the buoys.
     assert_eq!(
         manifest["buoyInstances"].as_u64(),
-        Some(course.len() as u64)
+        Some(table("course").len() as u64)
     );
-    for buoy in course {
-        assert_eq!(buoy.tier, None);
-        assert_eq!(buoy.position[1], 0.0);
-        let radius = buoy.position[0].hypot(buoy.position[2]);
-        assert!((radius - 23.1).abs() < 1e-5 || (radius - 33.3).abs() < 1e-5);
-    }
 }
 
 /// One placed instance of an authored table.
@@ -541,7 +607,7 @@ fn the_environment_matches_its_source_and_budgets() {
             "{part}: the manifest's triangle count is not the GLB's"
         );
     }
-    for part in ["terrain", "far-bank", "woodland"] {
+    for part in ["terrain", "far-bank"] {
         assert!(
             triangles[part].as_u64().unwrap() <= budget[part].as_u64().unwrap(),
             "{part} over budget"
@@ -550,13 +616,8 @@ fn the_environment_matches_its_source_and_budgets() {
     for variant in VARIANTS {
         assert!(triangles[variant].as_u64().unwrap() <= budget["variant"].as_u64().unwrap());
     }
-    assert_eq!(triangles.len(), 3 + VARIANTS.len());
-    for (key, limit) in [
-        ("terrain", 16_000),
-        ("far-bank", 8_000),
-        ("woodland", 6_000),
-        ("variant", 800),
-    ] {
+    assert_eq!(triangles.len(), 2 + VARIANTS.len());
+    for (key, limit) in [("terrain", 16_000), ("far-bank", 8_000), ("variant", 800)] {
         assert_eq!(
             budget[key].as_u64(),
             Some(limit),
@@ -564,7 +625,7 @@ fn the_environment_matches_its_source_and_budgets() {
         );
     }
     for (key, limits) in [
-        ("instances", [100, 200, 300, 400]),
+        ("instances", [2_000, 4_000, 5_000, 5_000]),
         ("drawn", [60_000, 90_000, 120_000, 150_000]),
     ] {
         let pinned: serde_json::Map<String, serde_json::Value> = ["low", "medium", "high", "ultra"]
@@ -579,21 +640,57 @@ fn the_environment_matches_its_source_and_budgets() {
         );
     }
 
+    // The scene and the exporter use the same reach.
+    for (kind, variant) in [
+        ("tree", "tree-conifer"),
+        ("shrub", "shrub"),
+        ("reeds", "reeds"),
+    ] {
+        let reach: Vec<f64> = environment["reach"][kind]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_f64().unwrap())
+            .collect();
+        assert_eq!(
+            reach,
+            rowplay_viewmodel::replay::environment::reach(variant)
+        );
+    }
+
     // One table for each variant, in tier order: each tier is a prefix.
+    let footprints = footprints();
+    let mut plants = Vec::new();
     let tiers = ["low", "medium", "high", "ultra"];
     let mut shown = [0_u64; 4];
     let mut drawn = [0_u64; 4];
     for variant in VARIANTS {
         let name = format!("vegetation-{variant}");
         for plant in table(&name) {
-            let radius = plant.position[0].hypot(plant.position[2]);
-            // Keep clear of the course: the outer buoy ring is at 33.3 m and
-            // the quay starts at 36.2 m. Only reeds are in the shallows.
-            let floor = if variant == "reeds" { 35.0 } else { 38.2 };
+            let [x, _, z] = plant.position;
+            // The water goes to 42.5 m on the left and to 52.5 m on the
+            // right, and the bends of the shore are 2.5 m or less. The 60 m
+            // on each side of the racing lanes have no tree (FM,
+            // rowing-venue.md).
+            let racing = (-2075.0..=-75.0).contains(&x);
+            let clear = if variant.starts_with("tree-") && racing {
+                90.0
+            } else if z < 0.0 {
+                40.0
+            } else {
+                50.0
+            };
             assert!(
-                radius >= floor || radius <= 12.4,
-                "{variant} at r {radius:.2} m"
+                z.abs() >= clear || !(-2175.0..=90.0).contains(&x),
+                "{variant} at ({x:.1}, {z:.1})"
             );
+            for (name, [x0, x1, z0, z1]) in &footprints {
+                assert!(
+                    !((*x0..=*x1).contains(&x) && (*z0..=*z1).contains(&z)),
+                    "{variant} at ({x:.1}, {z:.1}) stands in the {name}"
+                );
+            }
+            plants.push((variant, plant.tier.unwrap(), x, z));
             assert!((0.3..=2.0).contains(&plant.scale));
         }
         let counts = tier_counts(&name);
@@ -610,8 +707,45 @@ fn the_environment_matches_its_source_and_budgets() {
         assert_eq!(recorded, counts, "{variant} tier counts");
         for (i, count) in counts.iter().enumerate() {
             shown[i] += count;
-            drawn[i] += count * triangles[variant].as_u64().unwrap();
         }
+    }
+    // The triangles that the chase camera draws at the worst place of the live
+    // lane, from the start to the end of the loop: a plant is its mesh in its
+    // reach and a card of 8 triangles beyond. A plant is a mesh on one
+    // stretch of the lane, thus the sweep visits each end of each stretch.
+    for (i, most) in drawn.iter_mut().enumerate() {
+        let (first, last, lane) = (-2075.0_f64, 30.0_f64, -18.75_f64);
+        let mut total = 0_i64;
+        let mut ends: Vec<(f64, i64, i64)> = Vec::new();
+        for (variant, tier, px, pz) in &plants {
+            if *tier > i {
+                continue;
+            }
+            total += 8;
+            let reach = rowplay_viewmodel::replay::environment::reach(variant)[i];
+            let across = pz - lane;
+            if across.abs() > reach {
+                continue;
+            }
+            let half = (reach * reach - across * across).sqrt();
+            let (a, b) = ((px - half).max(first), (px + half).min(last));
+            if a > b {
+                continue;
+            }
+            let more = triangles[*variant].as_i64().unwrap() - 8;
+            ends.push((a, more, 0));
+            ends.push((b, 0, more));
+        }
+        ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // At one place the new stretches count before the last ones end.
+        let mut peak = total;
+        for group in ends.chunk_by(|a, b| a.0 == b.0) {
+            total += group.iter().map(|e| e.1).sum::<i64>();
+            peak = peak.max(total);
+            total -= group.iter().map(|e| e.2).sum::<i64>();
+            peak = peak.max(total);
+        }
+        *most = u64::try_from(peak).unwrap();
     }
     for (i, tier) in tiers.iter().enumerate() {
         assert_eq!(environment["shown"][tier].as_u64(), Some(shown[i]));
@@ -621,30 +755,74 @@ fn the_environment_matches_its_source_and_budgets() {
     }
 }
 
-/// The tree line of the far bank (`tools/blender/impostors.py`): one card
-/// image, one rectangle and one instance table for each tree variant. This
-/// test compares the manifest with the source, the image sizes, the
-/// rectangles, the table rows and the budgets.
-#[test]
-fn the_tree_line_cards_match_their_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::{ENVIRONMENT_CARDS, validate_cards};
-    check_cards(&CardSet {
-        section: "impostors",
-        source: "rowing-environment.blend",
-        task: "impostors",
-        prefix: "impostor-",
-        meshes: "impostor-cards.glb",
-        validate: validate_cards,
-        variants: &ENVIRONMENT_CARDS,
-        ring: [240.0, 300.0],
-        cards: [500, 750, 1000, 1000],
-        texels: 131_072,
-        bytes: 262_144,
-    });
+/// The footprints of the structures of the rowing venue, from the node extras
+/// of the dressing GLB: (name, [x0, x1, z0, z1]) in metres.
+fn footprints() -> Vec<(String, [f64; 4])> {
+    let bytes = std::fs::read(assets_dir().join("authored/rowing-dressing.glb")).unwrap();
+    let size = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let glb: serde_json::Value = serde_json::from_slice(&bytes[20..20 + size]).unwrap();
+    glb["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|node| {
+            let footprint = node["extras"]["footprint"].as_array()?;
+            Some((
+                node["name"].as_str()?.to_owned(),
+                [0, 1, 2, 3].map(|i| footprint[i].as_f64().unwrap()),
+            ))
+        })
+        .collect()
 }
 
-/// The cards of the SkiErg ridges (`impostors.py`, `build_ski`), as the
-/// tree line of the far bank.
+/// The far plants of the rowing course (`tools/blender/impostors.py`): one
+/// image and one card for each vegetation variant. A card uses the instance
+/// table of its variant. This test compares the manifest with the source, the
+/// image sizes, the cards and the budgets.
+#[test]
+fn the_plant_cards_match_their_source_and_budgets() {
+    use rowplay_viewmodel::replay::environment::{ENVIRONMENT_VARIANTS, validate_cards};
+    let dir = assets_dir().join("authored");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
+    let impostors = &manifest["impostors"];
+    let blend = std::fs::read(dir.join("rowing-environment.blend")).unwrap();
+    assert_eq!(
+        impostors["sourceSha256"].as_str(),
+        Some(sha256_hex(&blend).as_str()),
+        "rowing-environment.blend changed without new cards (cargo xtask blender impostors)"
+    );
+    assert_eq!(impostors["budget"]["texels"].as_u64(), Some(196_608));
+    assert_eq!(impostors["budget"]["bytes"].as_u64(), Some(262_144));
+    let glb = std::fs::read(dir.join("impostor-cards.glb")).unwrap();
+    let cards = validate_cards(&glb).expect("the cards honour their contract");
+    let (mut texels, mut bytes) = (0, glb.len() as u64);
+    for (variant, size) in &cards.sizes {
+        let png = std::fs::read(dir.join(format!("impostor-{variant}.png"))).unwrap();
+        let field = |at: usize| u64::from(u32::from_be_bytes(png[at..at + 4].try_into().unwrap()));
+        let (width, height) = (field(16), field(20));
+        assert_eq!((png[24], png[25]), (8, 6), "{variant}: 8-bit RGBA");
+        let card = &impostors["cards"][variant];
+        assert_eq!(card["pixels"][0].as_u64(), Some(width));
+        assert_eq!(card["pixels"][1].as_u64(), Some(height));
+        for (axis, metres) in size.iter().enumerate() {
+            let image = card["metres"][axis].as_f64().unwrap();
+            assert!(
+                (metres - image).abs() < 1e-3,
+                "{variant}: the card is the image"
+            );
+        }
+        texels += width * height;
+        bytes += png.len() as u64;
+    }
+    assert_eq!(cards.sizes.len(), ENVIRONMENT_VARIANTS.len());
+    assert_eq!(impostors["texels"].as_u64(), Some(texels));
+    assert_eq!(impostors["bytes"].as_u64(), Some(bytes));
+    assert!(texels <= 196_608 && bytes <= 262_144);
+}
+
+/// The cards of the SkiErg ridges (`impostors.py`, `build_ski`): one image,
+/// one rectangle and one instance table for each variant.
 #[test]
 fn the_ski_ridge_cards_match_their_source_and_budgets() {
     use rowplay_viewmodel::replay::environment::{SKI_ENVIRONMENT_CARDS, validate_ski_cards};
@@ -856,8 +1034,8 @@ fn the_dressing_matches_its_source_and_budgets() {
     assert_eq!(budget["structures"].as_u64(), Some(STRUCTURES_BUDGET));
     assert_eq!(budget["variant"].as_u64(), Some(VARIANT_BUDGET));
     for (key, limits) in [
-        ("instances", [10, 40, 80, 120]),
-        ("drawn", [4_000, 10_000, 20_000, 30_000]),
+        ("instances", [40, 80, 100, 120]),
+        ("drawn", [6_000, 10_000, 20_000, 30_000]),
     ] {
         let pinned: serde_json::Map<String, serde_json::Value> = ["low", "medium", "high", "ultra"]
             .into_iter()
@@ -907,17 +1085,18 @@ fn the_dressing_matches_its_source_and_budgets() {
     for variant in &recount.variants {
         let name = format!("dressing-{}", variant.name);
         for instance in table(&name) {
-            let radius = instance.position[0].hypot(instance.position[2]);
-            // The lane band (`tools/blender/export_dressing.py`): the buoy
-            // rings at 23.1 m and 33.3 m, the blades to approximately 33 m.
+            let [x, y, z] = instance.position;
+            // The lanes have nothing but their own buoys.
             assert!(
-                !(22.8..=33.6).contains(&radius),
-                "{} at r {radius:.2} m",
+                z.abs() > 37.5 || x > -75.0 || x < -2075.0,
+                "{} at ({x:.2}, {z:.2})",
                 variant.name
             );
+            // The loop that the replay still rows is open water.
+            assert!(x.hypot(z) > 40.0, "{} in the loop", variant.name);
             assert!((0.5..=2.0).contains(&instance.scale));
-            if variant.name == "finish-buoy" {
-                assert_eq!(instance.position[1], 0.0, "a finish buoy floats at 0 m");
+            if ["finish-buoy", "lane-marker", "turning-buoy"].contains(&variant.name.as_str()) {
+                assert_eq!(y, 0.0, "{} floats at 0 m", variant.name);
             }
         }
         let counts = tier_counts(&name);
@@ -945,6 +1124,121 @@ fn the_dressing_matches_its_source_and_budgets() {
         assert_eq!(dressing["drawnTriangles"][tier].as_u64(), Some(drawn[i]));
         assert!(shown[i] <= budget["instances"][tier].as_u64().unwrap());
         assert!(drawn[i] <= budget["drawn"][tier].as_u64().unwrap());
+    }
+}
+
+/// `tools/blender/export_dressing.py` writes the centreline of the rowing
+/// course and the tables of its buoys, boards and marks. This test examines
+/// them against the rules of World Rowing (`tools/blender/rowing-venue.md`)
+/// with its own numbers, and against each other.
+#[test]
+fn the_rowing_course_follows_the_rules_of_the_sport() {
+    let dir = assets_dir().join("authored");
+    let line: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("rowing-course-line.json")).unwrap())
+            .unwrap();
+    let list = |key: &str| -> Vec<f64> {
+        line[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect()
+    };
+    // 2,000 m at the true scale: the distance between two points is their
+    // difference in course distance.
+    assert_eq!(line["course"].as_f64(), Some(2000.0));
+    assert_eq!(line["length"].as_f64(), Some(2000.0));
+    assert_eq!(line["closed"].as_bool(), Some(false));
+    let points: Vec<(f64, [f64; 3])> = line["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|point| {
+            let position = [0, 1, 2].map(|axis| point["position"][axis].as_f64().unwrap());
+            (point["course"].as_f64().unwrap(), position)
+        })
+        .collect();
+    let start = points[0].1;
+    assert_eq!(
+        (points[0].0, points[points.len() - 1].0),
+        (0.0, 2000.0),
+        "from the start to the finish"
+    );
+    for (course, [x, y, z]) in &points {
+        assert!((x - start[0] - course).abs() < 1e-6, "{course} m at x {x}");
+        assert_eq!((*y, *z), (0.0, 0.0));
+    }
+
+    // Six lanes of 12.5 m, and the two boats in the lanes at the near bank.
+    let lanes = list("laneOffsets");
+    assert_eq!(lanes.len(), 6);
+    assert!(lanes.windows(2).all(|pair| pair[1] - pair[0] == 12.5));
+    assert_eq!(lanes[0], -lanes[5]);
+    let (live, ghost) = (
+        line["lanes"]["live"].as_f64().unwrap(),
+        line["lanes"]["ghost"].as_f64().unwrap(),
+    );
+    assert_eq!((ghost, live), (lanes[0], lanes[1]));
+
+    // The buoys: seven lines, one each 5 m to 100 m and each 10 m after it,
+    // and none on the start line and the finish line.
+    let buoys = table("course");
+    for row in 0..7 {
+        let offset = -37.5 + 12.5 * f64::from(row);
+        let mut distances: Vec<f64> = buoys
+            .iter()
+            .filter(|buoy| buoy.position[2] == offset)
+            .map(|buoy| buoy.position[0] - start[0])
+            .collect();
+        distances.sort_by(f64::total_cmp);
+        let expected: Vec<f64> = (1..=20)
+            .map(|k| f64::from(k) * 5.0)
+            .chain((11..200).map(|k| f64::from(k) * 10.0))
+            .collect();
+        assert_eq!(distances, expected, "the line of buoys at {offset} m");
+    }
+    assert_eq!(buoys.len(), 7 * 209);
+    assert!(buoys.iter().all(|buoy| buoy.position[1] == 0.0));
+
+    // A board on each bank at each 250 m, but not at the start and the finish.
+    let boards = list("boards");
+    assert_eq!(
+        boards,
+        [250.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 1750.0]
+    );
+    let on_line = |name: &str, distance: f64| {
+        let placed = table(name);
+        for part in &placed {
+            let at = part.position[0] - start[0];
+            assert!((at - distance).abs() < 0.1, "{name} at {at} m");
+        }
+        let left = placed.iter().filter(|p| p.position[2] < 0.0).count();
+        assert_eq!((placed.len(), left), (2, 1), "{name}: one on each side");
+    };
+    for board in boards {
+        on_line(&format!("dressing-distance-board-{board:.0}"), board);
+    }
+    // The left flag of the finish line is on the bank (the finish tower).
+    let flags = table("dressing-finish-buoy");
+    assert_eq!(flags.len(), 1);
+    assert!((flags[0].position[0] - start[0] - 2000.0).abs() < 0.1);
+    assert!(
+        (42.5..52.5).contains(&flags[0].position[2]),
+        "5 m or more outside lane 6"
+    );
+    // The finish line passes through the tower, and the start line through
+    // the hut of the aligner.
+    let footprints = footprints();
+    for (name, x) in [
+        ("finish-tower", start[0] + 2000.0),
+        ("aligner-hut", start[0]),
+    ] {
+        let (_, [x0, x1, ..]) = footprints
+            .iter()
+            .find(|(full, _)| full.ends_with(name))
+            .unwrap();
+        assert!(*x0 < x && x < *x1, "{name}");
     }
 }
 

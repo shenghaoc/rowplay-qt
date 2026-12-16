@@ -5,6 +5,7 @@ singleton RowingStyle 1.0 RowingStyle.qml
 RowingSky 1.0 RowingSky.qml
 SkiSky 1.0 SkiSky.qml
 RowingWater 1.0 RowingWater.qml
+RowingWindowMaterial 1.0 RowingWindowMaterial.qml
 RowingWaterWell 1.0 RowingWaterWell.qml
 WaterEffects 1.0 WaterEffects.qml
 MapMaterial 1.0 MapMaterial.qml

@@ -26,6 +26,8 @@ pub(crate) struct Args {
 enum Part {
     /// The whole asset pack (`build_all.py`).
     Assets,
+    /// The buoys of the rowing lanes.
+    Buoys,
     /// The rowing shell.
     Shell,
     /// The ski poles.
@@ -36,7 +38,7 @@ enum Part {
     Water,
     /// The rowing environment.
     Environment,
-    /// The tree line of the far bank.
+    /// The cards of the far trees of the rowing environment.
     Impostors,
     /// The dressing.
     Dressing,
@@ -65,6 +67,7 @@ const ATHLETE_GLB: &str = "rowplay-athlete.glb";
 pub(crate) fn run(args: &Args) -> Result<ExitCode> {
     let only = match &args.part {
         Part::Assets => None,
+        Part::Buoys => Some("buoys"),
         Part::Shell => Some("shell"),
         Part::SkiPole => Some("ski-pole"),
         Part::Bike => Some("bike"),
