@@ -2006,6 +2006,7 @@ dependencies = [
  "csv",
  "fitparser",
  "glam",
+ "proptest",
  "quick-xml",
  "regex",
  "rowplay-fixtures",
