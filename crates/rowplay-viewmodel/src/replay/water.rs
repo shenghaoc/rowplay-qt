@@ -13,7 +13,7 @@ use rowplay_core::replay::quality::QualityBudgets;
 use rowplay_core::replay::row_equipment::HULL_STERN;
 use rowplay_core::replay::stroke_model::StrokePose;
 
-use super::course::{COURSE_LOOP_METERS, place_on_loop};
+use super::course::{Course, Lane};
 
 /// The scene travel between two wake stamps (m).
 pub(crate) const WAKE_STAMP_SPACING: f64 = 0.18;
@@ -103,14 +103,13 @@ pub(crate) fn has_wake(sport: Sport) -> bool {
     sport != Sport::Bike
 }
 
-/// Returns the scene speed of a lane (m/s) on the loop of `radius`. One
-/// lap is `COURSE_LOOP_METERS`.
+/// Returns the scene speed of a lane (m/s). `scale` is the scene metres for
+/// each logged metre ([`Course::lane_scale`]).
 #[must_use]
-pub fn scene_speed(speed: f64, playback_rate: f64, radius: f64) -> f64 {
-    if !speed.is_finite() || !playback_rate.is_finite() || !radius.is_finite() {
+pub fn scene_speed(speed: f64, playback_rate: f64, scale: f64) -> f64 {
+    if !speed.is_finite() || !playback_rate.is_finite() || !scale.is_finite() {
         return 0.0;
     }
-    let scale = std::f64::consts::TAU * radius / COURSE_LOOP_METERS;
     (speed * playback_rate * scale).max(0.0)
 }
 
@@ -165,7 +164,7 @@ pub fn mist_active(sport: Sport, stroke: &StrokePose, playing: bool) -> bool {
         && stroke.drive_progress < MIST_DRIVE_WINDOW.1
 }
 
-/// Returns the z of the wake emitter on the rig (m). `course::place` turns
+/// Returns the z of the wake emitter on the rig (m). [`Course::place`] turns
 /// the row rig by π, thus its +z points astern. For the other rigs, −z
 /// points astern.
 #[must_use]
@@ -180,25 +179,32 @@ pub fn wake_emitter_z(sport: Sport) -> f64 {
 /// Returns the trail behind the stern for a seek: `count` stamp positions
 /// as `[x, z]` pairs in the rig frame, nearest first.
 ///
-/// Stamp `i` is the point `i · 0.18` m of scene travel before.
-/// The rig frame is the placement at `metres`.
+/// Stamp `i` is the point `i · 0.18` m of scene travel before. The trail
+/// stops at the start line: no wake is behind it, and on an open course
+/// the water behind the start is the way back. The rig frame is the
+/// placement at `metres`.
 #[must_use]
-pub fn wake_trail(sport: Sport, metres: f64, radius: f64, count: u16) -> Vec<f32> {
+pub fn wake_trail(course: &Course, metres: f64, lane: Lane, count: u16) -> Vec<f32> {
     let mut out = Vec::with_capacity(usize::from(count) * 2);
-    if !radius.is_finite() || radius <= 0.0 {
+    let scale = course.lane_scale(metres, lane);
+    if count == 0 || !scale.is_finite() || scale <= 0.0 {
         return out;
     }
-    let offset = if sport == Sport::Rower {
+    let offset = if course.sport() == Sport::Rower {
         WAKE_OFFSET_ROWER
     } else {
         WAKE_OFFSET_OTHER
     };
     // The course metres for each stamp.
-    let step = WAKE_STAMP_SPACING / (std::f64::consts::TAU * radius / COURSE_LOOP_METERS);
-    let here = place_on_loop(sport, metres, radius);
+    let step = WAKE_STAMP_SPACING / scale;
+    let here = course.place(metres, lane);
     let (sin, cos) = here.yaw.sin_cos();
     for i in 1..=count {
-        let then = place_on_loop(sport, metres - f64::from(i) * step, radius);
+        let behind = metres - f64::from(i) * step;
+        if behind.is_nan() || behind < 0.0 {
+            break;
+        }
+        let then = course.place(behind, lane);
         let wx = then.x - then.tx * offset - here.x;
         let wz = then.z - then.tz * offset - here.z;
         // The inverse of a yaw about +Y.
@@ -211,34 +217,29 @@ pub fn wake_trail(sport: Sport, metres: f64, radius: f64, count: u16) -> Vec<f32
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::course::{GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS};
     use rowplay_core::replay::stroke_model::fallback_stroke_pose;
 
     fn close(a: f64, b: f64, tol: f64) -> bool {
         (a - b).abs() <= tol
     }
 
-    /// One metre of course is 2π · 30 / 1000 m of scene on the live loop and
-    /// 2π · 26 / 1000 m on the ghost loop.
+    fn scale(lane: Lane) -> f64 {
+        Course::for_sport(Sport::Rower).lane_scale(0.0, lane)
+    }
+
+    /// The rowing course is at the true scale: one metre of scene for each
+    /// logged metre in both lanes, at the start and the finish too.
     #[test]
-    fn scene_speed_is_the_replay_speed_on_the_loop() {
-        assert!(close(
-            scene_speed(4.5, 1.0, LIVE_LOOP_RADIUS),
-            0.848_230,
-            1e-6
-        ));
-        assert!(close(
-            scene_speed(4.5, 1.0, GHOST_LOOP_RADIUS),
-            0.735_133,
-            1e-6
-        ));
-        assert!(close(
-            scene_speed(4.5, 2.0, LIVE_LOOP_RADIUS),
-            1.696_460,
-            1e-6
-        ));
-        assert_eq!(scene_speed(f64::NAN, 1.0, LIVE_LOOP_RADIUS), 0.0);
-        assert_eq!(scene_speed(-1.0, 1.0, LIVE_LOOP_RADIUS), 0.0);
+    fn scene_speed_is_the_replay_speed_on_the_course() {
+        for lane in [Lane::Live, Lane::Ghost] {
+            for metres in [0.0, 1000.0, 2000.0] {
+                let scale = Course::for_sport(Sport::Rower).lane_scale(metres, lane);
+                assert!(close(scene_speed(4.5, 1.0, scale), 4.5, 1e-9), "{metres}");
+                assert!(close(scene_speed(4.5, 2.0, scale), 9.0, 1e-9), "{metres}");
+            }
+        }
+        assert_eq!(scene_speed(f64::NAN, 1.0, scale(Lane::Live)), 0.0);
+        assert_eq!(scene_speed(-1.0, 1.0, scale(Lane::Live)), 0.0);
     }
 
     #[test]
@@ -360,48 +361,54 @@ mod tests {
         assert_eq!(wake_emitter_z(Sport::Skierg), -1.6);
     }
 
-    /// At the start line, the rower placement is (0, 30) with tangent (1, 0).
-    /// Thus astern is −x in the world and +z on the rig. Stamp `i` is
-    /// approximately `3.9 + 0.18 · i` astern.
+    /// At 100 m, the live boat is at x = −1,975 m in lane 2, with tangent
+    /// +x. Thus astern is −x in the world and +z on the rig. Stamp `i` is
+    /// `3.9 + 0.18 · i` astern, on the straight line of the lane.
     #[test]
     fn the_trail_runs_astern_of_the_rower() {
-        let trail = wake_trail(Sport::Rower, 0.0, LIVE_LOOP_RADIUS, 20);
+        let course = Course::for_sport(Sport::Rower);
+        let trail = wake_trail(&course, 100.0, Lane::Live, 20);
         assert_eq!(trail.len(), 40);
-        let (x1, z1) = (f64::from(trail[0]), f64::from(trail[1]));
-        assert!(close(z1, 3.9 + 0.18, 0.01), "first stamp z {z1}");
-        assert!(x1.abs() < 0.05, "first stamp x {x1}");
-        let (x20, z20) = (f64::from(trail[38]), f64::from(trail[39]));
-        assert!(close(z20, 3.9 + 3.6, 0.05), "last stamp z {z20}");
-        for i in 1..20 {
-            assert!(trail[2 * i + 1] > trail[2 * i - 1], "stamp {i}");
+        for i in 0..20 {
+            let (x, z) = (f64::from(trail[2 * i]), f64::from(trail[2 * i + 1]));
+            let astern = 3.9 + 0.18 * (i as f64 + 1.0);
+            assert!(close(z, astern, 1e-4), "stamp {i} z {z}");
+            assert!(x.abs() < 1e-4, "stamp {i} x {x}");
         }
-        // The stamp points are on one circle of radius √(30² + 3.9²).
-        let here = place_on_loop(Sport::Rower, 0.0, LIVE_LOOP_RADIUS);
-        let (sin, cos) = here.yaw.sin_cos();
-        let wx = here.x + x20 * cos + z20 * sin;
-        let wz = here.z - x20 * sin + z20 * cos;
-        assert!(
-            close(wx.hypot(wz), 30.2524, 1e-3),
-            "radius {}",
-            wx.hypot(wz)
-        );
+        // The trail stops at the start line: 1 m from it, five stamps.
+        assert_eq!(wake_trail(&course, 1.0, Lane::Live, 20).len(), 10);
+        assert!(wake_trail(&course, 0.0, Lane::Live, 20).is_empty());
     }
 
+    /// After the finish the boat turns back in its lane, and its trail
+    /// follows it round the turn: the stamps beyond the finish line are
+    /// ahead of the boat on the rig, which now faces −x.
     #[test]
-    fn the_trail_is_the_same_all_round_the_loop() {
-        let start = wake_trail(Sport::Rower, 0.0, LIVE_LOOP_RADIUS, 20);
-        let later = wake_trail(Sport::Rower, 637.0, LIVE_LOOP_RADIUS, 20);
-        for (a, b) in start.iter().zip(&later) {
-            assert!((a - b).abs() < 1e-3, "{a} vs {b}");
+    fn the_trail_is_the_same_all_along_the_course() {
+        let course = Course::for_sport(Sport::Rower);
+        let start = wake_trail(&course, 100.0, Lane::Live, 20);
+        for metres in [637.0, 1999.0, 2500.0] {
+            let later = wake_trail(&course, metres, Lane::Live, 20);
+            for (a, b) in start.iter().zip(&later) {
+                assert!((a - b).abs() < 1e-3, "{metres}: {a} vs {b}");
+            }
         }
+        let turned = wake_trail(&course, 2001.0, Lane::Live, 20);
+        let here = course.place(2001.0, Lane::Live);
+        let (sin, cos) = here.yaw.sin_cos();
+        let (x, z) = (f64::from(turned[38]), f64::from(turned[39]));
+        let world_x = here.x + x * cos + z * sin;
+        assert!(
+            world_x <= -75.0 + 1e-3,
+            "no stamp beyond the finish line: {world_x}"
+        );
     }
 
     /// The skier rig has no turn, thus its trail goes along −z.
     #[test]
     fn the_trail_runs_astern_of_the_skier() {
-        let trail = wake_trail(Sport::Skierg, 250.0, LIVE_LOOP_RADIUS, 20);
+        let trail = wake_trail(&Course::for_sport(Sport::Skierg), 250.0, Lane::Live, 20);
         assert!(close(f64::from(trail[1]), -(1.6 + 0.18), 0.01));
-        assert!(wake_trail(Sport::Rower, 0.0, 0.0, 20).is_empty());
-        assert!(wake_trail(Sport::Rower, 0.0, LIVE_LOOP_RADIUS, 0).is_empty());
+        assert!(wake_trail(&Course::for_sport(Sport::Rower), 0.0, Lane::Live, 0).is_empty());
     }
 }
