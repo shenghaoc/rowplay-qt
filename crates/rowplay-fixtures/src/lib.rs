@@ -92,7 +92,7 @@ pub fn load_value(relative: &str) -> Result<serde_json::Value, FixtureError> {
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest as _, Sha256};
-    format!("{:x}", Sha256::digest(bytes))
+    hex::encode(Sha256::digest(bytes))
 }
 
 #[cfg(test)]
