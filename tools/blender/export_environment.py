@@ -6,9 +6,10 @@ This script models nothing. `validate` compares the source with its contract.
 Then the script writes two runtime outputs:
 
 - `rowing-environment.glb`: the terrain, the far bank and the vegetation
-  variants, one mesh each, with vertex colours and no
-  materials (`RowingEnvironment.qml` declares the materials). The reeds
-  have one morph target, the `wind` shape key (`SHAPE_KEYS`).
+  variants, one mesh each, with vertex colours and no materials
+  (`RowingEnvironment.qml` declares the materials). A variant has texture
+  coordinates on `rowing-foliage.png`. The reeds have one morph target, the
+  `wind` shape key (`SHAPE_KEYS`).
 - `instances/vegetation-<variant>.xml`: one Qt instance table for each
   variant, sorted by tier, thus each tier is a prefix of it.
 
@@ -39,14 +40,17 @@ GROUND = LAND
 # A face of a ground surface with an area at or below this (square metres)
 # has no area (`_check_ground`).
 DEGENERATE_AREA = 1e-8
-VARIANTS = ("tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer", "tree-poplar", "shrub", "reeds")
+VARIANTS = ("tree-willow", "tree-alder", "tree-birch", "tree-poplar", "shrub", "reeds")
+# The image of the foliage, which the steps in `rowing_environment_steps/`
+# render from CC0 photographs of leaves and bark.
+FOLIAGE = "rowing-foliage.png"
 # The triangles of a card: two crossed rectangles with two sides each. Each
 # variant is a card beyond its reach (`impostors.py`).
 CARD_TRIANGLES = 8
 TIERS = ("low", "medium", "high", "ultra")
 # The distance from the camera, in metres, to which the scene draws a plant as
 # its mesh, by tier (`environment::REACH`). Beyond it the plant is a card.
-REACH = {"tree": [60, 90, 115, 125], "shrub": [60, 85, 105, 125], "reeds": [60, 78, 92, 105]}
+REACH = {"tree": [60, 90, 102, 113], "shrub": [60, 85, 100, 110], "reeds": [60, 70, 75, 80]}
 # The shape keys of a part, `Basis` first. The `wind` key of the reeds is the
 # bent pose: the scene animates its morph weight (RowingEnvironment.qml).
 SHAPE_KEYS = {"reeds": ("Basis", "wind")}
@@ -57,9 +61,10 @@ PREFIX = "environment:row:"
 BUDGET = {
     "terrain": 16_000,
     "far-bank": 8_000,
-    "variant": 800,
-    "instances": {"low": 2_000, "medium": 4_000, "high": 5_000, "ultra": 5_000},
+    "variant": 1_400,
+    "instances": {"low": 2_000, "medium": 4_000, "high": 6_500, "ultra": 6_500},
     "drawn": {"low": 60_000, "medium": 90_000, "high": 120_000, "ultra": 150_000},
+    "foliage": {"side": 1_024, "bytes": 1_572_864},
 }
 # The water that the boats use: metres behind the start, after the finish, and
 # to the left and the right of the centreline. The basin is 2.5 m wider
@@ -89,6 +94,17 @@ def _srgb(linear):
 def _triangles(obj):
     obj.data.calc_loop_triangles()
     return len(obj.data.loop_triangles)
+
+
+def _check_uv(obj, problems):
+    """A plant shows parts of the foliage image, thus it has one UV map that
+    stays on the image."""
+    if obj.type != "MESH":
+        return
+    if len(obj.data.uv_layers) != 1:
+        problems.append(f"{obj.name} has {len(obj.data.uv_layers)} UV maps, expected 1")
+    elif any(not 0.0 <= c <= 1.0 for at in obj.data.uv_layers[0].data for c in at.uv):
+        problems.append(f"{obj.name} has texture coordinates off the foliage image")
 
 
 def _is_identity(obj):
@@ -288,17 +304,18 @@ def instance_entry(obj, variant, tier, problems):
     yaw = math.degrees(obj.rotation_euler.z) % 360.0
     entry = {
         "variant": variant, "tier": tier, "name": obj.name,
-        "position": [round(x, 4), round(y, 4), round(z, 4)],
-        "yaw": round(yaw, 3), "scale": round(s.x, 4),
+        # 1 cm, 0.1 degrees and 0.001: the tables of 2 km are in the Git budget.
+        "position": [round(x, 2), round(y, 2), round(z, 2)],
+        "yaw": round(yaw, 1), "scale": round(s.x, 3),
         "color": "#" + "".join(f"{round(_srgb(c) * 255):02x}" for c in colour[:3]),
     }
-    # The written position must be the position that Blender shows, to 1 mm.
+    # The written position must be the position that Blender shows, to 1 cm.
     # A delta transform or a constraint moves the object with no change to
     # the channels read above.
     px, py, pz = entry["position"]
     written = Matrix.LocRotScale(Vector((px, -pz, py)), Euler((0.0, 0.0, math.radians(entry["yaw"]))),
                                  Vector((entry["scale"],) * 3))
-    if max(abs(a - b) for row, other in zip(obj.matrix_world, written) for a, b in zip(row, other)) > 1e-3:
+    if max(abs(a - b) for row, other in zip(obj.matrix_world, written) for a, b in zip(row, other)) > 1e-2:
         problems.append(f"{obj.name}: its world transform differs from its location, rotation and scale")
     return entry
 
@@ -322,6 +339,8 @@ def validate(assets):
         problems.append(f"vegetation-variants holds {sorted(variants)}")
     for obj in [*land.values(), *variants.values()]:
         _check_mesh(obj, problems, SHAPE_KEYS.get(obj.name[len(PREFIX):], ()))
+    for obj in variants.values():
+        _check_uv(obj, problems)
     for name in GROUND:
         if name in land:
             _check_ground(land[name], problems)
@@ -398,7 +417,8 @@ def validate(assets):
 
 
 def export(glb, objects, texcoords=False):
-    """Writes one mesh for each object, with no materials and no instances."""
+    """Writes one mesh for each object, with no materials and no instances.
+    `texcoords` writes the UV map of each mesh that has one."""
     scene = bpy.context.scene
     staging = bpy.data.collections.new("export")
     scene.collection.children.link(staging)
@@ -438,8 +458,15 @@ def build(source, output):
     assets = Path(source).resolve().parents[1]
     bpy.ops.wm.open_mainfile(filepath=str(source))
     plan = validate(assets)
+    # The image is examined before the GLB is written, thus a refused image
+    # leaves the files of the previous export as they were.
+    foliage = bpy.data.images.load(str(output / FOLIAGE))
+    size = (output / FOLIAGE).stat().st_size
+    limit = BUDGET["foliage"]
+    if tuple(foliage.size) != (limit["side"],) * 2 or foliage.channels != 4 or size > limit["bytes"]:
+        raise ContractError(f"{FOLIAGE}: {tuple(foliage.size)} texels, {size} bytes; the limits are {limit}")
     glb = output / "rowing-environment.glb"
-    export(glb, [*plan["land"].values(), *plan["variants"].values()])
+    export(glb, [*plan["land"].values(), *plan["variants"].values()], texcoords=True)
     write_tables(output, plan["instances"])
     return {
         "source": Path(source).name,
@@ -449,6 +476,7 @@ def build(source, output):
         "instances": plan["counts"],
         "shown": plan["shown"],
         "drawnTriangles": plan["drawn"],
+        "foliageBytes": size,
         "reach": REACH,
         "budget": BUDGET,
     }

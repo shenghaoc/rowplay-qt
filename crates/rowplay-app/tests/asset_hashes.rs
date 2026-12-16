@@ -93,6 +93,16 @@ const EXPECTED: &[(&str, u64, &str)] = &[
         "9130333b0f32c57739ddbcd9a464a44acc0251bb990fa98f67c652c41b6d8a0d",
     ),
     (
+        "materials/grass_path_2/grass_path_2-color-512.ktx",
+        174880,
+        "883e03b5a5b1f49b08d28cd3cf05463064549683cdd8cbb58a38fd5e451779c5",
+    ),
+    (
+        "materials/grass_path_2/grass_path_2-normal-512.ktx",
+        349656,
+        "a1518189de8eb9b49548e4eefc7de19069070b062e2931529c457af6b20e10aa",
+    ),
+    (
         "materials/japanese_cedar_planks/japanese_cedar_planks-color-512.ktx",
         174880,
         "172cead969db595b4cc0dff8c7cc987816c676940003315b7868218839693b91",
@@ -274,9 +284,9 @@ const AUTHORED: &[&str] = &[
     "authored/impostor-ski-fir.png",
     "authored/impostor-ski-spruce.png",
     "authored/impostor-ski-young-spruce.png",
-    "authored/impostor-tree-broadleaf-a.png",
-    "authored/impostor-tree-broadleaf-b.png",
-    "authored/impostor-tree-conifer.png",
+    "authored/impostor-tree-alder.png",
+    "authored/impostor-tree-birch.png",
+    "authored/impostor-tree-willow.png",
     "authored/impostor-tree-poplar.png",
     "authored/impostor-reeds.png",
     "authored/impostor-shrub.png",
@@ -306,10 +316,10 @@ const AUTHORED: &[&str] = &[
     "authored/instances/ski-forest-young-spruce.xml",
     "authored/instances/vegetation-reeds.xml",
     "authored/instances/vegetation-shrub.xml",
-    "authored/instances/vegetation-tree-broadleaf-a.xml",
-    "authored/instances/vegetation-tree-broadleaf-b.xml",
-    "authored/instances/vegetation-tree-conifer.xml",
+    "authored/instances/vegetation-tree-alder.xml",
+    "authored/instances/vegetation-tree-birch.xml",
     "authored/instances/vegetation-tree-poplar.xml",
+    "authored/instances/vegetation-tree-willow.xml",
     "authored/rowplay-athlete.blend",
     "authored/rowplay-athlete.glb",
     "authored/rowing-course-line.json",
@@ -317,6 +327,7 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-dressing.glb",
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
+    "authored/rowing-foliage.png",
     "authored/rowing-shell.blend",
     "authored/rowing-shell.glb",
     "authored/ski-bough.png",
@@ -617,7 +628,7 @@ fn the_environment_matches_its_source_and_budgets() {
         assert!(triangles[variant].as_u64().unwrap() <= budget["variant"].as_u64().unwrap());
     }
     assert_eq!(triangles.len(), 2 + VARIANTS.len());
-    for (key, limit) in [("terrain", 16_000), ("far-bank", 8_000), ("variant", 800)] {
+    for (key, limit) in [("terrain", 16_000), ("far-bank", 8_000), ("variant", 1_400)] {
         assert_eq!(
             budget[key].as_u64(),
             Some(limit),
@@ -625,7 +636,7 @@ fn the_environment_matches_its_source_and_budgets() {
         );
     }
     for (key, limits) in [
-        ("instances", [2_000, 4_000, 5_000, 5_000]),
+        ("instances", [2_000, 4_000, 6_500, 6_500]),
         ("drawn", [60_000, 90_000, 120_000, 150_000]),
     ] {
         let pinned: serde_json::Map<String, serde_json::Value> = ["low", "medium", "high", "ultra"]
@@ -640,9 +651,20 @@ fn the_environment_matches_its_source_and_budgets() {
         );
     }
 
+    // One image for all of the plants.
+    let foliage = std::fs::read(dir.join("rowing-foliage.png")).unwrap();
+    let side = |at: usize| u32::from_be_bytes(foliage[at..at + 4].try_into().unwrap());
+    assert_eq!((side(16), side(20)), (1_024, 1_024));
+    assert_eq!((foliage[24], foliage[25]), (8, 6), "8-bit RGBA");
+    let bytes = foliage.len() as u64;
+    assert_eq!(environment["foliageBytes"].as_u64(), Some(bytes));
+    assert_eq!(budget["foliage"]["side"].as_u64(), Some(1_024));
+    assert_eq!(budget["foliage"]["bytes"].as_u64(), Some(1_572_864));
+    assert!(bytes <= 1_572_864);
+
     // The scene and the exporter use the same reach.
     for (kind, variant) in [
-        ("tree", "tree-conifer"),
+        ("tree", "tree-willow"),
         ("shrub", "shrub"),
         ("reeds", "reeds"),
     ] {
@@ -791,6 +813,12 @@ fn the_plant_cards_match_their_source_and_budgets() {
         impostors["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
         "rowing-environment.blend changed without new cards (cargo xtask blender impostors)"
+    );
+    let foliage = std::fs::read(dir.join("rowing-foliage.png")).unwrap();
+    assert_eq!(
+        impostors["foliageSha256"].as_str(),
+        Some(sha256_hex(&foliage).as_str()),
+        "rowing-foliage.png changed without new cards (cargo xtask blender impostors)"
     );
     assert_eq!(impostors["budget"]["texels"].as_u64(), Some(196_608));
     assert_eq!(impostors["budget"]["bytes"].as_u64(), Some(262_144));
@@ -1458,12 +1486,19 @@ fn every_authored_asset_has_its_approved_provenance_row() {
             .unwrap_or_else(|| panic!("assets/replay/{rel} has no row in ASSET_PROVENANCE.md"));
         let expected = match *rel {
             "authored/sources/rowplay-human-base-male-v1.4.1.blend" => "CC0-1.0",
-            // The athlete, and the boughs from the Poly Haven twig and bark
-            // maps.
+            // The athlete, the boughs from the Poly Haven twig and bark maps,
+            // and the rowing plants from the ambientCG leaf photographs.
             "authored/rowplay-athlete.blend"
             | "authored/rowplay-athlete.glb"
             | "authored/ski-environment.blend"
             | "authored/ski-bough.png"
+            | "authored/rowing-foliage.png"
+            | "authored/impostor-reeds.png"
+            | "authored/impostor-shrub.png"
+            | "authored/impostor-tree-alder.png"
+            | "authored/impostor-tree-birch.png"
+            | "authored/impostor-tree-poplar.png"
+            | "authored/impostor-tree-willow.png"
             | "authored/impostor-ski-fir.png"
             | "authored/impostor-ski-spruce.png"
             | "authored/impostor-ski-young-spruce.png" => "MIT AND CC0-1.0",

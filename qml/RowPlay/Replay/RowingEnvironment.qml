@@ -4,6 +4,8 @@
 // rowing-environment.blend. Vertex colours give the albedo, and the material
 // colour is the tint of the scheme.
 // The shadow roles follow ADR 0016: the generated scene sets them.
+pragma ComponentBehavior: Bound
+
 import QtQuick3D
 import RowPlay.Replay
 import RowPlay.ReplayAssets
@@ -36,21 +38,34 @@ Node {
         roughness: 1.0
         specularAmount: 0.1
     }
-    PrincipledMaterial {
-        id: canopyMaterial
+    // The plants. Each one is a set of cards with parts of one image: the
+    // branches of the species and the bark.
+    component PlantMaterial: PrincipledMaterial {
         baseColor: RowingStyle.foliageTint
+        baseColorMap: foliageImage
         vertexColorsEnabled: true
+        alphaMode: PrincipledMaterial.Mask
+        alphaCutoff: 0.4
         roughness: 0.85
-        specularAmount: 0.25
+        specularAmount: 0.2
     }
-    // A reed blade is one triangle, thus it has no culling.
-    PrincipledMaterial {
-        id: reedMaterial
-        baseColor: RowingStyle.foliageTint
-        vertexColorsEnabled: true
-        roughness: 0.8
-        specularAmount: 0.25
+    Texture {
+        id: foliageImage
+        source: "qrc:/qt/qml/RowPlay/Environments/authored/rowing-foliage.png"
+        generateMipmaps: true
+        mipFilter: Texture.Linear
+        tilingModeHorizontal: Texture.ClampToEdge
+        tilingModeVertical: Texture.ClampToEdge
+    }
+    // The camera sees the two sides of a branch, thus it has no culling.
+    PlantMaterial {
+        id: canopyMaterial
         cullMode: Material.NoCulling
+    }
+    // A card of the reeds has two sides in the mesh.
+    PlantMaterial {
+        id: reedMaterial
+        alphaCutoff: 0.35
     }
 
     // Beyond the reach of its mesh, a plant is a card: the side view of its
@@ -71,9 +86,9 @@ Node {
         roughness: 0.85
         specularAmount: 0.25
     }
-    CardMaterial { id: broadleafACard; variant: "tree-broadleaf-a" }
-    CardMaterial { id: broadleafBCard; variant: "tree-broadleaf-b" }
-    CardMaterial { id: coniferCard; variant: "tree-conifer" }
+    CardMaterial { id: willowCard; variant: "tree-willow" }
+    CardMaterial { id: alderCard; variant: "tree-alder" }
+    CardMaterial { id: birchCard; variant: "tree-birch" }
     CardMaterial { id: poplarCard; variant: "tree-poplar" }
     CardMaterial { id: shrubCard; variant: "shrub" }
     CardMaterial { id: reedCard; variant: "reeds"; alphaCutoff: 0.3 }
@@ -85,6 +100,6 @@ Node {
         canopy: canopyMaterial
         reeds: reedMaterial
         reedWind: environment.reedWind
-        cards: [broadleafACard, broadleafBCard, coniferCard, poplarCard, shrubCard, reedCard]
+        cards: [willowCard, alderCard, birchCard, poplarCard, shrubCard, reedCard]
     }
 }

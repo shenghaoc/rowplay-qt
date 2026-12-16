@@ -105,15 +105,37 @@ void MAIN()
             float green = clamp((mesh.g - max(mesh.r, mesh.b)) * 12.0, 0.0, 1.0);
             float grain = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
             ratio = mix(vec3(grain), ratio, max(green, 1.0 - hueOnGreen));
+            if (patches > 0.0) {
+                // The colour map at 1/29 and 1/83 of its scale: each tuft of
+                // the map is a patch of the lawn. Two turns hide the tile.
+                vec2 turned = mat2(0.6, 0.8, -0.8, 0.6) * uv;
+                float patch1 = texture(colorMapInput, turned * 0.034).g;
+                float patch2 = texture(colorMapInput, uv * 0.012).g;
+                float dry = smoothstep(0.30, 0.56, 0.55 * patch1 + 0.45 * patch2);
+                ratio *= mix(vec3(1.0), mix(vec3(0.74, 0.86, 0.78), vec3(1.26, 1.10, 1.0), dry), patches * green);
+            }
         }
         // Red is occlusion and green is roughness.
         vec3 orm = texture(ormMap, uv).rgb;
         // The occlusion divided by its mean keeps the brightness of the
         // surface, thus a surface with maps joins one without.
         float shade = mix(1.0, min(orm.r / occlusionMean, 1.25), occlusion);
+        vec2 slope = mapSlope(normalMap, uv) * bump;
+        if (soil > 0.0) {
+            // The green of the mesh is turf. Below it, the second set gives
+            // the earth. The tufts of the grass map make the edge ragged.
+            float turf = clamp((mesh.g - max(mesh.r, mesh.b)) / max(mesh.g, 0.001) * 5.0, 0.0, 1.0);
+            float tuft = dot(ratio, vec3(0.2126, 0.7152, 0.0722)) * shade;
+            float bare = 1.0 - smoothstep(0.30, 0.55, turf + 0.22 * (tuft - 1.0));
+            vec2 at = VAR_WORLD_POSITION.xz / soilTile;
+            vec3 earth = mapSrgbToLinear(texture(soilColorMap, at).rgb) / soilColorMean;
+            ratio = mix(ratio, clamp(earth, 0.35, 2.2), bare);
+            shade = mix(shade, 1.0, bare);
+            slope = mix(slope, mapSlope(soilNormalMap, at) * bump * 2.0, bare);
+        }
         albedo = mix(vec3(1.0), ratio * shade, amount);
         roughness = mix(dryRoughness, mix(orm.g, max(dryRoughness, orm.g), roughFloor), amount);
-        vec2 slope = mapSlope(normalMap, uv) * bump * amount;
+        slope *= amount;
         NORMAL = normalize(NORMAL + tangent * slope.x + bitangent * slope.y);
     }
     if (ridge > 0.0) {
@@ -128,6 +150,14 @@ void MAIN()
         float wave = cos(6.2831853 * phase);
         NORMAL = normalize(NORMAL + vec3(outward.x, 0.0, outward.y) * wave * keep);
         albedo *= 1.0 - ridgeShade * keep * (0.5 - 0.5 * sin(6.2831853 * phase));
+    }
+    if (patches > 0.0) {
+        // On a strip that is thinner than a pixel, antialiasing takes the
+        // colour of the mesh from outside its triangle, and the red can go to
+        // zero. The floor is below each colour of the ground. Qt multiplies
+        // by the colour of the mesh later, thus the shader divides by it.
+        vec3 kept = max(clamp(mesh.rgb, 0.0, 0.3), mesh.g * vec3(0.5, 0.0, 0.2));
+        albedo *= kept / (sign(mesh.rgb + 1e-6) * max(abs(mesh.rgb), vec3(1e-4)));
     }
     BASE_COLOR = vec4(tint.rgb * albedo * mix(1.0, wetShade, wet), mesh.a);
     METALNESS = metalness;

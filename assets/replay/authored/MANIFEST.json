@@ -25,16 +25,16 @@
       "sha256": "94ce8ca1d9d7abebce12113df4f61ab522b06a7ed93581fa0ccaf4e1a9441fbf"
     },
     "impostor-cards.glb": {
-      "bytes": 8076,
-      "sha256": "1c82682487705243c8017145be5304b05793c3549f55254e7dfda8366f50f853"
+      "bytes": 8032,
+      "sha256": "9e3232ac3a54abbff96b5277572b379068eba0bffaaea6b53ec8425f88604757"
     },
     "impostor-reeds.png": {
-      "bytes": 2616,
-      "sha256": "61b46e00157e0131ad92a872b6e7e5f985dd234c6331622c57dc1c285dce14db"
+      "bytes": 5242,
+      "sha256": "88e088682f344bd8b74a4dbc3b62f58c2b957244f3e8c89b2ff4739e7ae837b9"
     },
     "impostor-shrub.png": {
-      "bytes": 4623,
-      "sha256": "3b387b15f3d180403a981dab23f690ee55669022ca10be6c3e24bfd870046b74"
+      "bytes": 7621,
+      "sha256": "0524b93c8134c3a9eb0ff3e5cfc60840ad9e24d788c9fe9eec642dcf208e476c"
     },
     "impostor-ski-cards.glb": {
       "bytes": 2772,
@@ -52,21 +52,21 @@
       "bytes": 12403,
       "sha256": "567d49736d5fedcb3d510165aa79c34a423424ac15c402da9ef962888a608ccd"
     },
-    "impostor-tree-broadleaf-a.png": {
-      "bytes": 24219,
-      "sha256": "2bc83ae631cfd424519bfe11ff213944a28c277e2269a95d055ecea31e94847f"
+    "impostor-tree-alder.png": {
+      "bytes": 37527,
+      "sha256": "f9e07d9c4601eae62229459c3a054775f911996b256b87894699355ecdf66d01"
     },
-    "impostor-tree-broadleaf-b.png": {
-      "bytes": 29810,
-      "sha256": "9b4e99b564c18fb2e614fc2be18567f8a312c3844798dda5a090ced5fb6c08a2"
-    },
-    "impostor-tree-conifer.png": {
-      "bytes": 15793,
-      "sha256": "7da269261342bad736a6bbb29a589f81a24bda9f28e8422c4af8c0bc174ad5c1"
+    "impostor-tree-birch.png": {
+      "bytes": 42057,
+      "sha256": "505be35495f9b3866cfd5710767fb6f0c2bc5bf9c67b576e32f74b9f427010e2"
     },
     "impostor-tree-poplar.png": {
-      "bytes": 15453,
-      "sha256": "a37ae6ad54942529c2a7763a4c1dac9f2d6db638356efd012cbc3b42df8e8caa"
+      "bytes": 31818,
+      "sha256": "577a7a291b2da5e4b0b8c7e3f76ad5b255186d6cadb5aaad83ce3fbaec0fc0af"
+    },
+    "impostor-tree-willow.png": {
+      "bytes": 54965,
+      "sha256": "9dce126ee5d39cd397a830967c65fc12dbb0ef683ed25adf66e9b2b2242c4766"
     },
     "instances/course.xml": {
       "bytes": 81761,
@@ -165,28 +165,28 @@
       "sha256": "9f57a9c1aecbebd0648e486f88878e06db523310fe2137cd2b46aa7154a64ea8"
     },
     "instances/vegetation-reeds.xml": {
-      "bytes": 225187,
-      "sha256": "861e8a3e29b431bfd1cc1c761540da597bbccf980c7e1b0a9e2e4282027df066"
+      "bytes": 229731,
+      "sha256": "df928db1bc76d1c2f576051407622876b6e7849d8d1e9f7b749d145c56eb9934"
     },
     "instances/vegetation-shrub.xml": {
-      "bytes": 44967,
-      "sha256": "146640be612ebcab01214e1c981de39007eabf4fb5231217d1424d1684ede198"
+      "bytes": 40792,
+      "sha256": "64e60a771c7780fe3aebb75cb1d81c319dec665b4a6067a330e932bab7a33093"
     },
-    "instances/vegetation-tree-broadleaf-a.xml": {
-      "bytes": 149665,
-      "sha256": "21a424b72f71afa476717f283e4562064302f31c578860e9555189f41de76f20"
+    "instances/vegetation-tree-alder.xml": {
+      "bytes": 143017,
+      "sha256": "17c4e1b481f6ce1ed061d95e2a99d8424e1fd8e77ec2599fbea525cdffda0aa4"
     },
-    "instances/vegetation-tree-broadleaf-b.xml": {
-      "bytes": 102115,
-      "sha256": "966a5bbde715f96a3e27591aae9876793c96e55873075166dbe67f59fe9380a6"
-    },
-    "instances/vegetation-tree-conifer.xml": {
-      "bytes": 76638,
-      "sha256": "657a75d91f1d349747d16956044508546ea03aa472a36ca2cb040e06fae9b808"
+    "instances/vegetation-tree-birch.xml": {
+      "bytes": 69577,
+      "sha256": "6cb5a17db65a964030d112dc6fba57adc449d095506138514ca5663acab6911a"
     },
     "instances/vegetation-tree-poplar.xml": {
-      "bytes": 11736,
-      "sha256": "2a563ec996d2927f43f2315e0f2bcac24ec17ba0ce5ffc7d42c9cf9f3298429f"
+      "bytes": 10693,
+      "sha256": "59220a8dba0a80296ce49de2cda969de2e4df1f6df83e458c8d226ffe05805b1"
+    },
+    "instances/vegetation-tree-willow.xml": {
+      "bytes": 97105,
+      "sha256": "67faec6a0bfe699ddbae734026aeab1041f81449497ad13f7ba3cdbb748a6be7"
     },
     "rowing-course-line.json": {
       "bytes": 638,
@@ -201,12 +201,16 @@
       "sha256": "424599ec908dd1253db2aabf32132defc433bb970fcff300074ba8f57327a650"
     },
     "rowing-environment.blend": {
-      "bytes": 888215,
-      "sha256": "90399757699ee210d4d9977a6cfb774a9cadfb1babf5f7a6394be8e27401eca1"
+      "bytes": 933068,
+      "sha256": "e2417bad94e6f3135a864d2cbf84feab38344b1861fed0e82afc5bf32802bbf2"
     },
     "rowing-environment.glb": {
-      "bytes": 473000,
-      "sha256": "c76dbc71a7648df435d78decd9c427d0bc8407e7f6d6ef192aaed402a27eddfd"
+      "bytes": 666204,
+      "sha256": "5338344dd7afab651fbf5fa3a7f440e9f2074a4360fb34276253bea577cabaff"
+    },
+    "rowing-foliage.png": {
+      "bytes": 1394140,
+      "sha256": "35610429a1f954acb2f5fca8ae4b1b8ec4f35241dc134932e117500ec869ec32"
     },
     "rowing-shell.blend": {
       "bytes": 632985,
@@ -331,103 +335,108 @@
   },
   "environment": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "90399757699ee210d4d9977a6cfb774a9cadfb1babf5f7a6394be8e27401eca1",
+    "sourceSha256": "e2417bad94e6f3135a864d2cbf84feab38344b1861fed0e82afc5bf32802bbf2",
     "blender": "5.3.0",
     "triangles": {
       "terrain": 12474,
       "far-bank": 4752,
-      "tree-broadleaf-a": 559,
-      "tree-broadleaf-b": 599,
-      "tree-conifer": 408,
-      "tree-poplar": 379,
-      "shrub": 300,
-      "reeds": 158
+      "tree-willow": 1370,
+      "tree-alder": 924,
+      "tree-birch": 916,
+      "tree-poplar": 608,
+      "shrub": 224,
+      "reeds": 176
     },
     "instances": {
-      "tree-broadleaf-a": [
-        602,
-        905,
-        1147,
-        1147
+      "tree-willow": [
+        410,
+        611,
+        810,
+        810
       ],
-      "tree-broadleaf-b": [
-        400,
-        609,
-        782,
-        782
+      "tree-alder": [
+        623,
+        933,
+        1194,
+        1194
       ],
-      "tree-conifer": [
-        298,
-        437,
-        587,
-        587
+      "tree-birch": [
+        283,
+        426,
+        580,
+        580
       ],
       "tree-poplar": [
         48,
-        90,
-        90,
-        90
+        89,
+        89,
+        89
       ],
       "shrub": [
-        156,
-        240,
-        346,
-        346
+        172,
+        248,
+        343,
+        343
       ],
       "reeds": [
-        431,
-        1292,
-        1722,
-        1722
+        397,
+        1289,
+        1919,
+        1919
       ]
     },
     "shown": {
-      "low": 1935,
-      "medium": 3573,
-      "high": 4674,
-      "ultra": 4674
+      "low": 1933,
+      "medium": 3596,
+      "high": 4935,
+      "ultra": 4935
     },
     "drawnTriangles": {
-      "low": 19230,
-      "medium": 55320,
-      "high": 107729,
-      "ultra": 134497
+      "low": 20000,
+      "medium": 59294,
+      "high": 113130,
+      "ultra": 146770
     },
+    "foliageBytes": 1394140,
     "reach": {
       "tree": [
         60,
         90,
-        115,
-        125
+        102,
+        113
       ],
       "shrub": [
         60,
         85,
-        105,
-        125
+        100,
+        110
       ],
       "reeds": [
         60,
-        78,
-        92,
-        105
+        70,
+        75,
+        80
       ]
     },
     "budget": {
       "terrain": 16000,
       "far-bank": 8000,
-      "variant": 800,
+      "variant": 1400,
       "instances": {
         "low": 2000,
         "medium": 4000,
-        "high": 5000,
-        "ultra": 5000
+        "high": 6500,
+        "ultra": 6500
       },
       "drawn": {
         "low": 60000,
         "medium": 90000,
         "high": 120000,
         "ultra": 150000
+      },
+      "foliage": {
+        "side": 1024,
+        "bytes": 1572864
       }
     }
   },
@@ -636,79 +645,80 @@
   },
   "impostors": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "90399757699ee210d4d9977a6cfb774a9cadfb1babf5f7a6394be8e27401eca1",
+    "sourceSha256": "e2417bad94e6f3135a864d2cbf84feab38344b1861fed0e82afc5bf32802bbf2",
+    "foliageSha256": "35610429a1f954acb2f5fca8ae4b1b8ec4f35241dc134932e117500ec869ec32",
     "blender": "5.3.0",
     "pixelsPerMetre": 16,
     "cards": {
-      "tree-broadleaf-a": {
+      "tree-willow": {
         "pixels": [
-          213,
-          164
+          182,
+          185
         ],
         "metres": [
-          13.3125,
-          10.25
+          11.375,
+          11.5625
         ],
-        "centre": 4.6827
+        "centre": 5.2002
       },
-      "tree-broadleaf-b": {
+      "tree-alder": {
         "pixels": [
-          220,
+          116,
           214
         ],
         "metres": [
-          13.75,
+          7.25,
           13.375
         ],
-        "centre": 6.2378
+        "centre": 6.1367
       },
-      "tree-conifer": {
+      "tree-birch": {
         "pixels": [
-          92,
-          236
+          117,
+          234
         ],
         "metres": [
-          5.75,
-          14.75
+          7.3125,
+          14.625
         ],
-        "centre": 6.95
+        "centre": 6.7685
       },
       "tree-poplar": {
         "pixels": [
-          56,
-          335
+          59,
+          307
         ],
         "metres": [
-          3.5,
-          20.9375
+          3.6875,
+          19.1875
         ],
-        "centre": 8.4835
+        "centre": 9.0569
       },
       "shrub": {
         "pixels": [
-          68,
-          56
+          76,
+          55
         ],
         "metres": [
-          4.25,
-          3.5
+          4.75,
+          3.4375
         ],
-        "centre": 0.5188
+        "centre": 1.3744
       },
       "reeds": {
         "pixels": [
-          30,
-          49
+          58,
+          42
         ],
         "metres": [
-          1.875,
-          3.0625
+          3.625,
+          2.625
         ],
-        "centre": 0.9051
+        "centre": 0.8261
       }
     },
-    "texels": 127762,
-    "bytes": 100590,
+    "texels": 110601,
+    "bytes": 187262,
     "budget": {
       "texels": 196608,
       "bytes": 262144

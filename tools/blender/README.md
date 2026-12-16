@@ -174,8 +174,8 @@ High and Ultra.
 
 The reed mesh has the shape keys `Basis` and `wind`, and the exporter
 refuses other shape keys. `wind` is the bent pose: each point moves along
-+x by 0.06 m for each square metre of height above the water, and down so
-that a blade keeps its length. The tip moves 0.32 m. The value of the key
++x by 0.08 m for each square metre of height above the bed, and down so
+that a stem keeps its length. The tip moves 0.4 m. The value of the key
 in the file is 0. `build.rs` divides the reeds into four groups, and
 `RowingEnvironment.qml` animates the weight of each group.
 
@@ -192,8 +192,8 @@ The exporter refuses these conditions:
 
 To change the environment:
 
-1. Change a plant mesh in Blender and save the file, or change a table in
-   `rowing_environment_steps/`. [rowing-environment.md](rowing-environment.md)
+1. Change a step or a table in `rowing_environment_steps/` and run
+   `model.py` of that directory. [rowing-environment.md](rowing-environment.md)
    gives the sequence.
 2. Run `cargo xtask blender environment`.
 3. Run `cargo xtask blender impostors`.
@@ -201,19 +201,26 @@ To change the environment:
 The `environment` section of the manifest records the SHA-256 of the file,
 the triangle counts, the instance counts and the budgets. The asset tests
 examine these values. `build.rs` examines the GLB through
-`replay::environment::validate_environment`.
+`replay::environment::validate_environment`. The `impostors` section records
+the SHA-256 of the `.blend` file and of `rowing-foliage.png` that made the
+cards, and the asset tests compare the two with the pins: thus new foliage
+without new cards fails the tests.
 
-Two traps:
+Three traps:
 
 - **Shared topology.** The exporter of Blender shares index buffers between
   meshes with the same topology, and `canonical.py` refuses that. Thus each
   variant must have its own topology.
+- **Two-sided cards.** The exporter drops a face that uses the vertices of a
+  different face. Thus the back of a card must have its own vertices. If it
+  does not, the triangle count of the manifest is not that of the GLB, and
+  the asset test fails.
 - **Icosphere subdivisions.** `bmesh.ops.create_icosphere` counts
   subdivisions from 1. A value of 3 gives 320 faces.
 
 ### Far plants
 
-`impostors.py` reads the environment file and draws each vegetation variant
+`impostors.py` reads the environment file and `rowing-foliage.png`, and draws each vegetation variant
 from the side, because a plant at 100 m is a silhouette. It writes
 `impostor-<variant>.png` and `impostor-cards.glb`. The script has its own
 rasteriser. Thus a second run gives the same bytes. The docstring of the

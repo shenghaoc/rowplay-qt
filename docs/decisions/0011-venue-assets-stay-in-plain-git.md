@@ -20,12 +20,14 @@ the asset bytes.
   100 MiB.
 - The same test fails if one file of `assets/replay/` is more than 50 MiB.
 - The same test puts a limit of 26 MiB on the authored pack. The pack is
-  24.3 MiB: the velodrome with its hall and its baked light is 3.5 MiB of
+  25.9 MiB: the velodrome with its hall and its baked light is 3.5 MiB of
   GLB and 1.1 MiB of source (ADR 0029). The single scull is 1.1 MiB of GLB and
   0.6 MiB of source. The rowing venue is 3.2 MiB of GLB and 1.3 MiB of
   source. The limit was 24 MiB before the rowing course had its true length.
-  The tables of its 4,674 plants and 1,463 buoys are 0.8 MiB, and they
-  increase with the length of the course and not with the quality. The light of the hall is in the
+  The tables of its 4,935 plants and 1,463 buoys are 0.8 MiB, and they
+  increase with the length of the course and not with the quality. The image
+  of the foliage is 1.3 MiB. One image serves all of the plants, thus more
+  plants do not increase it. The light of the hall is in the
   vertices, thus it adds no texture.
 - The same test puts a limit of 32 MiB on the CC0 material maps of
   `assets/replay/materials/` (ADR 0028). One set of maps at 1,024 px is 2.67 MiB, and one at 512 px is 0.67 MiB.

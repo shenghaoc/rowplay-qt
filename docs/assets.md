@@ -53,7 +53,7 @@ scene.
 | `bike.glb` | 10,452 | The BikeErg track bicycle: the frame, two wheels, the crankset, two pedals and ten marker nodes |
 | `buoy.glb` | 144 | One course buoy, drawn as 1,463 instances |
 | `buoy-far.glb` | 20 | The same buoy for the far distance |
-| `rowing-environment.glb` | 17,003 | The land and six vegetation variants (eight meshes) |
+| `rowing-environment.glb` | 18,818 | The land and six vegetation variants (eight meshes) |
 | `ski-environment.glb` | 28,798 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
 | `rowing-dressing.glb` | 40,843 | 11 structures and 16 furniture variants (27 meshes) |
 | `ski-dressing.glb` | 628 | Five SkiErg structures and one floodlight variant (six meshes) |
@@ -78,12 +78,12 @@ The athlete has these triangles for each region:
 | --- | ---: |
 | `terrain` | 12,474 |
 | `far-bank` | 4,752 |
-| `tree-broadleaf-a` | 559 |
-| `tree-broadleaf-b` | 599 |
-| `tree-conifer` | 408 |
-| `tree-poplar` | 379 |
-| `shrub` | 300 |
-| `reeds` | 158 |
+| `tree-willow` | 1,370 |
+| `tree-alder` | 924 |
+| `tree-birch` | 916 |
+| `tree-poplar` | 608 |
+| `shrub` | 224 |
+| `reeds` | 176 |
 
 The scene draws each land part as one model. It draws each vegetation
 variant as two instanced models with one instance table: the mesh near the
@@ -91,13 +91,21 @@ camera, and a card of eight triangles beyond it. `instancingLodMin` and
 `instancingLodMax` select the model for each plant. The environment casts no
 shadow.
 
+A plant is a trunk with limbs and cards with leaves. All plants use one
+image, `rowing-foliage.png`, with alpha test. It has seven cells with
+branches, shoots and reeds, and one cell with two strips of bark. The land
+has the CC0 set `grass004` on the green of the mesh and `grass_path_2` on
+each other colour.
+[rowing-environment.md](../tools/blender/rowing-environment.md) gives the
+steps.
+
 | | Low | Medium | High | Ultra |
 | --- | ---: | ---: | ---: | ---: |
-| Vegetation instances on the 2 km course | 1,935 | 3,573 | 4,674 | 4,674 |
-| Vegetation triangles drawn, the most at one place of the course | 19,230 | 55,320 | 107,729 | 134,497 |
-| Distance of the change to a card, trees | 60 m | 90 m | 115 m | 125 m |
-| Distance of the change to a card, shrubs | 60 m | 85 m | 105 m | 125 m |
-| Distance of the change to a card, reeds | 60 m | 78 m | 92 m | 105 m |
+| Vegetation instances on the 2 km course | 1,933 | 3,596 | 4,935 | 4,935 |
+| Vegetation triangles drawn, the most at one place of the course | 20,000 | 59,294 | 113,130 | 146,770 |
+| Distance of the change to a card, trees | 60 m | 90 m | 102 m | 113 m |
+| Distance of the change to a card, shrubs | 60 m | 85 m | 100 m | 110 m |
+| Distance of the change to a card, reeds | 60 m | 70 m | 75 m | 80 m |
 
 The six card images are `impostor-<variant>.png`, at 16 px for each metre.
 `impostor-cards.glb` has two crossed cards for each image, with the size of
@@ -259,6 +267,7 @@ receive shadows at High and Ultra. The floodlights have no shadows.
 | File | Contents |
 | --- | --- |
 | `water-normal.png` | A periodic normal map, 512 px square, for an 8 m tile. It has 360 wave components from 6 cm to 2.8 m and an RMS slope of 0.11 |
+| `rowing-foliage.png` | The leaves, the reeds and the bark of the rowing plants, 1,024 px square, 8-bit RGBA. It uses 5.3 MiB of texture memory with its mip levels |
 | The `impostor-*.png` files of the six rowing variants | The far plants of the rowing course (above), 8-bit RGBA |
 | The three `impostor-ski-*.png` files | The SkiErg ridge cards (above), 8-bit RGBA |
 | `impostor-cards.glb` | The crossed cards of the far plants, one pair for each image (48 triangles) |
@@ -311,8 +320,9 @@ the test, the exporter and this document together.
 | Bicycle | 16,000 triangles | Yes |
 | Terrain | 16,000 triangles | Yes |
 | Far bank | 8,000 triangles | Yes |
-| Each vegetation variant | 800 triangles | Yes |
-| Vegetation instances, Low / Medium / High / Ultra | 2,000 / 4,000 / 5,000 / 5,000 | Yes |
+| Each vegetation variant | 1,400 triangles | Yes |
+| Foliage image | 1,024 px, 1.5 MiB | Yes |
+| Vegetation instances, Low / Medium / High / Ultra | 2,000 / 4,000 / 6,500 / 6,500 | Yes |
 | Vegetation triangles drawn at one place of the course, Low / Medium / High / Ultra | 60,000 / 90,000 / 120,000 / 150,000 | Yes |
 | Rowing card images, all six | 196,608 texels | Yes |
 | Rowing card images and their cards | 262,144 bytes | Yes |
@@ -336,7 +346,7 @@ the test, the exporter and this document together.
 | SkiErg furniture triangles drawn, Low / Medium / High / Ultra | 0 / 500 / 750 / 1,000 | Yes |
 | Velodrome, all nine meshes (`velodrome.rs`, `asset_hashes.rs`; `export_velodrome.py` holds one budget for each mesh) | 60,000 triangles | No |
 
-The files of `authored/` use approximately 94 % of the 26 MiB budget. Before you add
+The files of `authored/` use 99.7 % of the 26 MiB budget: 0.07 MiB is free. Before you add
 a modelled asset, get a decision on the budget.
 
 ADR 0021 gives the triangle budget of the athlete. `export_athlete.py` and

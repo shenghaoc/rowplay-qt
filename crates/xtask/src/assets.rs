@@ -145,6 +145,9 @@ struct MaterialSet {
     /// Write the colour map. A surface that keeps its own colour does not
     /// use it.
     color_map: bool,
+    /// Write the occlusion and roughness map. The second set of a surface
+    /// (`MapMaterial.soilSet`) does not use it.
+    orm_map: bool,
     /// The edge of the maps of the archive in pixels.
     size: u32,
     /// The edge of the largest level written, and its name in a file name.
@@ -162,6 +165,7 @@ impl MaterialSet {
             occlusion: true,
             metalness: false,
             color_map: true,
+            orm_map: true,
             size: 1024,
             keep: 1024,
             label: "1k",
@@ -186,8 +190,20 @@ const fn venue_set(
     }
 }
 
-const SETS: [MaterialSet; 10] = [
+const SETS: [MaterialSet; 11] = [
     MaterialSet::new("grass004", "ambientcg-grass004-1k", "Grass004_1K-JPG"),
+    // The earth of the rowing bank.
+    MaterialSet {
+        maps: Maps::Files {
+            color: "polyhaven-grass-path-2-diff-1k",
+            normal: "polyhaven-grass-path-2-nor-gl-1k",
+            arm: "polyhaven-grass-path-2-arm-1k",
+        },
+        orm_map: false,
+        keep: 512,
+        label: "512",
+        ..MaterialSet::new("grass_path_2", "", "")
+    },
     // The velodrome infield. The scheme gives the colour; the maps give the
     // worn paint.
     MaterialSet {
@@ -537,7 +553,7 @@ fn materials(root: &Path, sources: &[Source], only: Option<&str>) -> Result<()> 
             ),
         ];
         for (map, bytes) in maps {
-            if map == "color" && !set.color_map {
+            if (map == "color" && !set.color_map) || (map == "orm" && !set.orm_map) {
                 continue;
             }
             let name = format!("{}-{map}-{}.ktx", set.name, set.label);

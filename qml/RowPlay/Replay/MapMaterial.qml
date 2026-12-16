@@ -38,9 +38,21 @@ CustomMaterial {
     property real occlusionMean: 1.0
     // 1: only the green of the mesh gets the hue of the colour map.
     property real hueOnGreen: 0.0
+    // A second set for the ground that is not green in the mesh: the earth of
+    // a bank. The surface uses the colour map and the normal map of the set.
+    // An empty name gives none.
+    property string soilSet: ""
+    property string soilResolution: "512"
+    readonly property bool soilMaps: maps && soilSet !== ""
+    property real soil: soilMaps ? 1.0 : 0.0
+    property vector3d soilColorMean: Qt.vector3d(1, 1, 1)
+    property real soilTile: 2.0
     // The share of the second colour sample at a larger scale, which hides
     // the repeat of the tile. 0 takes no second sample.
     property real broadMix: 0.4
+    // Patches of 2 m to 6 m in the turf: clover, dry grass and wear. The shade
+    // of the colour map at a very large scale gives them. 0 gives none.
+    property real patches: 0.0
     // The edge of one tile in the scene, in metres.
     property real tileSize: 2.0
     property real occlusion: 0.5
@@ -77,8 +89,10 @@ CustomMaterial {
     component Map: Texture {
         required property string map
         required property bool used
+        property string from: surface.set
+        property string size: surface.resolution
         source: used
-                ? surface.mapRoot + surface.set + "/" + surface.set + "-" + map + "-" + surface.resolution + ".ktx"
+                ? surface.mapRoot + from + "/" + from + "-" + map + "-" + size + ".ktx"
                 : ""
         // The file has its mip levels.
         mipFilter: Texture.Linear
@@ -90,5 +104,13 @@ CustomMaterial {
         texture: Map { map: "color"; used: surface.maps && surface.colorMap }
     }
     property TextureInput normalMap: TextureInput { enabled: surface.maps; texture: Map { map: "normal"; used: surface.maps } }
+    property TextureInput soilColorMap: TextureInput {
+        enabled: surface.soilMaps
+        texture: Map { map: "color"; used: surface.soilMaps; from: surface.soilSet; size: surface.soilResolution }
+    }
+    property TextureInput soilNormalMap: TextureInput {
+        enabled: surface.soilMaps
+        texture: Map { map: "normal"; used: surface.soilMaps; from: surface.soilSet; size: surface.soilResolution }
+    }
     property TextureInput ormMap: TextureInput { enabled: surface.maps; texture: Map { map: "orm"; used: surface.maps } }
 }

@@ -1236,9 +1236,9 @@ fn build_environment(
     // Nothing here casts a shadow.
     const LAND: [(&str, &str, bool); 2] = [("terrain", "land", true), ("far-bank", "far", false)];
     const VARIANTS: [(&str, &str); 6] = [
-        ("tree-broadleaf-a", "canopy"),
-        ("tree-broadleaf-b", "canopy"),
-        ("tree-conifer", "canopy"),
+        ("tree-willow", "canopy"),
+        ("tree-alder", "canopy"),
+        ("tree-birch", "canopy"),
         ("tree-poplar", "canopy"),
         ("shrub", "canopy"),
         ("reeds", "reeds"),

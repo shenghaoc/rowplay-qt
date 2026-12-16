@@ -29,8 +29,8 @@ LEFT, RIGHT = 1, -1                  # the sign of the Blender y of the bank
 EDGE = {LEFT: course.EDGE["left"], RIGHT: course.EDGE["right"]}        # from the centreline to the water
 TREE_LINE = {LEFT: 60.0 - course.FREE_WATER, RIGHT: 60.0 - course.TRAFFIC}
 # The mesh of each role.
-WATER, MIXED, SLIM, POPLAR = "tree-broadleaf-b", "tree-broadleaf-a", "tree-conifer", "tree-poplar"
-CROWN = {WATER: 5.0, MIXED: 4.6, SLIM: 2.4, POPLAR: 1.8}
+WATER, MIXED, SLIM, POPLAR = "tree-willow", "tree-alder", "tree-birch", "tree-poplar"
+CROWN = {WATER: 5.2, MIXED: 3.7, SLIM: 2.8, POPLAR: 1.8}
 
 # The belts: (bank, first, last, kind). "avenue" is a row of poplars, "wood"
 # a closed wood with an edge of shrubs, "grove" loose groups, "field" a tree
@@ -139,15 +139,26 @@ def plant(footprints):
             if land.shore(a, b) > 2.2 and clear(a, b, 2.5): put("shrub", a, b, r.uniform(0.5, 1.0), tier_of(), (0.84, 1.0), 0.7)
     marks = [start + b for b in course.BOARDS]
     for bank, first, last in BEDS:
-        for row in range(2):
+        for row in range(3):
             s = first + r.uniform(0, 2)
             while s < last:
                 x = start + s; y0 = bank * EDGE[bank]; gap = noise.noise(Vector((s / 17, row * 0.35, first * 0.1)))
                 # The row follows the true waterline.
-                o = next((k * 0.2 for k in range(-14, 15) if land.shore(x, y0 + bank * k * 0.2) > -1.55 + 0.95 * row), None)
+                # The bed is wide in its middle and goes to nothing at its ends,
+                # and its edge has small bays.
+                bay = 0.7 * noise.noise(Vector((s / 6.5, 9.0, first * 0.1))); full = gap + 0.3 - 0.45 * max(0, 1 - min(s - first, last - s) / 14)
+                o = next((k * 0.2 for k in range(-18, 19) if land.shore(x, y0 + bank * k * 0.2) > -0.5 - 0.7 * row + bay), None)
                 if o is None: s += 2; continue           # a cut
-                y = y0 + bank * (o + r.uniform(-0.25, 0.25))
-                if gap > -0.3 + 0.12 * row and clear(x, y, 0.8) and min(abs(x - m) for m in marks) > 3.4:
-                    put("reeds", x, y, r.uniform(0.62, 0.98), (0, 1, 1, 2)[count.get("reeds", 0) % 4], (0.82, 1.0), 0.1, (math.pi if bank > 0 else 0) + r.uniform(-0.4, 0.4))
-                s += r.uniform(1.7, 2.8)
+                y = y0 + bank * max(o + r.uniform(-0.3, 0.3), -2.35)        # clear of the free water
+                if full > 0.22 * row and clear(x, y, 0.8) and min(abs(x - m) for m in marks) > 3.4:
+                    put("reeds", x, y, r.uniform(0.62, 0.98) * min(1, 0.72 + 0.9 * max(full - 0.22 * row, 0)), (0, 1, 1, 2)[count.get("reeds", 0) % 4], (0.82, 1.0), 0.1, (math.pi if bank > 0 else 0) + r.uniform(-0.4, 0.4))
+                s += r.uniform(1.7, 2.8) + 0.5 * row
+    # Tussocks of sedge on the bank between the beds: the reed mesh, small.
+    for bank in (LEFT, RIGHT):
+        s = -105.0
+        while s < 2150:
+            s += r.uniform(3.5, 11); x = start + s; d = r.choice((0.5, 0.9, 1.6, 2.6, 4.2)); y = bank * (EDGE[bank] + d + r.uniform(-0.3, 0.3))
+            if bank == LEFT and land.at_venue(x, y) > 0.3 or not clear(x, y, 0.8) or noise.noise(Vector((s / 29, bank, 5.0))) < -0.05: continue
+            if min(abs(x - m) for m in marks) < 4 or land.shore(x, y) < 0.2: continue
+            put("reeds", x, y, r.uniform(0.3, 0.46), r.choice((1, 2, 2)), (0.8, 0.95), 0.1, None, 0.0)
     print("planted", count)

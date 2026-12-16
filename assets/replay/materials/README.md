@@ -39,7 +39,8 @@ edge.
 | `box_profile_metal_sheet` | Poly Haven Box Profile Metal Sheet | <https://polyhaven.com/a/box_profile_metal_sheet> | 512 px, from the 1K maps | 2.0 m | The roofs of the rowing venue, from Medium up (`RowingDressing.qml`) |
 | `concrete_floor_painted` | Poly Haven Concrete Floor Painted | <https://polyhaven.com/a/concrete_floor_painted> | 512 px, the mip tail of 1K | 3.0 m | The velodrome infield, from Medium up (`BikeCourse.qml`) |
 | `concrete_wall_008` | Poly Haven Concrete Wall 008 | <https://polyhaven.com/a/concrete_wall_008> | 512 px, from the 1K maps | 2.71 m | The concrete of the rowing venue, from Medium up (`RowingDressing.qml`) |
-| `grass004` | ambientCG Grass004 | <https://ambientcg.com/a/Grass004> | 1K (1,024 px) | 1.4 m | The rowing banks, from Medium up (`RowingLandMaterial.qml`) |
+| `grass004` | ambientCG Grass004 | <https://ambientcg.com/a/Grass004> | 1K (1,024 px) | 1.4 m | The grass of the rowing banks, from Medium up (`RowingLandMaterial.qml`) |
+| `grass_path_2` | Poly Haven Grass Path 2 | <https://polyhaven.com/a/grass_path_2> | 512 px, from the 1K maps | 2.0 m | The earth and the road of the rowing banks, from Medium up (`RowingLandMaterial.qml`). Colour and normal maps only |
 | `japanese_cedar_planks` | Poly Haven Japanese Cedar Planks | <https://polyhaven.com/a/japanese_cedar_planks> | 512 px, from the 1K maps | 1.13 m | The boards, beams and posts of the rowing venue, from Medium up (`RowingDressing.qml`) |
 | `leather037` | ambientCG Leather037 | <https://ambientcg.com/a/Leather037> | 512 px, from the 1K archive | 0.03 m and 0.05 m | The bar tape and the saddle of the bicycle, from Medium up (`ReplayScene.qml`). No colour map |
 | `rubber004` | ambientCG Rubber004 | <https://ambientcg.com/a/Rubber004> | 512 px, from the 1K archive | 0.04 m | The tyres of the bicycle, from Medium up (`ReplayScene.qml`). No colour map |
@@ -60,6 +61,6 @@ The mean of a colour map in linear light, which the task prints:
 Grass004 (0.1269, 0.1612, 0.0343), Concrete Floor Painted
 (0.0924, 0.0754, 0.0533), Weathered Planks (0.0823, 0.0580, 0.0445),
 Japanese Cedar Planks (0.4228, 0.1244, 0.0040), Concrete Wall 008
-(0.2665, 0.2370, 0.1619) and Box Profile Metal Sheet
+(0.2665, 0.2370, 0.1619), Grass Path 2 (0.2841, 0.2324, 0.1368) and Box Profile Metal Sheet
 (0.1450, 0.0192, 0.0088). `map-surface.frag` divides the map by it, thus
 the map gives the detail and the mesh keeps the colour of the scheme.
