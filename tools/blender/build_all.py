@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import contact_sheet, export, instance_table, material, reset
+from common import contact_sheet, export, material, reset
 import bike
 import export_dressing
 import export_environment
@@ -20,6 +20,7 @@ import export_ski_dressing
 import export_ski_environment
 import export_velodrome
 import impostors
+import rowing_course
 import rowing_shell
 import ski_pole
 from water import normals as water_field
@@ -43,34 +44,25 @@ def water(output):
     return record
 
 
-def buoy(output, previews):
-    reset()
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1)
-    obj = bpy.context.object
-    obj.name = "course-buoy"
-    obj.scale = (0.14, 0.14, 0.105)
-    obj.location.z = 0.035
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    obj.data.materials.append(material("buoy", "#d77838", 0.48))
-    for face in obj.data.polygons:
-        face.use_smooth = True
-    triangles = export(output)
-    if previews:
-        previews.mkdir(parents=True, exist_ok=True)
-        contact_sheet(previews / "buoy-contact-sheet.png")
+def buoys(output, previews):
+    """Exports the buoy of the lanes: a sphere of 15 cm (FM), a third of it
+    in the water. `buoy-far.glb` is the same buoy for the far distance."""
+    triangles = {}
+    for name, segments, rings in (("buoy", 12, 7), ("buoy-far", 5, 3)):
+        reset()
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=0.075)
+        obj = bpy.context.object
+        obj.name = "course-" + name
+        obj.location.z = 0.025
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        obj.data.materials.append(material("buoy", "#d77838", 0.48))
+        for face in obj.data.polygons:
+            face.use_smooth = True
+        triangles[name] = export(output / f"{name}.glb")
+        if previews:
+            previews.mkdir(parents=True, exist_ok=True)
+            contact_sheet(previews / f"{name}-contact-sheet.png")
     return triangles
-
-
-def placements():
-    # Fixed world-space lane edges outside the oar sweep. Keep the 26/30 m lanes.
-    result = []
-    for radius in (23.1, 33.3):
-        for i in range(128):
-            angle = i * 2 * math.pi / 128
-            result.append({"position": [round(radius * math.sin(angle), 6), 0,
-                                        round(radius * math.cos(angle), 6)],
-                           "color": "#d77838" if i % 16 < 4 else "#e8e7df"})
-    return result
 
 
 def single_scull(output):
@@ -114,11 +106,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "assets/replay/authored")
     parser.add_argument("--previews", type=Path, default=ROOT / "build/previews")
-    parser.add_argument("--only", choices=("all", "shell", "ski-pole", "bike", "water", "environment", "impostors",
+    parser.add_argument("--only", choices=("all", "buoys", "shell", "ski-pole", "bike", "water", "environment", "impostors",
                                             "dressing", "ski-environment", "ski-impostors", "ski-dressing",
                                             "velodrome"),
                         default="all",
-                        help="rebuild one part alone and re-pin it in MANIFEST.json: shell, "
+                        help="rebuild one part alone and re-pin it in MANIFEST.json: buoys, shell, "
                              "ski-pole, bike, "
                              "water or environment, impostors (the far bank's tree line), "
                              "dressing, ski-environment, ski-impostors (the cards of the SkiErg "
@@ -135,7 +127,10 @@ def main():
     print("Blender", bpy.app.version_string, "seed", SEED)
     if args.only != "all":
         report = json.loads((args.output / "MANIFEST.json").read_text(encoding="utf-8"))
-        if args.only == "shell":
+        if args.only == "buoys":
+            report["buoyTriangles"] = buoys(args.output, None)
+            pinned = ["buoy.glb", "buoy-far.glb"]
+        elif args.only == "shell":
             report["shell"] = single_scull(args.output / "rowing-shell.glb")
             pinned = ["rowing-shell.blend", "rowing-shell.glb"]
         elif args.only == "bike":
@@ -153,7 +148,8 @@ def main():
             report["skiImpostors"], pinned = impostors.build_ski(args.output / "ski-environment.blend", args.output)
         elif args.only == "dressing":
             report["dressing"] = export_dressing.build(args.output / "rowing-dressing.blend", args.output)
-            pinned = ["rowing-dressing.blend", "rowing-dressing.glb",
+            report["buoyInstances"] = len(rowing_course.buoys())
+            pinned = ["rowing-dressing.blend", "rowing-dressing.glb", export_dressing.LINE, export_dressing.BUOYS,
                       *(f"instances/dressing-{v}.xml" for v in export_dressing.VARIANTS)]
         elif args.only == "velodrome":
             report["velodrome"] = export_velodrome.build(args.output / "velodrome.blend", args.output)
@@ -176,14 +172,13 @@ def main():
         for name in pinned:
             data = (args.output / name).read_bytes()
             report["files"][name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
-        report["files"] = dict(sorted(report["files"].items()))
+        # A file that a part no longer writes has no pin.
+        report["files"] = {name: pin for name, pin in sorted(report["files"].items()) if (args.output / name).is_file()}
         write_manifest(args.output, report)
         return
     water_report = water(args.output / "water-normal.png")
-    triangles = buoy(args.output / "buoy.glb", args.previews)
+    triangles = buoys(args.output, args.previews)
     (args.output / "instances").mkdir(exist_ok=True)
-    (args.output / "instances/course.xml").write_text(instance_table(placements()), encoding="utf-8",
-                                                      newline="\n")
     shell_report = single_scull(args.output / "rowing-shell.glb")
     pole_report = skierg_pole(args.output / "ski-pole.glb")
     bike_report = bicycle(args.output / "bike.glb")
@@ -200,7 +195,7 @@ def main():
         args.output / "ski-dressing.blend", args.output, args.ski_course)
     velodrome_report = export_velodrome.build(args.output / "velodrome.blend", args.output)
     report = {"blender": bpy.app.version_string, "seed": SEED,
-              "buoyTriangles": triangles, "buoyInstances": 256,
+              "buoyTriangles": triangles, "buoyInstances": len(rowing_course.buoys()),
               "textureMax": 512, "shell": shell_report, "skiPole": pole_report, "bike": bike_report, "water": water_report,
               "environment": environment_report, "impostors": impostors_report, "dressing": dressing_report,
               "skiEnvironment": ski_environment_report, "skiImpostors": ski_impostors_report,
@@ -240,10 +235,10 @@ def carried_records(manifest):
 
 
 # The plain-Git budget of the authored pack (ADR 0011, ADR 0016, ADR 0021):
-# 24 MiB, the same limit as in `asset_hashes.rs`. The pack contains the
+# 26 MiB, the same limit as in `asset_hashes.rs`. The pack contains the
 # environment and dressing sources and outputs, and the athlete
 # (approximately 6.0 MB).
-PACK_BUDGET = 24 * 1024 * 1024
+PACK_BUDGET = 26 * 1024 * 1024
 
 
 def write_manifest(output, report):

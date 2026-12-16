@@ -35,12 +35,16 @@ pub struct ChaseRig {
 #[must_use]
 pub fn rig(sport: Sport) -> ChaseRig {
     match sport {
+        // The RowErg rig is not the web's. This is the shot of a race
+        // broadcast: a long lens on the stern quarter, low over the water.
+        // The lens brings the bank and the lines of buoys near to the boat,
+        // and the boat fills the picture. `ROWER_PAIR_RIG` frames the pair.
         Sport::Rower => ChaseRig {
-            back: 4.05,
-            height: 1.78,
-            ahead: 0.88,
-            lateral: 2.16,
-            aim_y: 0.84,
+            back: 10.4,
+            height: 1.5,
+            ahead: 0.5,
+            lateral: 4.7,
+            aim_y: 0.7,
         },
         Sport::Skierg => ChaseRig {
             back: 3.15,
@@ -64,24 +68,39 @@ pub fn rig(sport: Sport) -> ChaseRig {
     }
 }
 
+/// The RowErg rig for the pair of boats, which is the web's. The long lens of
+/// the solo rig would put the camera 40 m behind the pair, and on the
+/// loop that is on the bank.
+pub(crate) const ROWER_PAIR_RIG: ChaseRig = ChaseRig {
+    back: 4.05,
+    height: 1.78,
+    ahead: 0.88,
+    lateral: 2.16,
+    aim_y: 0.84,
+};
+/// The vertical field of view of [`ROWER_PAIR_RIG`] in degrees.
+pub(crate) const ROWER_PAIR_FOV: f64 = 40.0;
+
 /// Returns the base vertical field of view of a sport in degrees.
 #[must_use]
 pub(crate) fn base_fov(sport: Sport) -> f64 {
     match sport {
-        Sport::Rower => 40.0,
+        Sport::Rower => 20.0,
         Sport::Skierg | Sport::Bike => 42.0,
     }
 }
 
 /// Added field of view at full speed in degrees.
 pub(crate) const SPEED_CAMERA_FOV_GAIN: f64 = 2.0;
-/// The desktop RowErg back distance for the 7.8 m shell.
+/// The desktop back distance of the RowErg pair.
 pub(crate) const ROWER_DESKTOP_BACK: f64 = 5.4;
 /// A viewport with a smaller aspect is narrow.
 pub(crate) const NARROW_ASPECT: f64 = 1.25;
 /// Added back distance with a ghost.
 pub(crate) const GHOST_PULLBACK: f64 = 1.05;
-/// Narrow back multiplier for the rower with a ghost (2.1 without).
+/// Narrow back multiplier for the rower alone.
+pub(crate) const ROWER_NARROW_SCALE: f64 = 1.58;
+/// Narrow back multiplier for the pair of rowers.
 pub(crate) const ROWER_NARROW_GHOST_SCALE: f64 = 2.12;
 /// Narrow back multiplier for the other sports with a ghost (1.2 without).
 pub(crate) const NARROW_GHOST_SCALE: f64 = 1.38;
@@ -191,44 +210,6 @@ impl CameraState {
 /// Moves the chase camera by one frame and returns the new state.
 #[must_use]
 pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState {
-    let base = base_fov(sport);
-    let dt = if input.dt.is_finite() { input.dt } else { 0.0 };
-    let advanced = if input.advanced.is_finite() {
-        input.advanced
-    } else {
-        0.0
-    };
-
-    // The field of view increases with the speed. The estimate ignores a
-    // jump as large as a seek. Reduced motion keeps the base FOV.
-    let mut smoothed = prev.smoothed_speed;
-    let mut fov = prev.fov;
-    if input.reduce_motion {
-        smoothed = 0.0;
-        fov = base;
-    } else {
-        if dt > 0.0 && advanced >= 0.0 && advanced < dt * 120.0 {
-            let inst = if advanced > 0.0 {
-                (advanced / dt).min(40.0)
-            } else {
-                0.0
-            };
-            smoothed += (inst - smoothed) * damp_factor(3.0, dt);
-        }
-        let fov_target = base + ((smoothed - 3.0) / 6.0).clamp(0.0, 1.0) * SPEED_CAMERA_FOV_GAIN;
-        let blend = if prev.initialised {
-            damp_factor(2.5, dt)
-        } else {
-            1.0
-        };
-        fov += (fov_target - fov) * blend;
-    }
-
-    // A narrow stage and a ghost move the camera back. With a ghost, the
-    // focus is the midpoint of the pair.
-    let rig = rig(sport);
-    let narrow = input.aspect < NARROW_ASPECT;
-    let rower = sport == Sport::Rower;
     // The camera frames the pair only while the ghost is close along the
     // course. A ghost on the far side would put the midpoint of the pair in
     // the infield or on the bank, and the comparison pullback would shrink
@@ -245,12 +226,64 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
             input.ghost_gap <= if prev.framing_ghost { release } else { engage }
         })
     });
+    let rower = sport == Sport::Rower;
+    let rower_pair = rower && ghost.is_some();
+    let base = if rower_pair {
+        ROWER_PAIR_FOV
+    } else {
+        base_fov(sport)
+    };
+    let narrow = input.aspect < NARROW_ASPECT;
+    let layout_mode =
+        u8::from(narrow) | (u8::from(input.reduce_motion) << 1) | (u8::from(ghost.is_some()) << 2);
+    let layout_changed = layout_mode != prev.layout_mode;
+    let dt = if input.dt.is_finite() { input.dt } else { 0.0 };
+    let advanced = if input.advanced.is_finite() {
+        input.advanced
+    } else {
+        0.0
+    };
+
+    // The field of view increases with the speed. The estimate ignores a
+    // jump as large as a seek. Reduced motion keeps the base FOV.
+    let mut smoothed = prev.smoothed_speed;
+    let mut fov = prev.fov;
+    let mut lens = base;
+    if input.reduce_motion {
+        smoothed = 0.0;
+        fov = base;
+    } else {
+        if dt > 0.0 && advanced >= 0.0 && advanced < dt * 120.0 {
+            let inst = if advanced > 0.0 {
+                (advanced / dt).min(40.0)
+            } else {
+                0.0
+            };
+            smoothed += (inst - smoothed) * damp_factor(3.0, dt);
+        }
+        lens = base + ((smoothed - 3.0) / 6.0).clamp(0.0, 1.0) * SPEED_CAMERA_FOV_GAIN;
+        // A paused scene snaps the position on a change of layout, and the lens with it.
+        let blend = if prev.initialised && (input.playing || !layout_changed) {
+            damp_factor(2.5, dt)
+        } else {
+            1.0
+        };
+        fov += (lens - fov) * blend;
+    }
+
+    // A narrow stage and a ghost move the camera back. With a ghost, the
+    // focus is the midpoint of the pair.
+    let rig = if rower_pair {
+        ROWER_PAIR_RIG
+    } else {
+        rig(sport)
+    };
     let ghost_pullback = if ghost.is_some() { GHOST_PULLBACK } else { 0.0 };
     let narrow_scale = if rower {
         if ghost.is_some() {
             ROWER_NARROW_GHOST_SCALE
         } else {
-            2.1
+            ROWER_NARROW_SCALE
         }
     } else if ghost.is_some() {
         NARROW_GHOST_SCALE
@@ -258,10 +291,10 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         1.2
     };
     let base_back = if input.reduce_motion {
-        (if rower { 6.2 } else { rig.back + 0.8 }) + ghost_pullback
+        (if rower_pair { 6.2 } else { rig.back + 0.8 }) + ghost_pullback
     } else if narrow {
         (rig.back + ghost_pullback) * narrow_scale
-    } else if rower {
+    } else if rower_pair {
         ROWER_DESKTOP_BACK + ghost_pullback
     } else {
         rig.back + ghost_pullback
@@ -291,8 +324,10 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     // With a ghost, the back increases until the pair and its margin fill
     // `COMPARISON_FILL` of the horizontal half-tangent. This is correct up
     // to the largest chord of the 1 km loop. On the velodrome and on the
-    // water the gate above holds the chord to the release gap.
-    let vertical_half_fov = fov.to_radians() * 0.5;
+    // water the gate above holds the chord to the release gap. The distance
+    // is that of the lens at the end of its change, because the RowErg has a
+    // wider lens for the pair.
+    let vertical_half_fov = lens.to_radians() * 0.5;
     let horizontal_half_fov = (vertical_half_fov.tan() * input.aspect.max(0.01)).atan();
     let comparison_margin = if rower {
         COMPARISON_MARGIN_ROWER
@@ -345,10 +380,6 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     };
     let chase = eye(back);
 
-    let layout_mode =
-        u8::from(narrow) | (u8::from(input.reduce_motion) << 1) | (u8::from(ghost.is_some()) << 2);
-    let layout_changed = layout_mode != prev.layout_mode;
-
     let mut next = CameraState {
         position: prev.position,
         aim: prev.aim,
@@ -377,9 +408,11 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     } else if advanced != 0.0 || layout_changed || prev.position.distance_squared(chase) > 9.0 {
         // A paused scene renders on demand. Snap only when the target jumps
         // (seek, workout change). The small lag from the pause stays, which
-        // prevents a visible jump.
+        // prevents a visible jump. The lens snaps too: the fit above is that
+        // of `lens`.
         next.position = chase;
         next.aim = look_at;
+        next.fov = lens;
     } else if prev.aim.distance_squared(look_at) > 1.0 {
         next.aim = look_at;
     }
@@ -443,7 +476,7 @@ fn fit_bike_pair(
 /// Near clip plane of the scene camera in metres (`ReplayScene.qml`).
 pub(crate) const CLIP_NEAR: f64 = 0.1;
 /// Far clip plane of the scene camera in metres (`ReplayScene.qml`).
-pub(crate) const CLIP_FAR: f64 = 1000.0;
+pub(crate) const CLIP_FAR: f64 = 3000.0;
 /// Number of floats in a [`mirror_view`]: position, aim, projection.
 pub const MIRROR_VIEW_LEN: usize = 22;
 
@@ -577,18 +610,59 @@ mod tests {
     }
 
     #[test]
-    fn the_desktop_rower_pulls_back_to_five_point_four_metres() {
+    fn the_rower_alone_has_the_long_lens_and_the_pair_the_web_rig() {
         let state = chase(
             Sport::Rower,
             input(true, 0.016, 0.0),
             CameraState::new(Sport::Rower),
         );
-        assert!((state.position[0] + ROWER_DESKTOP_BACK).abs() < 1e-9);
+        let solo = rig(Sport::Rower);
+        assert!((state.position[0] + solo.back).abs() < 1e-9);
+        assert_eq!(state.fov, 20.0);
+        // The whole 7.8 m shell is in the picture, from its stern to its bow.
+        let half = (state.fov.to_radians() * 0.5).tan() * 1.5;
+        let forward = (state.aim - state.position).normalize();
+        let right = forward.cross(DVec3::Y).normalize();
+        for x in [-3.9, 3.9] {
+            let end = DVec3::new(x, 0.1, 30.0) - state.position;
+            assert!((end.dot(right) / end.dot(forward)).abs() < half, "x {x}");
+        }
+
+        // A paused seek to a near ghost snaps the position and the lens.
+        let mut pair = input(false, 0.0, 20.0);
+        pair.ghost_placement = Some((0.0, 29.0));
+        pair.ghost_gap = 0.0;
+        let framed = chase(Sport::Rower, pair, state);
+        assert!((framed.position[0] + ROWER_DESKTOP_BACK + GHOST_PULLBACK).abs() < 1e-9);
+        assert!(
+            (framed.position[1] - (ROWER_PAIR_RIG.height + COMPARISON_HEIGHT_RATE)).abs() < 1e-9
+        );
+        assert_eq!(framed.fov, ROWER_PAIR_FOV);
+
+        // Paused in the change of lens, a seek that keeps the pair snaps the
+        // lens with the position: the fit is that of the pair's lens.
+        let mut playing = input(true, 0.016, 0.016);
+        playing.ghost_placement = Some((0.0, 29.0));
+        playing.ghost_gap = 0.0;
+        let changing = chase(Sport::Rower, playing, state);
+        assert!(
+            changing.fov > 20.0 && changing.fov < 25.0,
+            "{}",
+            changing.fov
+        );
+        let mut seek = playing;
+        seek.playing = false;
+        seek.dt = 0.0;
+        seek.advanced = 250.0;
+        let sought = chase(Sport::Rower, seek, changing);
+        assert_eq!(sought.layout_mode, changing.layout_mode);
+        assert_eq!(sought.fov, ROWER_PAIR_FOV);
+
         let mut narrow = input(true, 0.016, 0.0);
         narrow.aspect = 1.0;
         let narrow_state = chase(Sport::Rower, narrow, CameraState::new(Sport::Rower));
-        assert!((narrow_state.position[0] + 4.05 * 2.1).abs() < 1e-9);
-        assert!((narrow_state.position[1] - (1.78 + 0.3)).abs() < 1e-9);
+        assert!((narrow_state.position[0] + solo.back * ROWER_NARROW_SCALE).abs() < 1e-9);
+        assert!((narrow_state.position[1] - (solo.height + 0.3)).abs() < 1e-9);
     }
 
     #[test]
@@ -635,14 +709,15 @@ mod tests {
             state = chase(Sport::Rower, input(true, 0.016, 0.016 * 6.0), state);
         }
         assert!(state.smoothed_speed > 5.9 && state.smoothed_speed <= 6.0);
-        assert!(state.fov > 40.9 && state.fov <= 42.0, "{}", state.fov);
+        assert!(state.fov > 20.9 && state.fov <= 22.0, "{}", state.fov);
         let mut reduced = input(true, 0.016, 0.1);
         reduced.reduce_motion = true;
         let state = chase(Sport::Rower, reduced, state);
-        assert_eq!(state.fov, 40.0);
+        assert_eq!(state.fov, 20.0);
         assert_eq!(state.smoothed_speed, 0.0);
-        assert!((state.position[0] + 6.2).abs() < 1e-9, "reduced rower back");
-        assert!((state.position[1] - (1.78 + 0.7)).abs() < 1e-9);
+        let solo = rig(Sport::Rower);
+        assert!((state.position[0] + solo.back + 0.8).abs() < 1e-9);
+        assert!((state.position[1] - (solo.height + 0.7)).abs() < 1e-9);
     }
 
     #[test]
@@ -769,8 +844,7 @@ mod tests {
         let row = chase(Sport::Rower, inp, CameraState::new(Sport::Rower));
         // A ghost with zero span adds GHOST_PULLBACK but no
         // comparisonPullback.
-        let rig_row = rig(Sport::Rower);
-        let expected_row_back = (rig_row.back + GHOST_PULLBACK) * ROWER_NARROW_GHOST_SCALE;
+        let expected_row_back = (ROWER_PAIR_RIG.back + GHOST_PULLBACK) * ROWER_NARROW_GHOST_SCALE;
         assert!(
             (row.position[0] + expected_row_back).abs() < 1e-9,
             "{} vs {expected_row_back}",
@@ -1032,10 +1106,10 @@ mod tests {
     }
 
     /// Without a water plane, the depth row is (0, 0, -(f + n) / (f - n),
-    /// -2fn / (f - n)) for n = 0.1 and f = 1000.
+    /// -2fn / (f - n)) for n = 0.1 and f = 3000.
     #[test]
     fn the_mirror_view_falls_back_to_the_ordinary_projection() {
-        let ordinary = [0.0, 0.0, -1000.1 / 999.9, -200.0 / 999.9];
+        let ordinary = [0.0, 0.0, -3000.1 / 2999.9, -600.0 / 2999.9];
         let cases = [
             mirror_view(DVec3::new(3.0, 0.0, 31.0), CHASE_AIM, 42.0, 1.5),
             mirror_view(DVec3::new(3.0, -1.0, 31.0), CHASE_AIM, 42.0, 1.5),

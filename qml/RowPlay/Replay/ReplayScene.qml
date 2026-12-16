@@ -335,8 +335,10 @@ Item {
                 readonly property bool hall: Replay.sportIndex === 2
                 enabled: true
                 depthEnabled: true
-                // Rowing: the haze starts at the boat. The far bank, 240 m to
-                // 300 m away, merges into the horizon.
+                // Rowing: the haze starts at the boat and grows evenly along
+                // the 2 km of the course. The banks stay clear, the hills, 200
+                // m to 900 m away, keep their green, and the water meets the
+                // horizon.
                 // SkiErg: the haze starts beyond the forest at the course.
                 // The foothills, to 250 m, stay clear. The range, to 640 m
                 // from the centre, fades but does not merge into the sky.
@@ -347,9 +349,9 @@ Item {
                 // clear. The far walls and the roof fade. The same at each
                 // tier.
                 depthNear: hall ? Replay.trackPaint.fogNear : ski ? 110 : 10
-                depthFar: hall ? Replay.trackPaint.fogFar : ski ? 1100 : 700
-                depthCurve: hall ? 1.5 : 0.6
-                density: hall ? 0.35 : ski ? 0.8 : 0.75
+                depthFar: hall ? Replay.trackPaint.fogFar : ski ? 1100 : 2400
+                depthCurve: hall ? 1.5 : ski ? 0.6 : 1.0
+                density: hall ? 0.35 : ski ? 0.8 : 0.9
                 color: hall ? Replay.hallHaze : ski ? Replay.skyColors.horizon : RowingStyle.fog
             }
         }
@@ -455,7 +457,7 @@ Item {
             // `camera::CLIP_NEAR` and `CLIP_FAR`, which the mirror view also
             // uses.
             clipNear: 0.1
-            clipFar: 1000
+            clipFar: 3000
             // Layer 1 is only in this view (see `mirrorView`).
             layers: ContentLayer.Layer0 | ContentLayer.Layer1
         }
@@ -555,14 +557,14 @@ Item {
                      && replayRoot.shows("dressing")
             tier: Replay.effectiveQuality
         }
-        // The banks, the woodland and the far bank of the rowing course.
+        // The banks, the plants and the far bank of the rowing course.
         RowingEnvironment {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
                      && replayRoot.shows("environment")
             tier: Replay.effectiveQuality
             windTime: sceneView.windTime
         }
-        // The course dressing: the structures and the island.
+        // The course dressing: the structures and the furniture.
         RowingDressing {
             visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
                      && replayRoot.shows("dressing")

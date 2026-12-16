@@ -5,8 +5,8 @@ The source is `assets/replay/authored/rowing-environment.blend` (ADR 0016).
 This script models nothing. `validate` compares the source with its contract.
 Then the script writes two runtime outputs:
 
-- `rowing-environment.glb`: the terrain, the far bank, the woodland masses
-  and the vegetation variants, one mesh each, with vertex colours and no
+- `rowing-environment.glb`: the terrain, the far bank and the vegetation
+  variants, one mesh each, with vertex colours and no
   materials (`RowingEnvironment.qml` declares the materials). The reeds
   have one morph target, the `wind` shape key (`SHAPE_KEYS`).
 - `instances/vegetation-<variant>.xml`: one Qt instance table for each
@@ -30,17 +30,23 @@ from mathutils.bvhtree import BVHTree
 
 from canonical import bound_attributes, canonicalize_pack
 from common import instance_table
+import rowing_course
 
-LAND = ("environment:row:terrain", "environment:row:far-bank", "environment:row:woodland")
+LAND = ("environment:row:terrain", "environment:row:far-bank")
 # The ground surfaces: height fields that the camera sees from above. Each
-# face of a ground surface points up (`_check_ground`). The far bank and the
-# woodland have faces that point down, thus they are not in this list.
-GROUND = ("environment:row:terrain",)
+# face of a ground surface points up (`_check_ground`).
+GROUND = LAND
 # A face of a ground surface with an area at or below this (square metres)
 # has no area (`_check_ground`).
 DEGENERATE_AREA = 1e-8
 VARIANTS = ("tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer", "tree-poplar", "shrub", "reeds")
+# The triangles of a card: two crossed rectangles with two sides each. Each
+# variant is a card beyond its reach (`impostors.py`).
+CARD_TRIANGLES = 8
 TIERS = ("low", "medium", "high", "ultra")
+# The distance from the camera, in metres, to which the scene draws a plant as
+# its mesh, by tier (`environment::REACH`). Beyond it the plant is a card.
+REACH = {"tree": [60, 90, 115, 125], "shrub": [60, 85, 105, 125], "reeds": [60, 78, 92, 105]}
 # The shape keys of a part, `Basis` first. The `wind` key of the reeds is the
 # bent pose: the scene animates its morph weight (RowingEnvironment.qml).
 SHAPE_KEYS = {"reeds": ("Basis", "wind")}
@@ -51,29 +57,26 @@ PREFIX = "environment:row:"
 BUDGET = {
     "terrain": 16_000,
     "far-bank": 8_000,
-    "woodland": 6_000,
     "variant": 800,
-    "instances": {"low": 100, "medium": 200, "high": 300, "ultra": 400},
+    "instances": {"low": 2_000, "medium": 4_000, "high": 5_000, "ultra": 5_000},
     "drawn": {"low": 60_000, "medium": 90_000, "high": 120_000, "ultra": 150_000},
 }
-# The water ring where the environment must not be. The outer buoy ring is
-# at 33.3 m (instances/course.xml), and the oar blades extend to
-# approximately 33 m on the live lane.
-# The quay touches the gangway of the launch pontoon, at 36.27 m.
-SHORE_MIN = 36.2
-# The island at the centre of the course (a part of the dressing). Its lawn
-# can have plants. Its beach and skirt cannot. No other object stands in the
-# basin.
-ISLAND_LAWN = 12.4
-ISLAND_RADIUS = 16.5
+# The water that the boats use: metres behind the start, after the finish, and
+# to the left and the right of the centreline. The basin is 2.5 m wider
+# (`rowing_course.py`), because the shore is not straight.
+OPEN = (100.0, 165.0, rowing_course.EDGE["left"] - 2.5, rowing_course.EDGE["right"] - 2.5)
 # The structures of the course dressing, read from the node extras of its
-# GLB as annular sectors (ranges of radius and loop angle). No plant is in a
-# sector.
+# GLB as rectangles on the ground. No plant is in a rectangle.
 DRESSING = "authored/rowing-dressing.glb"
 
 
 class ContractError(ValueError):
     pass
+
+
+def kind_of(variant):
+    """Returns the key of REACH for a variant."""
+    return "tree" if variant.startswith("tree-") else variant
 
 
 def _srgb(linear):
@@ -149,13 +152,9 @@ def _check_ground(obj, problems):
                         "reshape or remove them in the source (a flip does not repair them)")
 
 
-def _dressing_footprints(assets):
-    """Returns {structure: (r_min, r_max, a_min, a_max)} from the node extras
-    of the dressing GLB (`export_dressing.py`).
-
-    The radii are in metres from the basin centre. The angles are in degrees
-    about the loop (atan2(x, z), as the course places the boat). A footprint
-    that goes above 360 degrees goes across the 0 of the loop."""
+def dressing_footprints(assets):
+    """Returns {structure: (x_min, x_max, z_min, z_max)} from the node extras
+    of the dressing GLB (`export_dressing.py`), in metres and in glTF axes."""
     data = (assets / DRESSING).read_bytes()
     size = struct.unpack_from("<I", data, 12)[0]
     found = {}
@@ -164,65 +163,110 @@ def _dressing_footprints(assets):
         if "footprint" not in extras:
             continue
         name = node["name"].removeprefix("dressing:row:")
-        r0, r1, a0, a1 = extras["footprint"]
-        if not 0.0 <= r0 <= r1 or not 0.0 <= a0 <= a1 <= 720.0:
-            raise ContractError(f"{name}: footprint {extras['footprint']} is not a sector")
-        found[name] = (r0, r1, a0, a1)
+        x0, x1, z0, z1 = extras["footprint"]
+        if not (x0 <= x1 and z0 <= z1):
+            raise ContractError(f"{name}: footprint {extras['footprint']} is not a rectangle")
+        found[name] = (x0, x1, z0, z1)
     if not found:
         raise ContractError(f"{DRESSING} names no structures")
     return found
 
 
-def _inside(footprint, x, z, margin):
-    r0, r1, a0, a1 = footprint
-    r, a = math.hypot(x, z), math.degrees(math.atan2(x, z)) % 360.0
-    if not r0 - margin <= r <= r1 + margin:
-        return False
-    if a1 - a0 >= 360.0:
-        return True
-    slack = math.degrees(margin / max(r, 1.0))
-    return any(a0 - slack <= a + turn <= a1 + slack for turn in (0.0, 360.0))
+def in_footprint(footprint, x, z, margin):
+    x0, x1, z0, z1 = footprint
+    return x0 - margin <= x <= x1 + margin and z0 - margin <= z <= z1 + margin
 
 
-def _distance_to_axis(polygon):
-    """Returns the horizontal distance from the origin to a convex polygon of (x, y)."""
-    edges = list(zip(polygon, polygon[1:] + polygon[:1]))
-    crosses = [p[0] * q[1] - q[0] * p[1] for p, q in edges]
-    # Two times the signed area. A polygon that is a point or a segment
-    # cannot contain the centre, and the signs do not show that.
-    if abs(sum(crosses)) > 1e-12 and (min(crosses) >= 0.0 or max(crosses) <= 0.0):
-        return 0.0
-
-    def to_segment(p, q):
-        dx, dy = q[0] - p[0], q[1] - p[1]
-        length2 = dx * dx + dy * dy
-        t = 0.0 if length2 == 0.0 else max(0.0, min(1.0, -(p[0] * dx + p[1] * dy) / length2))
-        return math.hypot(p[0] + t * dx, p[1] + t * dy)
-
-    return min(to_segment(p, q) for p, q in edges)
+def in_water(x, offset):
+    """Returns true if a point is in the water that the boats use: the lanes
+    with the free water and the traffic water, from the start to the end of the basin."""
+    distance, _ = rowing_course.where(x, 0.0)
+    return (-OPEN[0] < distance < rowing_course.COURSE + OPEN[1]) and -OPEN[2] < offset < OPEN[3]
 
 
-def _above_within(triangle, level, radius, centre=(0.0, 0.0)):
-    """Returns true if a point of a triangle ((x, y, z) in Blender axes) is
-    at or above `level`, z >= level, and nearer than `radius` to `centre`,
-    which is the centre of the course unless given.
-
-    The test clips the triangle by z >= level. A test of the vertices only
-    does not find an edge that comes above the level between two vertices."""
+def _clip(polygon, inside, cut):
+    """One step of Sutherland-Hodgman: the part of a polygon where `inside`
+    holds. `cut(a, b)` is the point where the edge a-b crosses the border."""
     clipped = []
-    points = [(p[0] - centre[0], p[1] - centre[1], p[2] - level) for p in triangle]
-    for a, b in zip(points, points[1:] + points[:1]):
-        if a[2] >= 0.0:
-            clipped.append((a[0], a[1]))
-        if (a[2] >= 0.0) != (b[2] >= 0.0):
-            t = a[2] / (a[2] - b[2])
-            clipped.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
-    return bool(clipped) and _distance_to_axis(clipped) < radius
+    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+        if inside(a):
+            clipped.append(a)
+        if inside(a) != inside(b):
+            clipped.append(cut(a, b))
+    return clipped
 
 
-def _terrain_height(bvh, x, z):
-    hit = bvh.ray_cast(Vector((x, -z, 500.0)), Vector((0.0, 0.0, -1.0)))
-    return None if hit[0] is None else hit[0].z
+def _area(polygon):
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(polygon, polygon[1:] + polygon[:1]))) / 2
+
+
+def _dry_in_water(triangle):
+    """Returns true if the part of a triangle ((x, y, z) in Blender axes) at
+    or above the water meets the water of the boats. The test clips the
+    triangle by z >= 0, then clips that part, seen from above, by the
+    rectangle of the water; a part with an area meets the water. The
+    bounds reject most triangles before the clipping."""
+    above = _clip(list(triangle), lambda p: p[2] >= 0.0,
+                  lambda a, b: tuple(a[i] + a[2] / (a[2] - b[2]) * (b[i] - a[i]) for i in range(3)))
+    if not above:
+        return False
+    xs, ys = [p[0] for p in above], [p[1] for p in above]
+    x0, x1 = rowing_course.point(-OPEN[0])[0], rowing_course.point(rowing_course.COURSE + OPEN[1])[0]
+    y0, y1 = -OPEN[3], OPEN[2]
+    if not (min(xs) < x1 and max(xs) > x0 and min(ys) < y1 and max(ys) > y0):
+        return False
+    part = [p[:2] for p in above]
+    for axis, edge, keep in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
+        part = _clip(part, lambda p, axis=axis, edge=edge, keep=keep: (p[axis] - edge) * keep > 0.0,
+                     lambda a, b, axis=axis, edge=edge: tuple(
+                         a[i] + (edge - a[axis]) / (b[axis] - a[axis]) * (b[i] - a[i]) for i in range(2)))
+        if not part:
+            return False
+    return _area(part) > 1e-6
+
+
+def _terrain_height(bvhs, x, z):
+    for bvh in bvhs:
+        hit = bvh.ray_cast(Vector((x, -z, 500.0)), Vector((0.0, 0.0, -1.0)))
+        if hit[0] is not None:
+            return hit[0].z
+    return None
+
+
+def drawn_at(instances, triangles, tier, reach):
+    """The most triangles of plants that the chase camera draws at one place
+    of the live lane, from the start to the end of today's loop: a plant
+    within its reach is a mesh, and a card beyond it. A plant is a mesh on
+    one stretch of the lane, thus the sweep visits each end of each stretch
+    and finds the peak between any two places."""
+    first, last = rowing_course.point(0.0)[0], 30.0
+    lane = rowing_course.lane(rowing_course.BOATS["live"])
+    cards, ends = 0, {}
+    for e in instances:
+        if e["tier"] > tier:
+            continue
+        cards += CARD_TRIANGLES
+        x, z, variant = e["position"][0], e["position"][2], e["variant"]
+        r = reach[kind_of(variant)][tier]
+        if abs(z - lane) > r:
+            continue
+        half = math.sqrt(r * r - (z - lane) ** 2)
+        a, b = max(x - half, first), min(x + half, last)
+        if a > b:
+            continue
+        more = triangles[PREFIX + variant] - CARD_TRIANGLES
+        ends.setdefault(a, [0, 0])[0] += more
+        ends.setdefault(b, [0, 0])[1] += more
+    # A stretch holds its two ends: at a place, its new stretches count before
+    # its last ones end.
+    most = total = cards
+    for place in sorted(ends):
+        begin, end = ends[place]
+        total += begin
+        most = max(most, total)
+        total -= end
+        most = max(most, total)
+    return most
 
 
 def instance_entry(obj, variant, tier, problems):
@@ -292,18 +336,18 @@ def validate(assets):
     if problems:
         raise ContractError("; ".join(problems))
 
-    # The waterline: no land at or above the water in SHORE_MIN, at each
+    # The waterline: no land at or above the water where the boats are, at each
     # point of its surface (the loop triangles come from the counts above).
     for name in LAND:
         vertices = land[name].data.vertices
         wet = sum(1 for tri in land[name].data.loop_triangles
-                  if _above_within([tuple(vertices[i].co) for i in tri.vertices], 0.0, SHORE_MIN))
+                  if _dry_in_water([tuple(vertices[i].co) for i in tri.vertices]))
         if wet:
-            problems.append(f"{name} is at or above the water inside {SHORE_MIN} m in {wet} triangles")
-    terrain = land[LAND[0]]
-    bvh = BVHTree.FromObject(terrain, bpy.context.evaluated_depsgraph_get())
+            problems.append(f"{name} is at or above the water of the boats in {wet} triangles")
+    graph = bpy.context.evaluated_depsgraph_get()
+    ground = [BVHTree.FromObject(land[name], graph) for name in LAND]
 
-    footprints = _dressing_footprints(assets)
+    footprints = dressing_footprints(assets)
 
     seen = {}
     instances = []
@@ -319,15 +363,14 @@ def validate(assets):
                 continue
             entry = instance_entry(obj, variant, tier, problems)
             x, z = obj.location.x, -obj.location.y
-            radius = math.hypot(x, z)
-            on_island = radius <= ISLAND_LAWN
-            if radius < (35.0 if variant == "reeds" else SHORE_MIN + 2.0) and not on_island:
-                problems.append(f"{obj.name} stands in the course water (r {radius:.2f} m)")
+            if in_water(x, z):
+                problems.append(f"{obj.name} stands in the water of the boats ({x:.1f}, {z:.1f})")
+            height = _terrain_height(ground, x, z)
+            if height is None or not height - 1.2 <= obj.location.z <= height + 0.1:
+                problems.append(f"{obj.name} at {obj.location.z:.2f} m does not stand on the ground ({height})")
             margin = 0.3 if variant == "reeds" else 2.0
             for name, footprint in footprints.items():
-                if name == "island":
-                    continue
-                if _inside(footprint, x, z, margin):
+                if in_footprint(footprint, x, z, margin):
                     problems.append(f"{obj.name} stands in the {name}")
             instances.append(entry)
     instanced = {o.name for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith(PREFIX)
@@ -342,7 +385,7 @@ def validate(assets):
         if per_tier[0] == 0:
             problems.append(f"{variant} has no Low instance; an empty instance table is never drawn")
     shown = {t: sum(c[i] for c in counts.values()) for i, t in enumerate(TIERS)}
-    drawn = {t: sum(counts[v][i] * triangles[PREFIX + v] for v in VARIANTS) for i, t in enumerate(TIERS)}
+    drawn = {t: drawn_at(instances, triangles, i, REACH) for i, t in enumerate(TIERS)}
     for t in TIERS:
         if shown[t] > BUDGET["instances"][t]:
             problems.append(f"{t}: {shown[t]} instances over {BUDGET['instances'][t]}")
@@ -406,5 +449,6 @@ def build(source, output):
         "instances": plan["counts"],
         "shown": plan["shown"],
         "drawnTriangles": plan["drawn"],
+        "reach": REACH,
         "budget": BUDGET,
     }

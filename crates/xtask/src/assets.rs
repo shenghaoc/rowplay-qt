@@ -169,7 +169,24 @@ impl MaterialSet {
     }
 }
 
-const SETS: [MaterialSet; 6] = [
+/// A Poly Haven set of the rowing venue: its colour, normal and packed maps
+/// at 1K, kept from 512 px down. The structures keep the colours of their
+/// mesh, and the colour map gives the boards and the stains.
+const fn venue_set(
+    name: &'static str,
+    color: &'static str,
+    normal: &'static str,
+    arm: &'static str,
+) -> MaterialSet {
+    MaterialSet {
+        maps: Maps::Files { color, normal, arm },
+        keep: 512,
+        label: "512",
+        ..MaterialSet::new(name, "", "")
+    }
+}
+
+const SETS: [MaterialSet; 10] = [
     MaterialSet::new("grass004", "ambientcg-grass004-1k", "Grass004_1K-JPG"),
     // The velodrome infield. The scheme gives the colour; the maps give the
     // worn paint.
@@ -213,6 +230,30 @@ const SETS: [MaterialSet; 6] = [
         occlusion: false,
         ..MaterialSet::new("snow005", "ambientcg-snow005-1k", "Snow005_1K-JPG")
     },
+    venue_set(
+        "weathered_planks",
+        "polyhaven-weathered-planks-diff-1k",
+        "polyhaven-weathered-planks-nor-gl-1k",
+        "polyhaven-weathered-planks-arm-1k",
+    ),
+    venue_set(
+        "japanese_cedar_planks",
+        "polyhaven-japanese-cedar-planks-diff-1k",
+        "polyhaven-japanese-cedar-planks-nor-gl-1k",
+        "polyhaven-japanese-cedar-planks-arm-1k",
+    ),
+    venue_set(
+        "box_profile_metal_sheet",
+        "polyhaven-box-profile-metal-sheet-diff-1k",
+        "polyhaven-box-profile-metal-sheet-nor-gl-1k",
+        "polyhaven-box-profile-metal-sheet-arm-1k",
+    ),
+    venue_set(
+        "concrete_wall_008",
+        "polyhaven-concrete-wall-008-diff-1k",
+        "polyhaven-concrete-wall-008-nor-gl-1k",
+        "polyhaven-concrete-wall-008-arm-1k",
+    ),
 ];
 
 pub(crate) fn run(args: &Args) -> Result<ExitCode> {

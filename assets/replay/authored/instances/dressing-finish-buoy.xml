@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <InstanceTable>
-<Instance tier="0" position="17.5332 0.0 13.6985" eulerRotation="0 52.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
-<Instance tier="0" position="26.95 0.0 21.0556" eulerRotation="0 52.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="0" position="-75.0 0.0 43.0" eulerRotation="0 180.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
 </InstanceTable>

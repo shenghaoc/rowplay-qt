@@ -1,30 +1,40 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exports and examines the rowing course dressing.
 
-The source is `assets/replay/authored/rowing-dressing.blend` (ADR 0016). This
+The source is `assets/replay/authored/rowing-dressing.blend` (ADR 0016). The
+steps that modelled it are in `rowing_venue_steps/` (`rowing-venue.md`). This
 script models nothing. `validate` compares the source with its contract and
-with the venue (`rowing-environment.blend` and the vegetation tables). Then
+with the ground (`rowing-environment.blend`). The export of the environment
+examines the plants against the footprints of the structures. Then
 the script writes two runtime outputs:
 
 - `rowing-dressing.glb`: one mesh for each structure and each furniture
-  variant, with vertex colours and no materials. The material class divides
+  variant, with vertex colours, texture coordinates in metres and no
+  materials. The material class divides
   each mesh into primitives (`RowingDressing.qml` declares the materials).
   The `extras` give the classes of each mesh, the kind of each node and the
   shadow roles and footprint of each structure.
 - `instances/dressing-<variant>.xml`: one Qt instance table for each
   furniture variant, sorted by tier, thus each tier is a prefix of it.
+- `rowing-course-line.json`: the centreline of the course from the start to
+  the finish in metres, the offsets of the lanes from it, and the distances
+  of the boards (`rowing_course.py`).
+- `instances/course.xml`: one row for each buoy of the lanes.
+
+The export fails if the start, a board, a sight mark, the finish tower or a
+buoy is not on its mark.
 
 A structure is modelled at its position with an identity transform, because
 the balsam mesh files do not keep a node transform. The export converts
 Blender axes to glTF / Qt axes: (x, y, z) -> (x, z, -y).
 """
 
+from collections import Counter
 import hashlib
 import json
 import math
 from pathlib import Path
 import struct
-import xml.etree.ElementTree as ElementTree
 
 import bpy
 from mathutils import Euler, Matrix, Vector
@@ -32,46 +42,68 @@ from mathutils.bvhtree import BVHTree
 
 from canonical import bound_attributes, canonicalize_pack, set_extras
 from common import instance_table
+import rowing_course
 
 PREFIX = "dressing:row:"
-CLASSES = ("paint", "timber", "metal", "glass", "float", "ground", "lamp")
+# `paint`, `metal`, `float` and `ground` are classes of both packs. `timber`,
+# `glass` and `lamp` are classes of the SkiErg dressing.
+CLASSES = ("paint", "timber", "metal", "glass", "float", "ground", "lamp",
+           "deck", "cladding", "concrete", "roof", "window")
+# The classes that use texture coordinates (`dressing::UV_CLASSES`).
+UV_CLASSES = ("deck", "cladding", "concrete", "roof", "window")
 TIERS = ("low", "medium", "high", "ultra")
 
 # The structures, their kind (how they touch the world) and their shadow
 # roles at High and Ultra, the only tiers with shadows.
 STRUCTURES = {
-    "finish-tower": ("land", True, True),
-    "start-jetty": ("water", True, True),
-    "launch-pontoon": ("water", True, True),
-    "coaching-pontoon": ("water", True, True),
-    "course-bridge": ("span", True, True),
     "boathouse": ("land", True, True),
+    "landing": ("piled", True, True),
+    "finish-tower": ("land", True, True),
     "clubhouse": ("land", True, True),
-    "regatta-office": ("land", True, True),
-    "wetland-boardwalk": ("land", True, True),
-    "wetland-hide": ("land", True, True),
-    "distance-board-250": ("land", True, False),
-    "distance-board-500": ("land", True, False),
-    "distance-board-750": ("land", True, False),
-    "island": ("island", False, True),
+    "grandstand": ("land", True, True),
+    "start-bridge": ("piled", True, True),
+    "start-tower": ("piled", True, True),
+    "aligner-hut": ("land", True, True),
+    "course-bridge": ("span", True, True),
+    "jetty": ("piled", True, True),
+    "wetland-boardwalk": ("piled", True, True),
 }
-VARIANTS = ("bollard", "bench", "life-ring", "flagpole", "trestle-hull", "finish-buoy")
+BOARDS = tuple(f"distance-board-{d:.0f}" for d in rowing_course.BOARDS)
+VARIANTS = ("bench", "life-ring", "flagpole", "trestle-hull", "finish-buoy", "lane-marker",
+            "turning-buoy", "line-mark", "timing-hut", *BOARDS)
 # Variants that float: their instances stand on the water, not on the ground.
-WATER_VARIANTS = ("finish-buoy",)
+WATER_VARIANTS = ("finish-buoy", "lane-marker", "turning-buoy")
 
 # Budgets (docs/assets.md). Triangles are counted as drawn.
 BUDGET = {
-    "structure": 5_000,
-    "structures": 30_000,
+    "structure": 8_000,
+    "structures": 42_000,
     "variant": 600,
-    "instances": {"low": 10, "medium": 40, "high": 80, "ultra": 120},
-    "drawn": {"low": 4_000, "medium": 10_000, "high": 20_000, "ultra": 30_000},
+    "instances": {"low": 40, "medium": 80, "high": 100, "ultra": 120},
+    "drawn": {"low": 6_000, "medium": 10_000, "high": 20_000, "ultra": 30_000},
 }
-LANE_BAND = (22.8, 33.6)
+# The water that stays open below CLEARANCE, as (first distance, last
+# distance, to the left, to the right) in metres: the race with the return lane,
+# and the water after the finish. The replay still rows its loop of 30 m
+# there.
+OPEN_WATER = ((-7.7, rowing_course.COURSE, rowing_course.EDGE["left"] - 3.0, rowing_course.EDGE["right"] - 3.0),
+              (rowing_course.COURSE, rowing_course.COURSE + 112.0, 36.0, 45.0))
 CLEARANCE = 4.2
-ISLAND_LAWN = 12.4       # plants on the island stay in the lawn
-ISLAND_RADIUS = 16.5     # the submerged skirt of the island ends here
 GROUND_BELOW, GROUND_ABOVE = -0.5, 0.45
+
+LINE = "rowing-course-line.json"
+BUOYS = "instances/course.xml"
+# The marks of each variant of the line, by its distance.
+ON_LINE = {
+    **{f"distance-board-{d:.0f}": (d,) for d in rowing_course.BOARDS},
+    "finish-buoy": (rowing_course.COURSE,),
+    "line-mark": (0.0, rowing_course.COURSE),
+    "timing-hut": (500.0, 1000.0, 1500.0),
+}
+# The structures that a line passes through, by the distance of the line.
+ACROSS_LINE = {"finish-tower": rowing_course.COURSE, "aligner-hut": 0.0}
+# A part is this near to its mark, in metres.
+LINE_TOLERANCE = 0.1
 
 
 class ContractError(ValueError):
@@ -109,24 +141,19 @@ def _sector(points):
     return [round(r0, 3), round(r1, 3), round(a0, 3), round(a1 + (360.0 if a1 < a0 else 0.0), 3)]
 
 
-def inside_sector(footprint, x, z, margin):
-    r0, r1, a0, a1 = footprint
-    r, a = math.hypot(x, z), math.degrees(math.atan2(x, z)) % 360.0
-    if not r0 - margin <= r <= r1 + margin:
-        return False
-    if a1 - a0 >= 360.0:
-        return True
-    slack = math.degrees(margin / max(r, 1.0))
-    for turn in (0.0, 360.0):
-        if a0 - slack <= a + turn <= a1 + slack:
-            return True
-    return False
+def in_open_water(x, y, extent=0.0):
+    """Returns true if an object of horizontal `extent` at a Blender point
+    is in the water that stays open."""
+    distance, offset = rowing_course.where(x, y)
+    return any(first - extent < distance < last + extent and -left - extent < offset < right + extent
+               for first, last, left, right in OPEN_WATER)
 
 
-def in_lane_band(radius, extent=0.0):
-    """Returns true if an object of horizontal `extent` centred at `radius`
-    extends into the lane band."""
-    return radius + extent >= LANE_BAND[0] and radius - extent <= LANE_BAND[1]
+def rectangle(points):
+    """Returns [x0, x1, z0, z1], the bounds of Blender points on the ground
+    in glTF axes."""
+    xs, zs = [p[0] for p in points], [-p[1] for p in points]
+    return [round(v, 3) for v in (min(xs), max(xs), min(zs), max(zs))]
 
 
 def _clipped_below(triangle, clearance):
@@ -240,11 +267,13 @@ def _check_mesh(obj, problems):
     if obj.modifiers:
         problems.append(f"{obj.name} carries modifiers; apply them in the source")
     colour = obj.data.color_attributes.get("Col")
-    if colour is None or colour.domain != "POINT":
-        problems.append(f"{obj.name} has no point colour attribute 'Col'")
+    if colour is None or colour.domain not in ("POINT", "CORNER"):
+        problems.append(f"{obj.name} has no colour attribute 'Col'")
     slots = [s.material.name if s.material else None for s in obj.material_slots]
     if not slots or any(name not in CLASSES for name in slots) or len(set(slots)) != len(slots):
         problems.append(f"{obj.name}: material slots {slots} are not distinct classes from {CLASSES}")
+    if any(name in UV_CLASSES for name in slots) and not obj.data.uv_layers:
+        problems.append(f"{obj.name} has no texture coordinates")
     used = {poly.material_index for poly in obj.data.polygons}
     if any(i >= len(slots) for i in used):
         problems.append(f"{obj.name}: a face uses a missing material slot")
@@ -283,27 +312,15 @@ def _base_vertices(coords):
 def _check_placement(name, kind, coords, terrain, problems):
     """Examines how a structure touches the water, the lanes and the terrain."""
     lowest = min(z for _, _, z in coords)
-    highest = max(z for _, _, z in coords)
     for x, y, z in coords:
-        r, _ = _polar(x, y)
-        if in_lane_band(r) and z < CLEARANCE:
-            problems.append(f"{name} reaches into the lane band at r {r:.2f} m, {z:.2f} m up")
+        if z < CLEARANCE and in_open_water(x, y):
+            distance, offset = rowing_course.where(x, y)
+            problems.append(f"{name} is in the water of the boats at {distance:.1f} m, {offset:.1f} m, {z:.2f} m up")
             break
-    if kind == "island":
-        if max(_polar(x, y)[0] for x, y, _ in coords) > ISLAND_RADIUS or highest > 1.6 or lowest > -0.3:
-            problems.append(f"{name}: the island must lie inside {ISLAND_RADIUS} m, below 1.6 m, with a sunken rim")
-        return
-    if kind == "water":
-        if not -0.6 <= lowest <= -0.2:
-            problems.append(f"{name}: a water structure's floats reach {lowest:.2f} m; expected -0.6 to -0.2")
-        # Its floats and piles end above the bed: the water is sufficiently deep.
-        for x, y, z in coords:
-            if z > -0.2:
-                continue
-            ground = _terrain_height(terrain, x, y)
-            if ground is not None and ground >= z:
-                problems.append(f"{name} is grounded: {z:.2f} m over a bed at {ground:.2f} m")
-                break
+    if kind == "piled":
+        # It floats or stands on piles that end at the bed.
+        if not -1.0 <= lowest <= -0.2:
+            problems.append(f"{name}: its floats or piles reach {lowest:.2f} m; expected -1.0 to -0.2")
         return
     if lowest < -0.15 and kind != "span":
         problems.append(f"{name} reaches {lowest:.2f} m, below the water")
@@ -318,10 +335,10 @@ def _check_placement(name, kind, coords, terrain, problems):
                 problems.append(f"{name}: its base at {z:.2f} m does not meet the ground at {ground:.2f} m")
                 break
         return
-    # A span ends on the bank: its lowest point after the shore touches the ground.
-    landing = [(x, y, z) for x, y, z in coords if _polar(x, y)[0] > 39.5]
-    if landing:
-        x, y, z = min(landing, key=lambda p: p[2])
+    # A span ends on the two banks: its lowest point at each end touches the ground.
+    middle = (min(x for x, _, _ in coords) + max(x for x, _, _ in coords)) / 2
+    for side in (-1, 1):
+        x, y, z = min((p for p in coords if side * (p[0] - middle) > 20.0), key=lambda p: p[2])
         ground = _terrain_height(terrain, x, y)
         if ground is None or not ground + GROUND_BELOW <= z <= ground + GROUND_ABOVE:
             problems.append(f"{name}: its landing at {z:.2f} m does not meet the bank at {ground}")
@@ -358,6 +375,111 @@ def instance_entry(obj, variant, tier, problems):
     return entry
 
 
+def _gltf(point):
+    """Blender axes (z up) to glTF axes (y up, -z forward)."""
+    return [round(point[0], 4), round(point[2], 4), round(-point[1], 4)]
+
+
+def course_line(problems):
+    """Reads the centreline from the source: (course distance, point) for each
+    point in order. It must be the line of `rowing_course.py`."""
+    objects = sorted(bpy.data.collections["course-line"].objects, key=lambda o: o.name)
+    if [o.name for o in objects] != [PREFIX + "buoys", PREFIX + "centreline"]:
+        raise ContractError(f"course-line holds {[o.name for o in objects]}")
+    objects = objects[1:]
+    mesh = objects[0].data
+    if not _is_identity(objects[0]) or len(mesh.polygons) or "course" not in mesh.attributes:
+        raise ContractError("the centreline is a polyline in world metres with the attribute 'course'")
+    values = mesh.attributes["course"].data
+    rows = [(values[i].value, tuple(v.co)) for i, v in enumerate(mesh.vertices)]
+    expected = rowing_course.polyline()
+    if len(rows) != len(expected) or any(
+            abs(d - e) > 1e-3 or math.dist(p, q) > 1e-4 for (d, p), (e, q) in zip(rows, expected)):
+        problems.append("the centreline is not the line of rowing_course.py")
+    if [tuple(e.vertices) for e in mesh.edges] != [(i, i + 1) for i in range(len(rows) - 1)]:
+        problems.append("the centreline is not one line from the start to the finish")
+    return rows
+
+
+def course_buoys(problems):
+    """Reads the buoys of the lanes from the source as instance rows. Each
+    one must be on its mark (`rowing_course.py`). The object has no
+    transform, thus its vertices are the places that the export writes."""
+    obj = bpy.data.objects[PREFIX + "buoys"]
+    if not _is_identity(obj):
+        raise ContractError("the buoys are points in world metres: their object has no transform")
+    mesh = obj.data
+    red = mesh.attributes["red"].data
+    rows = [{"position": _gltf(v.co), "color": rowing_course.RED if red[i].value else rowing_course.WHITE}
+            for i, v in enumerate(mesh.vertices)]
+    marks = rowing_course.buoys()
+    off = len(rows) != len(marks) or sum(
+        math.dist(a["position"], b["position"]) > LINE_TOLERANCE or a["color"] != b["color"]
+        for a, b in zip(rows, marks))
+    if off:
+        problems.append("the buoys are not on their marks")
+    return rows
+
+
+def check_on_line(structures, instances, problems):
+    """Each part of the line stands on its mark, and each mark has its own
+    parts: one, or two for a board (one on each bank)."""
+    at_mark = {(variant, mark): 0 for variant, marks in ON_LINE.items() for mark in marks}
+    for entry in instances:
+        marks = ON_LINE.get(entry["variant"])
+        if not marks:
+            continue
+        x, _, z = entry["position"]
+        distance, _ = rowing_course.where(x, -z)
+        mark = min(marks, key=lambda m: abs(distance - m))
+        if abs(distance - mark) > LINE_TOLERANCE:
+            problems.append(f"{entry['name']} is at {distance:.2f} m and not on its mark {marks}")
+        else:
+            at_mark[(entry["variant"], mark)] += 1
+    for (variant, mark), count in at_mark.items():
+        expected = 2 if variant in BOARDS else 1
+        if count != expected:
+            problems.append(f"{count} {variant} stand at {mark:.0f} m, and the mark needs {expected}")
+    for name in BOARDS:
+        sides = sorted(entry["position"][2] > 0 for entry in instances if entry["variant"] == name)
+        if sides != [False, True]:
+            problems.append(f"{name} does not stand on the two banks")
+    for name, line in ACROSS_LINE.items():
+        along = [rowing_course.where(v.co.x, v.co.y)[0] - line for v in structures[PREFIX + name].data.vertices]
+        if not min(along) < 0.0 < max(along):
+            problems.append(f"the line at {line:.0f} m does not pass through the {name}")
+    # The front of each finger of the start bridge is at its distance before
+    # the line, and in the middle of its lane.
+    points = [rowing_course.where(v.co.x, v.co.y) for v in structures[PREFIX + "start-bridge"].data.vertices]
+    front = max(d for d, _ in points)
+    if abs(front - rowing_course.START_TIP) > LINE_TOLERANCE:
+        problems.append(f"the fingers of the start bridge end at {front:.2f} m and not at {rowing_course.START_TIP} m")
+    tips = [o for d, o in points if d > front - 0.01]
+    for number in range(1, rowing_course.LANE_COUNT + 1):
+        lane = rowing_course.lane(number)
+        finger = [o for o in tips if abs(o - lane) < rowing_course.LANE_WIDTH / 2]
+        if not finger or abs((min(finger) + max(finger)) / 2 - lane) > LINE_TOLERANCE:
+            problems.append(f"the start bridge has no finger in the middle of lane {number}")
+
+
+def write_line(path, rows):
+    """Writes the centreline, the lanes and the boards, in glTF axes. `lanes`
+    has the offsets of the two boats and `laneOffsets` those of all lanes.
+    An offset is in metres to the right of the direction of travel."""
+    length = sum(math.dist(a, b) for (_, a), (_, b) in zip(rows, rows[1:]))
+    record = {
+        "course": rowing_course.COURSE,
+        "length": round(length, 3),
+        "closed": False,
+        "lanes": {boat: rowing_course.lane(number) for boat, number in rowing_course.BOATS.items()},
+        "laneWidth": rowing_course.LANE_WIDTH,
+        "laneOffsets": [rowing_course.lane(n) for n in range(1, rowing_course.LANE_COUNT + 1)],
+        "boards": list(rowing_course.BOARDS),
+        "points": [{"course": round(d, 3), "position": _gltf(p)} for d, p in rows],
+    }
+    path.write_text(json.dumps(record, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+
+
 def validate(assets):
     bpy.context.view_layer.update()
     problems = []
@@ -365,7 +487,7 @@ def validate(assets):
     if root is None:
         raise ContractError("no collection 'rowplay-dressing'")
     names = {c.name for c in root.children}
-    expected = {"structures", "furniture-variants", *(f"furniture-{t}" for t in TIERS)}
+    expected = {"structures", "furniture-variants", "course-line", *(f"furniture-{t}" for t in TIERS)}
     if names != expected:
         raise ContractError(f"rowplay-dressing holds {sorted(names)}, expected {sorted(expected)}")
     structures = {o.name: o for o in bpy.data.collections["structures"].objects}
@@ -378,6 +500,8 @@ def validate(assets):
         _check_mesh(obj, problems)
     if problems:
         raise ContractError("; ".join(problems))
+    line = course_line(problems)
+    buoys = course_buoys(problems)
 
     triangles = {}
     signatures = {}
@@ -405,14 +529,12 @@ def validate(assets):
         coords = [tuple(v.co) for v in obj.data.vertices]
         kind = STRUCTURES[name[len(PREFIX):]][0]
         _check_placement(name, kind, coords, terrain, problems)
-        footprints[name[len(PREFIX):]] = [0.0, ISLAND_RADIUS, 0.0, 360.0] if kind == "island" else _sector(coords)
+        footprints[name[len(PREFIX):]] = rectangle(coords)
     for name, obj in variants.items():
         extent = max(math.hypot(v.co.x, v.co.y) for v in obj.data.vertices)
         if extent > 4.5 or min(v.co.z for v in obj.data.vertices) < -0.5:
             problems.append(f"{name}: a variant is modelled at the origin, within 4.5 m, above -0.5 m")
 
-    island = bpy.data.objects.get(PREFIX + "island")
-    island_bvh = BVHTree.FromObject(island, bpy.context.evaluated_depsgraph_get()) if island else None
     seen = {}
     instances = []
     for tier, tier_name in enumerate(TIERS):
@@ -427,15 +549,16 @@ def validate(assets):
                 continue
             entry = instance_entry(obj, variant, tier, problems)
             bx, by, bz = obj.location
-            radius = math.hypot(bx, by)
             extent = max(math.hypot(v.co.x, v.co.y) for v in obj.data.vertices) * obj.scale.x
-            if in_lane_band(radius, extent):
-                problems.append(f"{obj.name} reaches into the lane band (r {radius:.2f} m)")
+            # The buoys of the venue float between the lanes and the banks.
+            lanes = abs(rowing_course.where(bx, by)[1]) < rowing_course.HALF_LANES + 2.0 and variant != "turning-buoy"
+            if lanes or variant not in WATER_VARIANTS and in_open_water(bx, by, extent):
+                problems.append(f"{obj.name} is in the water of the boats ({bx:.2f}, {by:.2f})")
             if variant in WATER_VARIANTS:
-                if abs(bz) > 1e-6 or (radius < ISLAND_RADIUS) or (_terrain_height(terrain, bx, by) or -1.0) > -0.3:
+                if abs(bz) > 1e-6 or (_terrain_height(terrain, bx, by) or -1.0) > -0.3:
                     problems.append(f"{obj.name} must float on open water at 0 m")
             else:
-                ground = _terrain_height(island_bvh, bx, by) if radius < ISLAND_RADIUS and island_bvh else _terrain_height(terrain, bx, by)
+                ground = _terrain_height(terrain, bx, by)
                 if ground is None or not ground + GROUND_BELOW <= bz <= ground + GROUND_ABOVE:
                     problems.append(f"{obj.name} at {bz:.2f} m does not meet the ground ({ground})")
             instances.append(entry)
@@ -445,6 +568,7 @@ def validate(assets):
     if stray:
         problems.append(f"instances outside every tier: {stray[:5]}")
     instances.sort(key=lambda e: (e["variant"], e["tier"], e["name"]))
+    check_on_line(structures, instances, problems)
     counts = {v: [sum(1 for e in instances if e["variant"] == v and e["tier"] <= t)
                   for t in range(len(TIERS))] for v in VARIANTS}
     shown = {t: sum(c[i] for c in counts.values()) for i, t in enumerate(TIERS)}
@@ -455,30 +579,12 @@ def validate(assets):
         if drawn[t] > BUDGET["drawn"][t]:
             problems.append(f"{t}: {drawn[t]} furniture triangles drawn over {BUDGET['drawn'][t]}")
 
-    # No plant is in a structure. The island lawn keeps its trees.
-    plants = []
-    for table in sorted((assets / "authored/instances").glob("vegetation-*.xml")):
-        for row in ElementTree.parse(table).getroot().iter("Instance"):
-            position = [float(v) for v in row.get("position").split()]
-            plants.append({"variant": table.stem.removeprefix("vegetation-"), "position": position})
-    if not plants:
-        problems.append("no vegetation instance tables under authored/instances")
-    for plant in plants:
-        x, _, z = plant["position"]
-        margin = 0.3 if plant["variant"] == "reeds" else 1.5
-        for name, footprint in footprints.items():
-            if name == "island":
-                if math.hypot(x, z) < ISLAND_RADIUS and math.hypot(x, z) > ISLAND_LAWN:
-                    problems.append(f"a {plant['variant']} stands on the island's beach at r {math.hypot(x, z):.2f} m")
-                continue
-            if inside_sector(footprint, x, z, margin):
-                problems.append(f"a {plant['variant']} at ({x:.1f}, {z:.1f}) stands in the {name}")
     bpy.data.objects.remove(terrain_obj, do_unlink=True)
     if problems:
         raise ContractError("rowing dressing: " + "; ".join(sorted(set(problems))))
     return {"structures": structures, "variants": variants, "instances": instances, "counts": counts,
             "shown": shown, "drawn": drawn, "triangles": triangles, "signatures": signatures,
-            "footprints": footprints}
+            "footprints": footprints, "line": line, "buoys": buoys}
 
 
 def export(glb, plan):
@@ -495,7 +601,7 @@ def export(glb, plan):
         filepath=str(glb), export_format="GLB", export_yup=True,
         use_active_collection=True, use_active_collection_with_nested=False,
         export_materials="PLACEHOLDER", export_vertex_color="NAME", export_vertex_color_name="Col",
-        export_all_vertex_colors=False, export_texcoords=False, export_normals=True,
+        export_all_vertex_colors=False, export_texcoords=True, export_normals=True,
         export_tangents=False, export_extras=False, export_apply=False,
         export_animations=False, export_cameras=False, export_lights=False,
         export_draco_mesh_compression_enable=False, export_meshopt_compression_enable=False,
@@ -545,14 +651,19 @@ def primitive_signatures(glb):
 
 def match_classes(slots, primitives):
     """Returns the class of each primitive, in primitive order, from the
-    signatures. Refuses a primitive with no match or more than one match."""
+    signatures. The file has single precision, thus a centroid can round to
+    the next step, and the writer drops a triangle with no area: a primitive
+    has 98 % of the triangles of its slot and agrees on 95 % of them. Refuses a primitive with no match or more than
+    one match."""
     if len(slots) != len(primitives):
         raise ContractError(f"{len(primitives)} primitives for {len(slots)} material slots")
     classes = []
     taken = set()
     for signature in primitives:
+        found = Counter(signature)
         candidates = [i for i, (cls, slot_signature) in enumerate(slots)
-                      if i not in taken and slot_signature == signature]
+                      if i not in taken and 0.98 * len(slot_signature) <= len(signature) <= len(slot_signature)
+                      and (Counter(slot_signature) & found).total() >= 0.95 * len(signature)]
         if len(candidates) != 1:
             raise ContractError(f"a primitive of {len(signature)} triangles matches {len(candidates)} material slots")
         taken.add(candidates[0])
@@ -595,13 +706,17 @@ def build(source, output):
         classes[name] = match_classes(slots, primitives[name])
     write_extras(glb, plan, classes)
     write_tables(output, plan["instances"])
+    (Path(output) / BUOYS).write_text(instance_table(plan["buoys"]), encoding="utf-8", newline="\n")
+    write_line(Path(output) / LINE, plan["line"])
     return {
         "source": Path(source).name,
         "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
         "blender": bpy.app.version_string,
-        "triangles": {k[len(PREFIX):]: v for k, v in plan["triangles"].items()},
+        # The count of the GLB: the writer drops a triangle with no area.
+        "triangles": {k[len(PREFIX):]: sum(map(len, primitives[k])) for k in plan["triangles"]},
         "instances": plan["counts"],
         "shown": plan["shown"],
         "drawnTriangles": plan["drawn"],
+        "coursePoints": len(plan["line"]),
         "budget": BUDGET,
     }

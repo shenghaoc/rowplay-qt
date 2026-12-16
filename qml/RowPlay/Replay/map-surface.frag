@@ -16,6 +16,7 @@
 // mesh.
 VARYING vec3 mapMeshPosition;
 VARYING vec3 mapMeshNormal;
+VARYING vec2 mapMeshUv;
 
 vec3 mapSrgbToLinear(vec3 c)
 {
@@ -63,6 +64,25 @@ void MAIN()
             mat3 turn = mat3(MODEL_MATRIX);
             tangent = normalize(turn * tangent);
             bitangent = normalize(turn * bitangent);
+        } else if (uvMapping > 0.0) {
+            // A building: the mesh has texture coordinates in metres. Their
+            // axes come from the screen derivatives, thus the mesh needs no
+            // tangents. `side` corrects the sign where the screen y points
+            // down.
+            uv = mapMeshUv / tileSize;
+            vec3 px = dFdx(VAR_WORLD_POSITION);
+            vec3 py = dFdy(VAR_WORLD_POSITION);
+            vec2 ux = dFdx(uv);
+            vec2 uy = dFdy(uv);
+            vec3 cx = cross(NORMAL, px);
+            vec3 cy = cross(py, NORMAL);
+            float side = dot(px, cy) < 0.0 ? -1.0 : 1.0;
+            tangent = side * (cy * ux.x + cx * uy.x);
+            bitangent = side * (cy * ux.y + cx * uy.y);
+            float size = max(dot(tangent, tangent), dot(bitangent, bitangent));
+            float scale = size > 0.0 ? inversesqrt(size) : 0.0;
+            tangent *= scale;
+            bitangent *= scale;
         }
         // Far ground keeps a part of the detail, thus it does not sparkle.
         float near = 1.0 - smoothstep(nearDistance, farDistance,

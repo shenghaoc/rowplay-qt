@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The ground adjacent to the rowing water: the banks and the island. It has
+// The ground adjacent to the rowing water: the bed, the banks and the lawns. It has
 // the grass maps of ambientCG Grass004 and a wet band along the waterline.
 import QtQuick
 import RowPlay.Replay

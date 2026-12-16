@@ -47,7 +47,7 @@ from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 from common import instance_table
-from export_environment import (TIERS, ContractError, _above_within, _check_ground, _check_mesh, _triangles,
+from export_environment import (TIERS, ContractError, _check_ground, _check_mesh, _triangles,
                                 export, instance_entry)
 
 PARTS = ("terrain", "drifts")
@@ -93,6 +93,42 @@ FLAT = 0.05
 # The venue files of each tier (assets/replay/venues). The instance groups
 # of the venue are read from the contract, the other nodes from the GLB.
 VENUE = "venues/rowplay-venue-skierg-{tier}"
+
+
+def _distance_to_axis(polygon):
+    """Returns the horizontal distance from the origin to a convex polygon of (x, y)."""
+    edges = list(zip(polygon, polygon[1:] + polygon[:1]))
+    crosses = [p[0] * q[1] - q[0] * p[1] for p, q in edges]
+    # Two times the signed area. A polygon that is a point or a segment
+    # cannot contain the centre, and the signs do not show that.
+    if abs(sum(crosses)) > 1e-12 and (min(crosses) >= 0.0 or max(crosses) <= 0.0):
+        return 0.0
+
+    def to_segment(p, q):
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        length2 = dx * dx + dy * dy
+        t = 0.0 if length2 == 0.0 else max(0.0, min(1.0, -(p[0] * dx + p[1] * dy) / length2))
+        return math.hypot(p[0] + t * dx, p[1] + t * dy)
+
+    return min(to_segment(p, q) for p, q in edges)
+
+
+def _above_within(triangle, level, radius, centre=(0.0, 0.0)):
+    """Returns true if a point of a triangle ((x, y, z) in Blender axes) is
+    at or above `level`, z >= level, and nearer than `radius` to `centre`,
+    which is the centre of the course unless given.
+
+    The test clips the triangle by z >= level. A test of the vertices only
+    does not find an edge that comes above the level between two vertices."""
+    clipped = []
+    points = [(p[0] - centre[0], p[1] - centre[1], p[2] - level) for p in triangle]
+    for a, b in zip(points, points[1:] + points[:1]):
+        if a[2] >= 0.0:
+            clipped.append((a[0], a[1]))
+        if (a[2] >= 0.0) != (b[2] >= 0.0):
+            t = a[2] / (a[2] - b[2])
+            clipped.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+    return bool(clipped) and _distance_to_axis(clipped) < radius
 
 
 def _open_edge_vertices(mesh):

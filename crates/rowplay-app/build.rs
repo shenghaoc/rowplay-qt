@@ -327,9 +327,15 @@ fn build_replay_balsam(manifest_dir: &Path, out_dir: &Path, rcc: &Path) {
         .join("replay");
 
     // (source GLB, generated component, module subdirectory, exported type)
-    const PACKS: [(&str, &str, &str, &str); 10] = [
+    const PACKS: [(&str, &str, &str, &str); 11] = [
         ("authored/bike.glb", "Bike.qml", "bike", "BikeRig"),
         ("authored/buoy.glb", "Buoy.qml", "buoy", "CourseBuoy"),
+        (
+            "authored/buoy-far.glb",
+            "Buoy_far.qml",
+            "buoy-far",
+            "CourseBuoyFar",
+        ),
         (
             "authored/rowing-shell.glb",
             "Rowing_shell.qml",
@@ -1183,6 +1189,8 @@ impl Tables<'_> {
         found.sort();
         let mut converted = self.converted.borrow().clone();
         converted.sort();
+        // The reeds have their groups and their whole table.
+        converted.dedup();
         assert_eq!(
             found, converted,
             "authored/instances holds a table the scene does not draw, or lacks one it does"
@@ -1191,7 +1199,13 @@ impl Tables<'_> {
 
     /// Converts a tiered table and returns the instance count of each tier.
     fn convert_tiered(&self, name: &str, qrc_entries: &mut Vec<String>) -> [usize; 4] {
-        let text = self.convert(name, qrc_entries);
+        self.convert(name, qrc_entries);
+        self.tiered(name)
+    }
+
+    /// Returns the tier counts of a table that a model uses already.
+    fn tiered(&self, name: &str) -> [usize; 4] {
+        let text = self.read(name);
         rowplay_viewmodel::replay::instance_table::tier_counts(&text)
             .unwrap_or_else(|error| panic!("authored/instances/{name}.xml: {error}"))
     }
@@ -1201,11 +1215,11 @@ impl Tables<'_> {
 /// (`tools/blender/export_environment.py`).
 ///
 /// balsam converts the GLB only for its meshes. The scene declares the
-/// terrain, the far bank, the woodland, one instanced Model for each
-/// vegetation variant and one for each card of the far tree line
-/// (`tools/blender/impostors.py`). A card is a rectangle of
-/// `authored/impostor-cards.glb` with the size of its image in metres, thus
-/// the instance scale is one number.
+/// terrain, the far bank and two instanced Models for each vegetation
+/// variant: its mesh to `environment::reach` from the camera, and its card
+/// beyond (`authored/impostor-cards.glb`, `tools/blender/impostors.py`). The
+/// two use one instance table. Thus a course of 2 km costs the meshes of the
+/// plants near the boat only.
 ///
 /// Each instance table is in tier order, thus `instanceCountOverride`
 /// selects the instances of a tier and a tier change uploads no data.
@@ -1220,11 +1234,7 @@ fn build_environment(
     // (mesh, material property, receives the shadow of the key light). The
     // terrain receives the shadow of the finish tower at High and Ultra.
     // Nothing here casts a shadow.
-    const LAND: [(&str, &str, bool); 3] = [
-        ("terrain", "land", true),
-        ("far-bank", "far", false),
-        ("woodland", "canopy", false),
-    ];
+    const LAND: [(&str, &str, bool); 2] = [("terrain", "land", true), ("far-bank", "far", false)];
     const VARIANTS: [(&str, &str); 6] = [
         ("tree-broadleaf-a", "canopy"),
         ("tree-broadleaf-b", "canopy"),
@@ -1295,7 +1305,7 @@ fn build_environment(
         )
     });
     let card_names: Vec<String> = rowplay_viewmodel::replay::environment::card_meshes(
-        &rowplay_viewmodel::replay::environment::ENVIRONMENT_CARDS,
+        &rowplay_viewmodel::replay::environment::ENVIRONMENT_VARIANTS,
     )
     .iter()
     .map(|name| format!("{PREFIX}{name}"))
@@ -1319,7 +1329,7 @@ fn build_environment(
          \x20   required property Material canopy\n    required property Material reeds\n\
          \x20   // The morph weight of the wind pose of each reed group.\n\
          \x20   required property list<real> reedWind\n\
-         \x20   // One per far-bank card, in ENVIRONMENT_CARDS' order.\n\
+         \x20   // The card of each variant, in ENVIRONMENT_VARIANTS' order.\n\
          \x20   required property list<Material> cards\n\
          \x20   readonly property int tierIndex: Math.max(0, Math.min(3, tier))\n",
     );
@@ -1348,37 +1358,40 @@ fn build_environment(
             "    Model {{\n        id: variant{index}\n        objectName: \"{PREFIX}{name}\"\n\
              \x20       source: \"environment/meshes/{}\"\n        materials: [environment.{material}]\n\
              \x20       castsShadows: false\n        receivesShadows: false\n\
+             \x20       instancingLodMax: {}[environment.tierIndex]\n\
              \x20       readonly property var tierCounts: [{}]\n\
              \x20       instancing: FileInstancing {{\n\
              \x20           source: \"instances/{table}.bin\"\n\
              \x20           instanceCountOverride: variant{index}.tierCounts[environment.tierIndex]\n\
              \x20       }}\n    }}",
             mesh_file(name),
+            reach_list(name),
             counts.map(|c| c.to_string()).join(", ")
         )
         .expect("format vegetation model");
     }
-    for (index, name) in rowplay_viewmodel::replay::environment::ENVIRONMENT_CARDS
-        .iter()
-        .enumerate()
-    {
-        let table = format!("impostor-{name}");
-        let counts = tables.convert_tiered(&table, qrc_entries);
-        assert!(
-            counts[0] > 0,
-            "the {name} card has no Low instance: an empty instance table is not drawn"
-        );
+    for (index, (name, _)) in VARIANTS.iter().enumerate() {
+        let table = format!("vegetation-{name}");
+        // The wind groups divide the reeds, thus their whole table is a
+        // table of the cards only.
+        let counts = if *name == "reeds" {
+            tables.convert_tiered(&table, qrc_entries)
+        } else {
+            tables.tiered(&table)
+        };
         writeln!(
             qml,
             "    Model {{\n        id: card{index}\n        objectName: \"{PREFIX}impostor-{name}\"\n\
              \x20       source: \"cards/meshes/{}\"\n        materials: [environment.cards[{index}]]\n\
              \x20       castsShadows: false\n        receivesShadows: false\n\
+             \x20       instancingLodMin: {}[environment.tierIndex]\n\
              \x20       readonly property var tierCounts: [{}]\n\
              \x20       instancing: FileInstancing {{\n\
              \x20           source: \"instances/{table}.bin\"\n\
              \x20           instanceCountOverride: card{index}.tierCounts[environment.tierIndex]\n\
              \x20       }}\n    }}",
             balsam_mesh_file(&card_names[index]),
+            reach_list(name),
             counts.map(|c| c.to_string()).join(", ")
         )
         .expect("format card model");
@@ -1390,6 +1403,14 @@ fn build_environment(
         "        <file alias=\"RowPlay/ReplayAssets/EnvironmentScene.qml\">replay-balsam/EnvironmentScene.qml</file>"
             .to_owned(),
     );
+}
+
+/// The reach of a vegetation variant at each tier, as a QML list.
+fn reach_list(variant: &str) -> String {
+    format!(
+        "{:?}",
+        rowplay_viewmodel::replay::environment::reach(variant)
+    )
 }
 
 /// The wind direction of the reeds on the water plane (x, z).
@@ -1447,12 +1468,14 @@ fn write_reed_groups(
              \x20               attributes: MorphTarget.Position | MorphTarget.Normal\n\
              \x20               weight: {weight}environment.reedWind[{group}]\n\
              \x20           }}\n        ]\n\
+             \x20       instancingLodMax: {}[environment.tierIndex]\n\
              \x20       readonly property var tierCounts: [{}]\n\
              \x20       visible: reeds{group}.tierCounts[environment.tierIndex] > 0\n\
              \x20       instancing: FileInstancing {{\n\
              \x20           source: \"instances/{table}-{group}.bin\"\n\
              \x20           instanceCountOverride: reeds{group}.tierCounts[environment.tierIndex]\n\
              \x20       }}\n    }}",
+            reach_list("reeds"),
             counts.map(|c| c.to_string()).join(", ")
         )
         .expect("format reed group");

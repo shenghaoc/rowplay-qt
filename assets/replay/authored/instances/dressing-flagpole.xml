@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <InstanceTable>
-<Instance tier="1" position="14.9992 0.231 60.1583" eulerRotation="0 14.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
-<Instance tier="1" position="21.7129 0.2311 58.0737" eulerRotation="0 20.5 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="1" position="-63.0 1.0177 -53.0" eulerRotation="0 0.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="1" position="-59.0 1.0177 -53.0" eulerRotation="0 0.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="1" position="-11.0 1.0229 -54.5" eulerRotation="0 0.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="2" position="-55.0 1.0177 -53.0" eulerRotation="0 0.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
+<Instance tier="2" position="-7.0 1.0229 -54.5" eulerRotation="0 0.0 0" scale="1.0 1.0 1.0" color="#ffffff"/>
 </InstanceTable>

@@ -1,8 +1,11 @@
 {
   "blender": "5.2.1 LTS",
   "seed": 20260926,
-  "buoyTriangles": 224,
-  "buoyInstances": 256,
+  "buoyTriangles": {
+    "buoy": 144,
+    "buoy-far": 20
+  },
+  "buoyInstances": 1463,
   "textureMax": 512,
   "files": {
     "bike.blend": {
@@ -13,13 +16,25 @@
       "bytes": 239656,
       "sha256": "50203e05fcc21e7bfc02bd095b0b48cae30c4603de16f7c3610693853a625e68"
     },
+    "buoy-far.glb": {
+      "bytes": 2044,
+      "sha256": "fc42aa7893f2aac4f634d415e7d1101d377005d3eaa47c01a7da7d5a9b9cd155"
+    },
     "buoy.glb": {
-      "bytes": 7404,
-      "sha256": "529a4257bed0bf7726c423d3f2c6b6508d24e15a9a7fcfd1dba1045217f9a1a8"
+      "bytes": 5352,
+      "sha256": "94ce8ca1d9d7abebce12113df4f61ab522b06a7ed93581fa0ccaf4e1a9441fbf"
     },
     "impostor-cards.glb": {
-      "bytes": 2816,
-      "sha256": "4bc55f1eb7ff90dec3ec82e3c367f68993bed99be9cba2d9c2d6630114c71fd4"
+      "bytes": 8076,
+      "sha256": "1c82682487705243c8017145be5304b05793c3549f55254e7dfda8366f50f853"
+    },
+    "impostor-reeds.png": {
+      "bytes": 2616,
+      "sha256": "61b46e00157e0131ad92a872b6e7e5f985dd234c6331622c57dc1c285dce14db"
+    },
+    "impostor-shrub.png": {
+      "bytes": 4623,
+      "sha256": "3b387b15f3d180403a981dab23f690ee55669022ca10be6c3e24bfd870046b74"
     },
     "impostor-ski-cards.glb": {
       "bytes": 2772,
@@ -49,33 +64,77 @@
       "bytes": 15793,
       "sha256": "7da269261342bad736a6bbb29a589f81a24bda9f28e8422c4af8c0bc174ad5c1"
     },
+    "impostor-tree-poplar.png": {
+      "bytes": 15453,
+      "sha256": "a37ae6ad54942529c2a7763a4c1dac9f2d6db638356efd012cbc3b42df8e8caa"
+    },
     "instances/course.xml": {
-      "bytes": 15703,
-      "sha256": "2aae2f67d2c758d00ae333b5128bea9da3e6d1fed6445328a3541c2087175d3d"
+      "bytes": 81761,
+      "sha256": "125c7242692d566d0d689ee907f7cedf2b32f3a938fb9d633ec7d77f99d50b6a"
     },
     "instances/dressing-bench.xml": {
-      "bytes": 763,
-      "sha256": "84838021b6a0766b5f7c5139e8cd86acdbe64102eee63db8a1946b0ef10186fc"
+      "bytes": 1408,
+      "sha256": "439d385074af45c23c53f66064c7bf65bf49569284bcf5ed3ce357eaad910607"
     },
-    "instances/dressing-bollard.xml": {
-      "bytes": 987,
-      "sha256": "a7607ed2f597f575380af3ad3f751feb5821e4f67ba775ccbb2257f52a95c428"
+    "instances/dressing-distance-board-1000.xml": {
+      "bytes": 300,
+      "sha256": "30decd7e06fc668282d49f07f543d3262c720d8b5cada744b1f1eedfc2a8d65a"
+    },
+    "instances/dressing-distance-board-1250.xml": {
+      "bytes": 298,
+      "sha256": "507c88223cdcc43bc86660ebc4eed5afcf749c02140cf877ca2f3983d2c2a32d"
+    },
+    "instances/dressing-distance-board-1500.xml": {
+      "bytes": 298,
+      "sha256": "134ac65eaa5a6d84ae0ee3029b8be41122d3a19537d5579738eeb4540ea77678"
+    },
+    "instances/dressing-distance-board-1750.xml": {
+      "bytes": 298,
+      "sha256": "c7c0623b3c8313146b55bcc0c3f9412936c07046d5c4c74dbdb4258234d6cc61"
+    },
+    "instances/dressing-distance-board-250.xml": {
+      "bytes": 300,
+      "sha256": "954696edc716bc0b7f63da40c8f7f4e1eeb3ac3cd22f455c4ffa18f841985438"
+    },
+    "instances/dressing-distance-board-500.xml": {
+      "bytes": 300,
+      "sha256": "6801c65e0448855b676d4619880793de572918cccdb6c4451ea7851c0d6021f4"
+    },
+    "instances/dressing-distance-board-750.xml": {
+      "bytes": 300,
+      "sha256": "63a3a6bc996f6ddceb45b6df187626dd7c06a4ab3e02eefe958215056cf4a1f0"
     },
     "instances/dressing-finish-buoy.xml": {
-      "bytes": 297,
-      "sha256": "3797735e6d31022ff61470b79b63a1176a561a3981c0b2b70cc113a8f9cacf08"
+      "bytes": 182,
+      "sha256": "adc1a338bb2d3c91d0461a03bc3d3d032fadbd4d4d39828f4a12e82f74b9e793"
     },
     "instances/dressing-flagpole.xml": {
-      "bytes": 304,
-      "sha256": "25a60fad9ea66ab0eccd0615a1e2a925e8634eac36f16d193367126b9c035f6f"
+      "bytes": 627,
+      "sha256": "73b6f55ccd64802025fe9c1751e69fee2715fc6eb62be84b0fbac6ece34a9bc4"
+    },
+    "instances/dressing-lane-marker.xml": {
+      "bytes": 4495,
+      "sha256": "a4d154d725728232f8e27f8df94fc1e4725afcdde621dc56eda3ca74c97e2639"
     },
     "instances/dressing-life-ring.xml": {
-      "bytes": 536,
-      "sha256": "bf7d0c38c4a44f6102b7fb373c4720aa87c7bbb1009b0f5bcccfe1b0ab842c6a"
+      "bytes": 512,
+      "sha256": "b07404537e335f5d6137b4f21d3936bea5366fd9ad2497f97956cfed488635a9"
+    },
+    "instances/dressing-line-mark.xml": {
+      "bytes": 298,
+      "sha256": "c532d1443d527fc1051c3fb39b83f86508c8b253b4c9b6f6b4ed54af70467f57"
+    },
+    "instances/dressing-timing-hut.xml": {
+      "bytes": 410,
+      "sha256": "e3ea4fac44d20a3035f2aa4e2450b3c155be3819bdf9328bd8c892e73eea6ddd"
     },
     "instances/dressing-trestle-hull.xml": {
-      "bytes": 301,
-      "sha256": "cd76ae8fcba167c6c16892c481a879c69475ebdb8f6615536b7933f74b375f40"
+      "bytes": 519,
+      "sha256": "2e84e05cdfaa10e15eb89d26509299a8af3af71b530b672fb885e7af6af89284"
+    },
+    "instances/dressing-turning-buoy.xml": {
+      "bytes": 733,
+      "sha256": "1d47d79703a4927549182a033dafca33e3848868a6744de48063ff403685e874"
     },
     "instances/impostor-ski-fir.xml": {
       "bytes": 11549,
@@ -88,18 +147,6 @@
     "instances/impostor-ski-young-spruce.xml": {
       "bytes": 10255,
       "sha256": "0574e370a7a102f32bb78a4aceb91480ee2ef441891de6bfd16063928722e575"
-    },
-    "instances/impostor-tree-broadleaf-a.xml": {
-      "bytes": 47465,
-      "sha256": "10d0f8388214fc16665023c900ff18550afd25975adae861fafc307951299072"
-    },
-    "instances/impostor-tree-broadleaf-b.xml": {
-      "bytes": 44640,
-      "sha256": "ef773be15bdb9580c9e809efce4c0ee8749eac8a44c853c2d5e083814cd197f5"
-    },
-    "instances/impostor-tree-conifer.xml": {
-      "bytes": 23022,
-      "sha256": "a7feebf43525e4e6fbf32306e431c7c37ef41d11fbae6440e787867abb00b6c8"
     },
     "instances/ski-dressing-floodlight.xml": {
       "bytes": 966,
@@ -118,44 +165,48 @@
       "sha256": "9f57a9c1aecbebd0648e486f88878e06db523310fe2137cd2b46aa7154a64ea8"
     },
     "instances/vegetation-reeds.xml": {
-      "bytes": 16253,
-      "sha256": "1b1b8da2e7e26fa56e78431d5f6027e345f590b135a309b7768cc790fa8f599d"
+      "bytes": 225187,
+      "sha256": "861e8a3e29b431bfd1cc1c761540da597bbccf980c7e1b0a9e2e4282027df066"
     },
     "instances/vegetation-shrub.xml": {
-      "bytes": 17618,
-      "sha256": "5d2b658cd65cc19a8943b3c2d1b26eade590db5c51dd060baf439206b962bfdc"
+      "bytes": 44967,
+      "sha256": "146640be612ebcab01214e1c981de39007eabf4fb5231217d1424d1684ede198"
     },
     "instances/vegetation-tree-broadleaf-a.xml": {
-      "bytes": 4403,
-      "sha256": "76fb71b7099ae9e36fe788895dace63421a79daeee8ac937b360f672232a772b"
+      "bytes": 149665,
+      "sha256": "21a424b72f71afa476717f283e4562064302f31c578860e9555189f41de76f20"
     },
     "instances/vegetation-tree-broadleaf-b.xml": {
-      "bytes": 5166,
-      "sha256": "e315c3096765cbd9c46f425904000c537d7b858f3e0677c3f5cbbfc1f705eba4"
+      "bytes": 102115,
+      "sha256": "966a5bbde715f96a3e27591aae9876793c96e55873075166dbe67f59fe9380a6"
     },
     "instances/vegetation-tree-conifer.xml": {
-      "bytes": 3045,
-      "sha256": "34b610bc446d82f10a99017cae38f7bc854636122ce124243bec1eb60fbe48e7"
+      "bytes": 76638,
+      "sha256": "657a75d91f1d349747d16956044508546ea03aa472a36ca2cb040e06fae9b808"
     },
     "instances/vegetation-tree-poplar.xml": {
-      "bytes": 1093,
-      "sha256": "aff0c9c0b2753189ce088753946d1e4e5eb6082866530080cbc68190da426630"
+      "bytes": 11736,
+      "sha256": "2a563ec996d2927f43f2315e0f2bcac24ec17ba0ce5ffc7d42c9cf9f3298429f"
+    },
+    "rowing-course-line.json": {
+      "bytes": 638,
+      "sha256": "3f755312c91fac6db3aa4d42e4ca73cd15a8b3b1071eb32aebeb1c67a3e6f81b"
     },
     "rowing-dressing.blend": {
-      "bytes": 1858374,
-      "sha256": "0b677949aeec521d86c072e2f1fcb7fef31958127a7e2c8e7105f14c6d466aed"
+      "bytes": 1373941,
+      "sha256": "faa98e955a52323debcc512966478f120e62b70caddb1e5f518d6d41eea001a8"
     },
     "rowing-dressing.glb": {
-      "bytes": 1167204,
-      "sha256": "1db54b88f43929f37794e0e928dd95e62b79cccd6e8529507b4f7a02c16147ca"
+      "bytes": 3249320,
+      "sha256": "424599ec908dd1253db2aabf32132defc433bb970fcff300074ba8f57327a650"
     },
     "rowing-environment.blend": {
-      "bytes": 2308297,
-      "sha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44"
+      "bytes": 888215,
+      "sha256": "90399757699ee210d4d9977a6cfb774a9cadfb1babf5f7a6394be8e27401eca1"
     },
     "rowing-environment.glb": {
-      "bytes": 616016,
-      "sha256": "4cf0fd1ff6d1073743218a0cb53c81a1b238584305144cb3ea9efce786c62142"
+      "bytes": 473000,
+      "sha256": "c76dbc71a7648df435d78decd9c427d0bc8407e7f6d6ef192aaed402a27eddfd"
     },
     "rowing-shell.blend": {
       "bytes": 632985,
@@ -280,12 +331,11 @@
   },
   "environment": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44",
+    "sourceSha256": "90399757699ee210d4d9977a6cfb774a9cadfb1babf5f7a6394be8e27401eca1",
     "blender": "5.3.0",
     "triangles": {
-      "terrain": 13350,
-      "far-bank": 6480,
-      "woodland": 2436,
+      "terrain": 12474,
+      "far-bank": 4752,
       "tree-broadleaf-a": 559,
       "tree-broadleaf-b": 599,
       "tree-conifer": 408,
@@ -295,64 +345,83 @@
     },
     "instances": {
       "tree-broadleaf-a": [
-        9,
-        18,
-        26,
-        34
+        602,
+        905,
+        1147,
+        1147
       ],
       "tree-broadleaf-b": [
-        10,
-        20,
-        30,
-        40
+        400,
+        609,
+        782,
+        782
       ],
       "tree-conifer": [
-        6,
-        12,
-        17,
-        23
+        298,
+        437,
+        587,
+        587
       ],
       "tree-poplar": [
-        2,
-        4,
-        6,
-        8
+        48,
+        90,
+        90,
+        90
       ],
       "shrub": [
-        38,
-        70,
-        104,
-        137
+        156,
+        240,
+        346,
+        346
       ],
       "reeds": [
-        24,
-        55,
-        90,
-        126
+        431,
+        1292,
+        1722,
+        1722
       ]
     },
     "shown": {
-      "low": 89,
-      "medium": 179,
-      "high": 273,
-      "ultra": 368
+      "low": 1935,
+      "medium": 3573,
+      "high": 4674,
+      "ultra": 4674
     },
     "drawnTriangles": {
-      "low": 29419,
-      "medium": 58144,
-      "high": 87134,
-      "ultra": 116390
+      "low": 19230,
+      "medium": 55320,
+      "high": 107729,
+      "ultra": 134497
+    },
+    "reach": {
+      "tree": [
+        60,
+        90,
+        115,
+        125
+      ],
+      "shrub": [
+        60,
+        85,
+        105,
+        125
+      ],
+      "reeds": [
+        60,
+        78,
+        92,
+        105
+      ]
     },
     "budget": {
       "terrain": 16000,
       "far-bank": 8000,
-      "woodland": 6000,
       "variant": 800,
       "instances": {
-        "low": 100,
-        "medium": 200,
-        "high": 300,
-        "ultra": 400
+        "low": 2000,
+        "medium": 4000,
+        "high": 5000,
+        "ultra": 5000
       },
       "drawn": {
         "low": 60000,
@@ -364,62 +433,129 @@
   },
   "dressing": {
     "source": "rowing-dressing.blend",
-    "sourceSha256": "0b677949aeec521d86c072e2f1fcb7fef31958127a7e2c8e7105f14c6d466aed",
+    "sourceSha256": "faa98e955a52323debcc512966478f120e62b70caddb1e5f518d6d41eea001a8",
     "blender": "5.3.0",
     "triangles": {
-      "finish-tower": 2274,
-      "start-jetty": 688,
-      "launch-pontoon": 868,
-      "coaching-pontoon": 1314,
-      "course-bridge": 1236,
-      "boathouse": 1750,
-      "clubhouse": 1312,
-      "regatta-office": 1796,
-      "wetland-boardwalk": 1708,
-      "wetland-hide": 812,
-      "distance-board-250": 240,
-      "distance-board-500": 252,
-      "distance-board-750": 216,
-      "island": 720,
-      "bollard": 88,
-      "bench": 108,
-      "life-ring": 168,
-      "flagpole": 120,
-      "trestle-hull": 440,
-      "finish-buoy": 144
+      "boathouse": 7534,
+      "landing": 3708,
+      "finish-tower": 4154,
+      "clubhouse": 4121,
+      "start-bridge": 2494,
+      "start-tower": 984,
+      "aligner-hut": 360,
+      "course-bridge": 4384,
+      "jetty": 2892,
+      "wetland-boardwalk": 3970,
+      "grandstand": 3324,
+      "bench": 180,
+      "life-ring": 214,
+      "flagpole": 208,
+      "trestle-hull": 340,
+      "finish-buoy": 172,
+      "distance-board-250": 204,
+      "distance-board-500": 204,
+      "distance-board-750": 180,
+      "distance-board-1000": 212,
+      "distance-board-1250": 212,
+      "distance-board-1500": 212,
+      "distance-board-1750": 188,
+      "line-mark": 44,
+      "lane-marker": 108,
+      "turning-buoy": 136,
+      "timing-hut": 104
     },
     "instances": {
-      "bollard": [
-        0,
-        4,
-        6,
-        8
-      ],
       "bench": [
         0,
-        0,
         3,
-        6
+        9,
+        12
       ],
       "life-ring": [
         0,
-        1,
-        3,
+        2,
+        4,
         4
       ],
       "flagpole": [
         0,
-        2,
-        2,
-        2
+        3,
+        5,
+        5
       ],
       "trestle-hull": [
         0,
+        2,
+        3,
+        4
+      ],
+      "finish-buoy": [
         1,
+        1,
+        1,
+        1
+      ],
+      "lane-marker": [
+        10,
+        20,
+        40,
+        40
+      ],
+      "turning-buoy": [
+        4,
+        6,
+        6,
+        6
+      ],
+      "line-mark": [
+        2,
+        2,
         2,
         2
       ],
-      "finish-buoy": [
+      "timing-hut": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "distance-board-250": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "distance-board-500": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "distance-board-750": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "distance-board-1000": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "distance-board-1250": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "distance-board-1500": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "distance-board-1750": [
         2,
         2,
         2,
@@ -427,29 +563,30 @@
       ]
     },
     "shown": {
-      "low": 2,
-      "medium": 10,
-      "high": 18,
-      "ultra": 24
+      "low": 34,
+      "medium": 56,
+      "high": 87,
+      "ultra": 91
     },
     "drawnTriangles": {
-      "low": 288,
-      "medium": 1488,
-      "high": 2764,
-      "ultra": 3432
+      "low": 5020,
+      "medium": 8644,
+      "high": 13068,
+      "ultra": 13948
     },
+    "coursePoints": 9,
     "budget": {
-      "structure": 5000,
-      "structures": 30000,
+      "structure": 8000,
+      "structures": 42000,
       "variant": 600,
       "instances": {
-        "low": 10,
-        "medium": 40,
-        "high": 80,
+        "low": 40,
+        "medium": 80,
+        "high": 100,
         "ultra": 120
       },
       "drawn": {
-        "low": 4000,
+        "low": 6000,
         "medium": 10000,
         "high": 20000,
         "ultra": 30000
@@ -499,14 +636,9 @@
   },
   "impostors": {
     "source": "rowing-environment.blend",
-    "sourceSha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44",
+    "sourceSha256": "90399757699ee210d4d9977a6cfb774a9cadfb1babf5f7a6394be8e27401eca1",
     "blender": "5.3.0",
-    "seed": 20261210,
     "pixelsPerMetre": 16,
-    "ring": [
-      240.0,
-      300.0
-    ],
     "cards": {
       "tree-broadleaf-a": {
         "pixels": [
@@ -516,7 +648,8 @@
         "metres": [
           13.3125,
           10.25
-        ]
+        ],
+        "centre": 4.6827
       },
       "tree-broadleaf-b": {
         "pixels": [
@@ -526,7 +659,8 @@
         "metres": [
           13.75,
           13.375
-        ]
+        ],
+        "centre": 6.2378
       },
       "tree-conifer": {
         "pixels": [
@@ -536,51 +670,47 @@
         "metres": [
           5.75,
           14.75
-        ]
+        ],
+        "centre": 6.95
+      },
+      "tree-poplar": {
+        "pixels": [
+          56,
+          335
+        ],
+        "metres": [
+          3.5,
+          20.9375
+        ],
+        "centre": 8.4835
+      },
+      "shrub": {
+        "pixels": [
+          68,
+          56
+        ],
+        "metres": [
+          4.25,
+          3.5
+        ],
+        "centre": 0.5188
+      },
+      "reeds": {
+        "pixels": [
+          30,
+          49
+        ],
+        "metres": [
+          1.875,
+          3.0625
+        ],
+        "centre": 0.9051
       }
     },
-    "instances": {
-      "tree-broadleaf-a": [
-        175,
-        267,
-        366,
-        366
-      ],
-      "tree-broadleaf-b": [
-        174,
-        258,
-        344,
-        344
-      ],
-      "tree-conifer": [
-        89,
-        129,
-        177,
-        177
-      ]
-    },
-    "shown": {
-      "low": 438,
-      "medium": 654,
-      "high": 887,
-      "ultra": 887
-    },
-    "drawnTriangles": {
-      "low": 876,
-      "medium": 1308,
-      "high": 1774,
-      "ultra": 1774
-    },
-    "texels": 103724,
-    "bytes": 187765,
+    "texels": 127762,
+    "bytes": 100590,
     "budget": {
-      "cards": {
-        "low": 500,
-        "medium": 750,
-        "high": 1000,
-        "ultra": 1000
-      },
-      "texels": 131072,
+      "texels": 196608,
       "bytes": 262144
     }
   },

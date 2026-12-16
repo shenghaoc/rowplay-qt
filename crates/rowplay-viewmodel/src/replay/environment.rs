@@ -18,28 +18,27 @@
 //! rules.
 //!
 //! `tools/blender/impostors.py` writes
-//! `assets/replay/authored/impostor-cards.glb`, with one rectangle for each
-//! card of the tree line of the far bank ([`validate_cards`]), and
+//! `assets/replay/authored/impostor-cards.glb`, with the card of each
+//! vegetation variant of the rowing course ([`validate_cards`]), and
 //! `assets/replay/authored/impostor-ski-cards.glb`, with one rectangle for
 //! each card of the SkiErg ridges ([`validate_ski_cards`]).
 
-use super::glb::{AssetError, is_identity, node_triangles, read, validate_accessors};
+use super::glb::{
+    AssetError, MeshTriangles, is_identity, node_triangles, read, validate_accessors,
+};
 use super::rowing_shell::mesh_triangles;
+use glam::DVec3;
 
 /// The prefix of every environment mesh name.
 pub const ENVIRONMENT_PREFIX: &str = "environment:row:";
 
 /// The land parts.
-pub const ENVIRONMENT_LAND: [&str; 3] = ["terrain", "far-bank", "woodland"];
+pub const ENVIRONMENT_LAND: [&str; 2] = ["terrain", "far-bank"];
 
-/// The tree variants that the tree line of the far bank draws as cards
-/// (`tools/blender/impostors.py`). The files are
-/// `authored/impostor-<variant>.png` and
-/// `authored/instances/impostor-<variant>.xml`, and the meshes are in
+/// The vegetation variants. The scene draws each one with instancing: as its
+/// mesh to its [`reach`], and as a card beyond it. The files of a card are
+/// `authored/impostor-<variant>.png` and a mesh of
 /// `authored/impostor-cards.glb` ([`card_meshes`]).
-pub const ENVIRONMENT_CARDS: [&str; 3] = ["tree-broadleaf-a", "tree-broadleaf-b", "tree-conifer"];
-
-/// The vegetation variants. The scene draws each one with instancing.
 pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
     "tree-broadleaf-a",
     "tree-broadleaf-b",
@@ -48,6 +47,19 @@ pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
     "shrub",
     "reeds",
 ];
+
+/// Returns the distance from the camera, in metres, to which the scene draws
+/// a vegetation variant as its mesh, for each quality tier. The exporter
+/// counts the drawn triangles with the same values (`REACH` in
+/// `tools/blender/export_environment.py`).
+#[must_use]
+pub fn reach(variant: &str) -> [f64; 4] {
+    match variant {
+        "shrub" => [60.0, 85.0, 105.0, 125.0],
+        "reeds" => [60.0, 78.0, 92.0, 105.0],
+        _ => [60.0, 90.0, 115.0, 125.0],
+    }
+}
 
 /// The prefix of every mesh name of the SkiErg environment.
 pub const SKI_ENVIRONMENT_PREFIX: &str = "environment:ski:";
@@ -71,7 +83,7 @@ pub const SKI_ENVIRONMENT_VARIANTS: [&str; 3] = ["spruce", "fir", "young-spruce"
 pub const SKI_ENVIRONMENT_CARDS: [&str; 3] = SKI_ENVIRONMENT_VARIANTS;
 
 /// The mesh names of a set of cards, with no prefix: `card-<variant>`, in
-/// the sequence of `variants` ([`ENVIRONMENT_CARDS`] or
+/// the sequence of `variants` ([`ENVIRONMENT_VARIANTS`] or
 /// [`SKI_ENVIRONMENT_CARDS`]).
 #[must_use]
 pub fn card_meshes(variants: &[&str]) -> Vec<String> {
@@ -182,13 +194,133 @@ pub struct Cards {
     pub sizes: Vec<(String, [f64; 2])>,
 }
 
-/// Validates the meshes of the cards of the tree line of the far bank
-/// (`authored/impostor-cards.glb`), as [`validate_ski_cards`].
+/// Validates the meshes of the cards of the rowing course
+/// (`authored/impostor-cards.glb`).
+///
+/// A card is two upright rectangles that cross at a right angle on the axis
+/// of the trunk, with two sides each. Its foot is at the foot of the plant,
+/// thus a card and a mesh use the same instance table. The normals point up,
+/// thus the light on a card does not change with its yaw.
 ///
 /// # Errors
 /// Returns an error that names the mesh or the node that breaks a rule.
 pub fn validate_cards(bytes: &[u8]) -> Result<Cards, AssetError> {
-    validate_card_pack(bytes, ENVIRONMENT_PREFIX, &ENVIRONMENT_CARDS)
+    let names = card_meshes(&ENVIRONMENT_VARIANTS);
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let pack = validate_pack(bytes, ENVIRONMENT_PREFIX, &names, &CARD_ATTRIBUTES)?;
+    let mut sizes = Vec::with_capacity(names.len());
+    for (variant, (name, triangles)) in ENVIRONMENT_VARIANTS.iter().zip(&pack.triangles) {
+        let node = format!("{ENVIRONMENT_PREFIX}{name}");
+        let geometry = |reason: String| AssetError::Geometry {
+            node: node.clone(),
+            reason,
+        };
+        let mesh = node_triangles(bytes, &node)?;
+        if *triangles != 8 {
+            return Err(geometry(format!(
+                "{triangles} triangles; a card is two crossed rectangles with two sides"
+            )));
+        }
+        let [width, height] = crossed_card(&mesh).map_err(|reason| geometry(reason.to_owned()))?;
+        sizes.push(((*variant).to_owned(), [width, height]));
+    }
+    Ok(Cards {
+        byte_length: bytes.len(),
+        sizes,
+    })
+}
+
+/// Checks that a card of the rowing course is two upright rectangles that
+/// cross on the vertical axis: four triangles in the plane `z = 0` and four
+/// in the plane `x = 0`. In each plane the triangles of each winding cover
+/// the whole rectangle of the plane once, thus each plane has two sides and
+/// no copy of one plane can stand for the other. Returns the width (on x)
+/// and the height of the card.
+fn crossed_card(mesh: &MeshTriangles) -> Result<[f64; 2], &'static str> {
+    const NOT_CROSSED: &str = "is not two rectangles that cross on the vertical axis";
+    const SIDES: &str = "has a plane that is not a whole rectangle on each side";
+    let mut size = [0.0; 2];
+    // The plane z = 0 spans x, and the plane x = 0 spans z.
+    for (plane, (across, normal)) in [(0, 2), (2, 0)].into_iter().enumerate() {
+        let triangles: Vec<[DVec3; 3]> = mesh
+            .triangles
+            .iter()
+            .map(|triangle| triangle.map(|index| mesh.positions[index as usize]))
+            .filter(|corners| corners.iter().all(|p| p[normal].abs() < 1e-6))
+            .collect();
+        if triangles.len() != 4 {
+            return Err(NOT_CROSSED);
+        }
+        let extent = |axis: usize| {
+            let (low, high) = triangles
+                .iter()
+                .flatten()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), p| {
+                    (low.min(p[axis]), high.max(p[axis]))
+                });
+            high - low
+        };
+        let (wide, high) = (extent(across), extent(1));
+        if wide <= 0.0 || high <= 0.0 {
+            return Err(NOT_CROSSED);
+        }
+        // Each side: its triangles have the area of the rectangle and cover
+        // each point of a grid on it, thus they cover it once.
+        let low = |axis: usize| {
+            triangles
+                .iter()
+                .flatten()
+                .map(|p| p[axis])
+                .fold(f64::INFINITY, f64::min)
+        };
+        let (a0, y0) = (low(across), low(1));
+        for front in [true, false] {
+            let side: Vec<[[f64; 2]; 3]> = triangles
+                .iter()
+                .filter(|[a, b, c]| ((*b - *a).cross(*c - *a)[normal] > 0.0) == front)
+                .map(|corners| corners.map(|p| [p[across], p[1]]))
+                .collect();
+            let twice_area: f64 = side.iter().map(|t| cross2(t).abs()).sum();
+            if (twice_area - 2.0 * wide * high).abs() > 1e-6 * (wide * high).max(1.0) {
+                return Err(SIDES);
+            }
+            for i in 0..8 {
+                for j in 0..8 {
+                    let point = [
+                        a0 + wide * (f64::from(i) + 0.5) / 8.0,
+                        y0 + high * (f64::from(j) + 0.5) / 8.0,
+                    ];
+                    if !side.iter().any(|t| covers(t, point)) {
+                        return Err(SIDES);
+                    }
+                }
+            }
+        }
+        if plane == 0 {
+            size = [wide, high];
+        }
+    }
+    if mesh.triangles.len() != 8 {
+        return Err(NOT_CROSSED);
+    }
+    Ok(size)
+}
+
+/// Twice the signed area of a triangle in a plane.
+fn cross2([a, b, c]: &[[f64; 2]; 3]) -> f64 {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+/// Whether a triangle in a plane covers a point, its edges included.
+fn covers(triangle: &[[f64; 2]; 3], point: [f64; 2]) -> bool {
+    let [a, b, c] = *triangle;
+    let sides = [
+        cross2(&[a, b, point]),
+        cross2(&[b, c, point]),
+        cross2(&[c, a, point]),
+    ];
+    let tolerance = 1e-9 * cross2(triangle).abs().max(1e-9);
+    sides.iter().all(|s| *s >= -tolerance) || sides.iter().all(|s| *s <= tolerance)
 }
 
 /// Validates the meshes of the cards of the SkiErg ridges
@@ -376,9 +508,9 @@ mod tests {
     #[test]
     fn a_flat_pack_of_the_expected_meshes_validates_and_is_recounted() {
         let environment = validate_environment(&glb(&synthetic())).expect("valid");
-        assert_eq!(environment.triangles.len(), 9);
+        assert_eq!(environment.triangles.len(), 8);
         assert_eq!(environment.triangles[0], ("terrain".to_owned(), 1));
-        assert_eq!(environment.triangles[8], ("reeds".to_owned(), 9));
+        assert_eq!(environment.triangles[7], ("reeds".to_owned(), 8));
     }
 
     #[test]
@@ -393,7 +525,7 @@ mod tests {
         let missing = |json: &mut Value| {
             json["nodes"].as_array_mut().expect("nodes").pop();
         };
-        let shared = |json: &mut Value| json["nodes"][8]["mesh"] = json!(7);
+        let shared = |json: &mut Value| json["nodes"][7]["mesh"] = json!(6);
         let nested = |json: &mut Value| json["nodes"][0]["children"] = json!([1]);
         let no_colour = |json: &mut Value| {
             json["meshes"][5]["primitives"][0]["attributes"]
@@ -472,12 +604,53 @@ mod tests {
         let bytes = std::fs::read(path).expect("card GLB");
         let cards = validate_cards(&bytes).expect("valid");
         let names: Vec<&str> = cards.sizes.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, ENVIRONMENT_CARDS);
+        assert_eq!(names, ENVIRONMENT_VARIANTS);
         // Each rectangle has the aspect of its image, not of a square.
         assert!(cards.sizes.iter().all(|(_, [w, h])| *w > 1.0 && h != w));
         // The cards of one sport are not the cards of the other.
         let error = validate_ski_cards(&bytes).expect_err("rowing cards");
         assert!(error.to_string().contains("expected"), "{error}");
+    }
+
+    /// A card of two crossed rectangles, 2 m wide and 3 m high, each with a
+    /// front and a back of two triangles.
+    fn crossed(planes: [usize; 2]) -> MeshTriangles {
+        let mut positions = Vec::new();
+        let mut triangles = Vec::new();
+        for across in planes {
+            let corner = |a: f64, y: f64| {
+                let mut p = DVec3::new(0.0, y, 0.0);
+                p[across] = a;
+                p
+            };
+            let base = positions.len() as u32;
+            positions.extend([
+                corner(-1.0, 0.0),
+                corner(1.0, 0.0),
+                corner(1.0, 3.0),
+                corner(-1.0, 3.0),
+            ]);
+            for [a, b, c] in [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]] {
+                triangles.push([base + a, base + b, base + c]);
+            }
+        }
+        MeshTriangles {
+            positions,
+            triangles,
+        }
+    }
+
+    #[test]
+    fn a_card_needs_both_planes_whole_on_both_sides() {
+        assert_eq!(crossed_card(&crossed([0, 2])), Ok([2.0, 3.0]));
+        // Two copies of one plane: eight triangles, both sides, but nothing
+        // on the other plane.
+        assert!(crossed_card(&crossed([0, 0])).is_err());
+        assert!(crossed_card(&crossed([2, 2])).is_err());
+        // One side of a plane covers half of its rectangle twice.
+        let mut half = crossed([0, 2]);
+        half.triangles[1] = half.triangles[0];
+        assert!(crossed_card(&half).is_err());
     }
 
     #[test]

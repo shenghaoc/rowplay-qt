@@ -12,7 +12,7 @@ asset one source:
 
 | Kind | Source | Assets |
 | --- | --- | --- |
-| Procedural | The script. No `.blend` file is in the tree. | the water normal, the buoy and its placements, the shell and oars, the far-bank cards |
+| Procedural | The script. No `.blend` file is in the tree. | the water normal, the buoy and its placements, the cards of the far plants |
 | Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the BikeErg velodrome, the course dressing, the athlete, the SkiErg pole and ski, the bicycle |
 | CC0 | A pinned download from Poly Haven or ambientCG in `.cache/cc0/` (ADR 0028). The file is not in the tree. | The material maps of `assets/replay/materials/`, which `cargo xtask assets materials` makes without Blender |
 
@@ -37,7 +37,8 @@ cargo xtask blender ski-pole      # the SkiErg pole
 cargo xtask blender bike          # the BikeErg bicycle
 cargo xtask blender water         # the water normal
 cargo xtask blender environment   # export the rowing environment from its .blend
-cargo xtask blender impostors     # the far-bank cards, from the environment's .blend
+cargo xtask blender buoys         # the near and the far course buoy
+cargo xtask blender impostors     # the cards of the far plants, from the environment's .blend
 cargo xtask blender dressing      # export the course dressing from its .blend
 cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
 cargo xtask blender ski-impostors     # the SkiErg ridge cards, from the same .blend
@@ -183,8 +184,7 @@ The exporter refuses these conditions:
 - a part above its budget, or a tier above its instance count or triangle
   count
 - a variant with no Low instance
-- land at or above the water nearer than 36.2 m, on each full triangle (the
-  outer buoy ring is at 33.3 m)
+- land at or above the water in the basin, on each full triangle
 - a plant in the footprint of a dressing structure, which the exporter reads
   from the node extras of the dressing GLB
 - a face of the terrain that has no area or does not point up (see the SkiErg
@@ -192,7 +192,9 @@ The exporter refuses these conditions:
 
 To change the environment:
 
-1. Open the file in Blender, change it and save it.
+1. Change a plant mesh in Blender and save the file, or change a table in
+   `rowing_environment_steps/`. [rowing-environment.md](rowing-environment.md)
+   gives the sequence.
 2. Run `cargo xtask blender environment`.
 3. Run `cargo xtask blender impostors`.
 
@@ -209,20 +211,18 @@ Two traps:
 - **Icosphere subdivisions.** `bmesh.ops.create_icosphere` counts
   subdivisions from 1. A value of 3 gives 320 faces.
 
-### Far-bank tree line
+### Far plants
 
-`impostors.py` reads the environment file and draws three of its tree
-variants as cards, because a tree on the far ridge is a silhouette. It
-writes `impostor-<variant>.png`, `impostor-cards.glb` and
-`instances/impostor-<variant>.xml`. The script has its own rasteriser and a
-fixed seed. Thus a second run gives the same bytes. The docstring of the
+`impostors.py` reads the environment file and draws each vegetation variant
+from the side, because a plant at 100 m is a silhouette. It writes
+`impostor-<variant>.png` and `impostor-cards.glb`. The script has its own
+rasteriser. Thus a second run gives the same bytes. The docstring of the
 script gives the details.
 
-`impostor-cards.glb` has one rectangle for each variant, with the size of
-its image in metres. Thus the scale of a card is one number, its size, on
-the three axes. `write_cards` writes the images and the rectangles of the
-tree line and of the SkiErg ridges. `build.rs` examines the GLB through
-`replay::environment::validate_cards`.
+`impostor-cards.glb` has two crossed cards for each variant, with the size of
+the image in metres. The cards use the instance tables of the variants.
+`build.rs` examines the GLB through `replay::environment::validate_cards`.
+`write_cards` writes the single rectangles of the SkiErg ridges.
 
 The asset tests compare the SHA-256 in the `impostors` section of the
 manifest with the environment file. Thus run the script after each change
@@ -406,12 +406,20 @@ tests of `velodrome.rs` examine the line against the GLB.
 
 ## Course dressing
 
-`assets/replay/authored/rowing-dressing.blend` is the source.
+`assets/replay/authored/rowing-dressing.blend` is the source. The steps in
+`rowing_venue_steps/` made it, and [rowing-venue.md](rowing-venue.md)
+describes them.
 `export_dressing.py` validates it and writes `rowing-dressing.glb` and one
 instance table for each furniture variant,
 `instances/dressing-<variant>.xml`. The docstring of the script gives the
-contract of the file and the limits of the venue: the lane band, the terrain
-contact, the float depth, the bridge, the island and the plants.
+contract of the file and the limits of the venue: the open water, the terrain
+contact, the float depth and the bridge.
+
+The script also writes `rowing-course-line.json`, the centreline of the
+course. `rowing_course.py` defines the line, the steps put the start,
+the boards and the finish tower on it, and the collection `course-line` of
+the source holds it. The export stops if a structure is not on its mark.
+[rowing-venue.md](rowing-venue.md) describes the file.
 
 The glTF extras give the material classes of each mesh and the kind of each
 node. For a structure, they also give its shadow roles and its footprint.
@@ -426,8 +434,9 @@ identify.
 
 To change the dressing:
 
-1. Open the file in Blender, change it and save it.
-2. Run `cargo xtask blender dressing`.
+1. Change the step in `rowing_venue_steps/` and look at its renders.
+2. Run `model.py` without `--only`. It writes the `.blend` file.
+3. Run `cargo xtask blender dressing`, then `cargo xtask blender environment`.
 
 The `dressing` section of the manifest records the SHA-256 of the file, the
 triangle counts, the instance counts and the budgets. The asset tests
@@ -440,7 +449,7 @@ files only and generates `DressingScene.qml`:
 - one `Model` with instancing for each variant
 
 Each instance table is in tier sequence. Thus `instanceCountOverride`
-selects a prefix. `RowingDressing.qml` declares the six class materials.
+selects a prefix. `RowingDressing.qml` declares the eight class materials.
 
 ## SkiErg dressing
 
