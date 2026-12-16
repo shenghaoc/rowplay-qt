@@ -105,9 +105,11 @@ assets from Poly Haven and ambientCG.
   at 5.4 m) showed a large area of empty water and cut the stern off. The
   comparison used the same seeks for four rigs. The pair of boats keeps the
   rig and the 40° lens of the web, because a 20° lens for the pair puts the
-  camera on the bank of the loop.
+  camera on the bank of the loop. ADR 0030 replaces this: on the straight
+  line of the course the pair has the 20° lens.
 - The replay rows its loop in the clear water after the finish until it reads
-  the line. The pack must look correct from the two places.
+  the line. The pack must look correct from the two places. ADR 0030
+  replaces this: the replay rows the exported line.
 - A structure has texture coordinates in metres, and four CC0 sets
   (ADR 0028) give the grain of its timber, concrete and roofs. The sets are
   2.7 MiB of texture memory and do not increase with the number of

@@ -1670,9 +1670,10 @@ Item {
     }
 
     // Gate hook (ADR 0025): the screen points that the forced shoulder shapes
-    // can change, as "x,y" fractions of the size of `target`. Each probe vertex
-    // is skinned at rest and forced, and the line between the two is sampled
-    // each 4 px.
+    // can change, as "x,y" fractions of the size of `target`, on the athlete
+    // and, where the water draws the mirror view, on its image. Each probe
+    // vertex is skinned at rest and forced, and the line between the two is
+    // sampled each 4 px.
     function gateShapeRegion(target) {
         var skin = skinOf(athlete)
         if (!skin) return ""
@@ -1682,7 +1683,10 @@ Item {
         for (let j = 0; j < skin.joints.length; ++j)
             matrices.push(skin.joints[j].sceneTransform.times(skin.inverseBindPoses[j]))
         var v = Replay.correctiveProbeVertices()
-        function projected(i, from) {
+        // `mirror` is 1 for the athlete and −1 for its image in the water
+        // plane (y = 0, `camera::mirror_view`), where the mirror view draws
+        // the same shapes.
+        function projected(i, from, mirror) {
             var p = Qt.vector3d(v[i + from], v[i + from + 1], v[i + from + 2])
             // Four joint weights: a reduce, not a block-scoped loop in a nested
             // function (qmllint 6.12.1 stops on that file without a message).
@@ -1690,18 +1694,21 @@ Item {
                 var weight = v[i + 10 + k]
                 return weight > 0 ? acc.plus(matrices[v[i + 6 + k]].times(p).times(weight)) : acc
             }, Qt.vector3d(0, 0, 0))
-            var at = sceneView.mapFrom3DScene(sum)
+            var at = sceneView.mapFrom3DScene(Qt.vector3d(sum.x, sum.y * mirror, sum.z))
             return sceneView.mapToItem(target, at.x, at.y)
         }
         var cells = {}
+        var images = mirrorView.wanted ? [1, -1] : [1]
         for (let i = 0; i < v.length; i += 14) {
-            let a = projected(i, 0)
-            let b = projected(i, 3)
-            let steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4))
-            for (let s = 0; s <= steps; ++s) {
-                let x = a.x + (b.x - a.x) * s / steps
-                let y = a.y + (b.y - a.y) * s / steps
-                cells[Math.round(x / 2) * 2 + " " + Math.round(y / 2) * 2] = true
+            for (let m = 0; m < images.length; ++m) {
+                let a = projected(i, 0, images[m])
+                let b = projected(i, 3, images[m])
+                let steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4))
+                for (let s = 0; s <= steps; ++s) {
+                    let x = a.x + (b.x - a.x) * s / steps
+                    let y = a.y + (b.y - a.y) * s / steps
+                    cells[Math.round(x / 2) * 2 + " " + Math.round(y / 2) * 2] = true
+                }
             }
         }
         return Object.keys(cells).map(function(cell) {

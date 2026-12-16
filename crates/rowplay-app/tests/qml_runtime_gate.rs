@@ -2637,9 +2637,10 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             "replay-ski",
         );
 
-        // The same on the rower with its rival, whose smaller athlete
-        // draws a coarser level still.
-        let (posed, forced) = (read("replay-ghost"), read("replay-ghost-shapes"));
+        // The same on the rower at the chase camera, whose smaller athlete
+        // draws a coarser level still. Not on the frame with the rival: at
+        // 1:1 that frame holds two lanes 12.5 m apart (ADR 0030).
+        let (posed, forced) = (read("replay-row"), read("replay-row-shapes"));
         let (width, height, with) = common::parse_ppm(&posed);
         let (twin_width, twin_height, shaped) = common::parse_ppm(&forced);
         assert_eq!(
@@ -2647,15 +2648,15 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             (twin_width, twin_height),
             "the rower's corrective shape check's twins differ in size"
         );
-        common::assert_viewport_rendered(width, height, &with, "replay-ghost");
+        common::assert_viewport_rendered(width, height, &with, "replay-row");
         common::assert_corrective_shapes_draw(
             width,
             height,
             &with,
             &shaped,
-            &common::shape_region(&combined, "replay-ghost-shapes"),
+            &common::shape_region(&combined, "replay-row-shapes"),
             common::CORRECTIVE_SHAPES_ROWER_MIN_PX,
-            "replay-ghost",
+            "replay-row",
         );
 
         // The levels of detail of the athlete (build.rs). The walk draws

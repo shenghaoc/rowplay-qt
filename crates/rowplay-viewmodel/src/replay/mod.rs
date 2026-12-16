@@ -14,6 +14,8 @@
 //! - [`body`]: the athlete body solver, which uses no clip (ADR 0022).
 //! - [`pose`]: the contact targets of the rig for the body solver.
 //! - [`race`]: the player, an optional rival and the same-sport rule.
+//! - [`route`]: the line that the athletes follow, read by arc length.
+//! - [`course`]: the route, the scale and the lanes of each sport.
 //!
 //! This module has data and validation only, with no Qt. The `Replay`
 //! singleton of the app crate adapts it to QML. Do not write a hex colour or
@@ -42,6 +44,7 @@ pub mod palette;
 pub mod piste;
 pub mod pose;
 pub mod race;
+pub mod route;
 pub mod rowing_shell;
 pub mod ski_pole;
 pub mod stroke_clip;

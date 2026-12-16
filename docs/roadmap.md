@@ -21,6 +21,14 @@ This document gives the state of the application and the open work.
 
 ## Open work
 
+### True scale of the course
+
+The RowErg and the BikeErg move one metre for each logged metre on the
+lines that their venues export (ADR 0030). The SkiErg moves on the scaled
+loop, at 0.19 of its logged speed.
+
+- **SkiErg.** Waits for a route from its venue. No such export is planned.
+
 ### Athlete, hero fit and water effects
 
 All items in this section are tracked in #259. That issue holds the full

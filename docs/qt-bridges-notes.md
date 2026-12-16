@@ -395,7 +395,7 @@ three times: the athlete, the ghost and the reflection in the water.
 - The gate logs the triangles that each view draws, as set up and with one
   athlete at full detail (`gate lod …`), on the chase frames and the
   close-ups of the SkiErg and the rower. It forces the shoulder shapes on
-  the two chase frames (`replay-ghost-shapes`), because the shapes move on
+  the two chase frames (`replay-ski-shapes`, `replay-row-shapes`), because the shapes move on
   the coarser levels. If the frame of a state is not drawn in the 60 ticks
   of the hold, that state and each state after it log `failed`, and the
   test fails.
