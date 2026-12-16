@@ -18,9 +18,7 @@ use rowplay_core::replay::motion_graph::sample_motion_graph;
 use rowplay_core::replay::quality::RenderQuality;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::row_equipment::crossover_boat_roll;
-use rowplay_core::replay::stroke_model::{
-    StrokePose, catch_transitions, reduced_motion, stroke_pose_at,
-};
+use rowplay_core::replay::stroke_model::{StrokePose, catch_transitions, reduced_motion};
 use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
@@ -1374,7 +1372,7 @@ impl ReplayBackend {
         let time = player.state().time();
         let duration = player.state().duration();
         let playing = player.state().playing();
-        let mut stroke = stroke_pose_at(player.timeline(), time);
+        let mut stroke = player.stroke_pose();
         // The scene is on the smooth curve. The figures of the HUD and the
         // race gap are on the logged line (`sampled`).
         let position = player.state().position();
@@ -1639,7 +1637,7 @@ impl ReplayBackend {
             self.water_frame[water::bundle::GHOST_WAKE_LIFE_MS] = g_wake.life_ms as f32;
             self.ghost_wake_trail =
                 water::wake_trail(race.course(), g_distance, Lane::Ghost, wake_budget);
-            let mut g_stroke = stroke_pose_at(ghost.timeline(), g_time);
+            let mut g_stroke = ghost.stroke_pose();
             if self.reduce_motion {
                 g_stroke = reduced_motion(&g_stroke);
             }
@@ -2248,8 +2246,8 @@ mod tests {
                 ],
             )
         };
-        let (_, catch_aim) = replay_state(0.49995);
-        let (_, finish_aim) = replay_state(0.50187);
+        let (_, catch_aim) = replay_state(0.49989);
+        let (_, finish_aim) = replay_state(0.50221);
         let moved = ((catch_aim[0] - finish_aim[0]).powi(2)
             + (catch_aim[2] - finish_aim[2]).powi(2))
         .sqrt();
@@ -2322,10 +2320,10 @@ mod tests {
         const ASPECT: f64 = 1.5;
         seed_demo_library();
         for (phase, fraction) in [
-            ("catch", 0.49995),
-            ("middrive", 0.50091),
-            ("finish", 0.50187),
-            ("midrecovery", 0.50343),
+            ("catch", 0.49989),
+            ("middrive", 0.50104),
+            ("finish", 0.50221),
+            ("midrecovery", 0.50344),
         ] {
             let mut replay = ReplayBackend::default();
             replay.load_workout(1001);

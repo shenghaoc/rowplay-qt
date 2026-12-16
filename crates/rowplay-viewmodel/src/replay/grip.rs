@@ -793,7 +793,8 @@ mod tests {
     #[test]
     fn shafts_point_where_the_anatomy_needs_them() {
         use rowplay_core::replay::rig_pose::SportRigPose;
-        let stroke = fallback_stroke_pose(Sport::Rower, 1.0, 30.0);
+        // The finish. At the catch the oar is at 62°.
+        let stroke = fallback_stroke_pose(Sport::Rower, 3.0, 30.0);
         let SportRigPose::Rower(rower) = solve_rig_pose(Sport::Rower, &stroke, 3.0, false) else {
             panic!("the RowErg's rig");
         };

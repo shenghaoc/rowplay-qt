@@ -311,7 +311,7 @@ mod tests {
                 .collect();
             got.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-6)
         };
-        assert!(near(&layout["oarInstances"][1], [0.80, 0.330, 0.285]));
+        assert!(near(&layout["oarInstances"][1], [0.80, 0.330, 0.267]));
         assert!(near(&layout["skiInstances"][0], [-0.11, 0.021, 0.16]));
         let blade = layout["bladeOffset"][0].as_f64().expect("blade x");
         assert!((blade - 1.7435).abs() < 1e-12, "{blade}");

@@ -71,7 +71,7 @@ pub struct StrokePose {
     pub warped_phase: f64,
     /// Cycle position, 0..1.
     pub cycle_frac: f64,
-    /// Estimated drive fraction. Not a force curve.
+    /// Drive fraction from published data. Not a measured value.
     pub drive_frac: f64,
     /// True in the drive.
     pub drive: bool,
@@ -173,33 +173,38 @@ fn meters_from_pace(seconds: f64, pace: f64) -> f64 {
 /// measure 24 ± 3 % at 24 and at 28.5 km/h.
 pub const SKIERG_POLING_SHARE: f64 = (11.0 * 0.269 + 5.0 * 0.26) / 16.0;
 
-/// Drive fraction from rate, power and duration.
-fn drive_fraction(sport: Sport, seconds: f64, rate: f64, intensity: f64) -> f64 {
-    if sport == Sport::Bike {
-        return 0.5;
-    }
-    if sport == Sport::Skierg {
-        return SKIERG_POLING_SHARE;
-    }
-    // Corrupt sensor data can give NaN.
-    let safe_intensity = if intensity.is_finite() {
-        intensity
+/// The stroke rates (spm) of the published single-scull data. The share holds
+/// its end value outside them.
+const ROWER_RATES: (f64, f64) = (20.0, 40.0);
+
+/// RowErg drive fraction for a stroke rate: the drive time as a part of the
+/// stroke time ("rhythm").
+///
+/// Kleshnev, *Rowing Biomechanics Newsletter* 2012/05 (No 134), p. 5,
+/// Figure 1: `−0.00020·R² + 0.01952·R + 0.07932`, with R² = 0.79 and a
+/// residual of 2.5 points, from 2,881 samples of all boat classes. The drive
+/// is the time between the two reversals of the oar. It is 39 % at 20 spm,
+/// 47 % at 28 spm and 54 % at 40 spm. Single sculls are 2 to 3 points higher
+/// (the same author, 2003/03, p. 6, a graph with no equation).
+#[must_use]
+pub fn rower_drive_share(rate: f64) -> f64 {
+    let rate = if rate.is_finite() && rate > 0.0 {
+        clamp(rate, ROWER_RATES.0, ROWER_RATES.1)
     } else {
-        0.5
+        default_rate(Sport::Rower)
     };
-    let base = 0.38;
-    let rate_base = 28.0;
-    let rate_bias = clamp((rate - rate_base) / 40.0, -0.12, 0.12);
-    let power_bias = (safe_intensity - 0.5) * 0.08;
-    let duration_bias = clamp((2.0 - seconds) / 8.0, -0.06, 0.06);
-    clamp(base + rate_bias + power_bias + duration_bias, 0.28, 0.46)
+    (-0.000_20 * rate + 0.019_52) * rate + 0.079_32
 }
 
-fn default_drive_fraction(sport: Sport) -> f64 {
+/// Drive fraction of a stroke. The logbook has no drive time.
+///
+/// This is the one place that decides it. A measured drive and recovery time
+/// (the PM5 stroke data) goes here, before the published share.
+pub(crate) fn drive_fraction(sport: Sport, rate: f64) -> f64 {
     match sport {
         Sport::Bike => 0.5,
         Sport::Skierg => SKIERG_POLING_SHARE,
-        Sport::Rower => 0.38,
+        Sport::Rower => rower_drive_share(rate),
     }
 }
 
@@ -483,6 +488,20 @@ fn cycle_meters(timeline: &StrokeTimeline, at: f64) -> f64 {
         .unwrap_or_else(|| default_meters(timeline.sport))
 }
 
+/// Stroke rate of the row in which the cycle at position `at` starts. A
+/// cycle keeps the drive part of that row, as it keeps its distance: the
+/// rate of the next split does not turn a recovery back into a drive.
+fn cycle_rate(timeline: &StrokeTimeline, at: f64) -> f64 {
+    let entries = &timeline.entries;
+    let row = entries.partition_point(|entry| entry.end_cycle <= at);
+    entries
+        .get(row)
+        .or_else(|| entries.last())
+        .map(|entry| entry.spm)
+        .filter(|rate| rate.is_finite() && *rate != 0.0)
+        .unwrap_or_else(|| default_rate(timeline.sport))
+}
+
 /// Pose for a timeline of splits.
 fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
     let sport = timeline.sport;
@@ -530,7 +549,7 @@ fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
         watts,
         clamp(intensity_raw, 0.0, 1.0),
         0.0,
-        default_drive_fraction(sport),
+        drive_fraction(sport, cycle_rate(timeline, whole)),
         false,
     )
 }
@@ -566,7 +585,7 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
             0.0
         },
     );
-    let drive_frac = drive_fraction(timeline.sport, seconds, entry.spm, intensity);
+    let drive_frac = drive_fraction(timeline.sport, entry.spm);
 
     let next_meters = timeline
         .entries
@@ -608,7 +627,7 @@ pub fn fallback_stroke_pose(sport: Sport, phase: f64, rate: f64) -> StrokePose {
         0.0,
         intensity,
         0.0,
-        default_drive_fraction(sport),
+        drive_fraction(sport, rate),
         false,
     )
 }
@@ -654,15 +673,38 @@ pub(crate) fn catch_transitions_up_to(
 mod tests {
     use super::*;
 
+    /// The values of the published line, in percent.
+    #[test]
+    fn the_rowerg_drive_share_is_the_published_share_for_the_rate() {
+        for (rate, percent) in [
+            (20.0, 39.0),
+            (24.0, 43.3),
+            (28.0, 46.9),
+            (32.0, 49.9),
+            (36.0, 52.3),
+            (40.0, 54.0),
+        ] {
+            assert!(
+                (rower_drive_share(rate) * 100.0 - percent).abs() < 0.06,
+                "{rate}"
+            );
+        }
+        assert_eq!(rower_drive_share(10.0), rower_drive_share(20.0));
+        assert_eq!(rower_drive_share(60.0), rower_drive_share(40.0));
+        for unknown in [0.0, f64::NAN, -3.0] {
+            assert_eq!(rower_drive_share(unknown), rower_drive_share(28.0));
+        }
+    }
+
     #[test]
     fn the_skierg_drive_share_is_the_published_poling_share_at_every_stroke() {
         // (11 × 26.9 + 5 × 26) / 16 = 425.9 / 16 = 26.61875 %.
         assert!((SKIERG_POLING_SHARE - 0.266_187_5).abs() < 1e-12);
-        for (seconds, rate, intensity) in [(1.0, 60.0, 1.0), (2.0, 32.0, 0.5), (4.0, 15.0, 0.0)] {
-            let share = drive_fraction(Sport::Skierg, seconds, rate, intensity);
+        for rate in [60.0, 32.0, 15.0] {
+            let share = drive_fraction(Sport::Skierg, rate);
             assert!((share - SKIERG_POLING_SHARE).abs() < 1e-12);
         }
-        assert!((default_drive_fraction(Sport::Skierg) - SKIERG_POLING_SHARE).abs() < 1e-12);
+        assert!((drive_fraction(Sport::Skierg, f64::NAN) - SKIERG_POLING_SHARE).abs() < 1e-12);
     }
 
     fn stroke(t: f64, d: f64, spm: f64, watts: f64, hr: Option<f64>) -> Stroke {
@@ -732,6 +774,47 @@ mod tests {
         let half = at(58.0 + 2.0 * 0.633_093_75);
         assert!((half.blend_meters - (first + 5.0) / 2.0).abs() < 1e-9);
         assert!((half.stroke_meters - first).abs() < 1e-9);
+    }
+
+    /// A split that ends in a cycle does not change the drive part of that
+    /// cycle: 61.35 s at 20 spm are 20.45 cycles, and the next split is at
+    /// 40 spm. The cycle stays in its recovery to its end.
+    #[test]
+    fn a_split_boundary_keeps_the_drive_part_of_the_cycle() {
+        let timeline = build_stroke_timeline(
+            &[
+                stroke(61.35, 250.0, 20.0, 200.0, None),
+                stroke(121.35, 500.0, 40.0, 200.0, None),
+            ],
+            Sport::Rower,
+            false,
+        );
+        let slow = drive_fraction(Sport::Rower, 20.0);
+        let fast = drive_fraction(Sport::Rower, 40.0);
+        let before = stroke_pose_at(&timeline, 61.3);
+        assert_eq!(before.index, 20);
+        assert!(before.cycle_frac > slow && before.cycle_frac < fast);
+        assert!((before.drive_frac - slow).abs() < 1e-12);
+        // The same cycle after the boundary: the cycle fraction goes on,
+        // and the drive part is that of the first split.
+        let mut last = before.cycle_frac;
+        let mut between = 0;
+        for step in 1..=20 {
+            let pose = stroke_pose_at(&timeline, 61.35 + f64::from(step) * 0.01);
+            if pose.index != 20 {
+                break;
+            }
+            assert!(pose.cycle_frac > last, "{pose:?}");
+            assert!((pose.drive_frac - slow).abs() < 1e-12, "{pose:?}");
+            assert!(!pose.drive, "{pose:?}");
+            last = pose.cycle_frac;
+            between += usize::from(last < fast);
+        }
+        // With the drive part of the second split, these steps are a drive.
+        assert!(between >= 10, "{between}");
+        let next = stroke_pose_at(&timeline, 63.0);
+        assert!(next.index > 20);
+        assert!((next.drive_frac - fast).abs() < 1e-12);
     }
 
     #[test]

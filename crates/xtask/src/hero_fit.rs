@@ -45,9 +45,9 @@ const BIKE: &str = "assets/replay/authored/bike.glb";
 /// cycle has 30 strokes per minute and 3 m per step.
 const PHASES: [(&str, u32); 4] = [
     ("catch", 0),
-    ("mid-drive", 380),
-    ("finish", 760),
-    ("half slide", 1380),
+    ("mid-drive", 485),
+    ("finish", 970),
+    ("half slide", 1485),
 ];
 
 const BOAT: &str = "row:boat:";
