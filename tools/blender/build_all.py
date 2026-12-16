@@ -167,7 +167,7 @@ def main():
         else:
             report["environment"] = export_environment.build(
                 args.output / "rowing-environment.blend", args.output)
-            pinned = ["rowing-environment.blend", "rowing-environment.glb",
+            pinned = ["rowing-environment.blend", "rowing-environment.glb", export_environment.FOLIAGE,
                       *(f"instances/vegetation-{v}.xml" for v in export_environment.VARIANTS)]
         for name in pinned:
             data = (args.output / name).read_bytes()

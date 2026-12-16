@@ -128,7 +128,20 @@ assets from Poly Haven and ambientCG.
   each plant. Thus the drawn triangles depend on the place and not on the
   length of the course. A lane buoy has a near and a far mesh in the same
   way, and it is not drawn beyond 500 m.
-- A card is two crossed rectangles. It does not turn, because a boat passes
+- The plants are trunks with leaf cards. Near the camera they share one
+  image and two materials (one for the trees and the shrubs, one for the
+  reeds), thus the mesh of a new species adds no texture and no material. Its
+  card beyond the reach adds one image and one card material. The leaves come
+  from CC0 photographs (ADR 0028). A variant can have 1,400 triangles, and
+  not 800, because fewer cards show as flat sheets near the camera. The reach
+  of a tree mesh is at most 113 m, and not 125 m: thus the limits of the
+  triangles drawn do not change.
+- A bed of reeds has three rows of stands, with tussocks between the beds.
+  Thus High and Ultra can have 6,500 plants, and not 5,000. At most places,
+  a plant is a card of eight triangles.
+- A card of the reeds has a front face and a back face with the same normal.
+  Qt turns the normal at the back of a face, thus the back of a card is dark.
+- A card beyond the reach is two crossed rectangles. It does not turn, because a boat passes
   it along the full course.
 - Only High and Ultra draw the key-light shadow. The structures cast and
   receive it. The terrain receives it. The far bank, the plants and the

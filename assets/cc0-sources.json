@@ -275,6 +275,126 @@
       "licence": "CC0-1.0",
       "bytes": 681552,
       "sha256": "381d298f3194ec4961b04b4912b9b6efea4b2ff7b914dac57e24c8b6b0be6a25"
+    },
+    {
+      "id": "ambientcg-leafset001-1k",
+      "site": "ambientcg.com",
+      "asset": "LeafSet001",
+      "page": "https://ambientcg.com/a/LeafSet001",
+      "url": "https://ambientcg.com/get?file=LeafSet001_1K-JPG.zip",
+      "file": "LeafSet001_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 3319979,
+      "sha256": "8ed9935aa00f0d0a1b8671db4406e424fb4b41f1d2f290971d14968280a52199"
+    },
+    {
+      "id": "ambientcg-leafset004-1k",
+      "site": "ambientcg.com",
+      "asset": "LeafSet004",
+      "page": "https://ambientcg.com/a/LeafSet004",
+      "url": "https://ambientcg.com/get?file=LeafSet004_1K-JPG.zip",
+      "file": "LeafSet004_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 4114097,
+      "sha256": "b9994984499c42cab9ac7327fe8c4821103b83f802dc76f133c5131af04372e6"
+    },
+    {
+      "id": "ambientcg-leafset013-1k",
+      "site": "ambientcg.com",
+      "asset": "LeafSet013",
+      "page": "https://ambientcg.com/a/LeafSet013",
+      "url": "https://ambientcg.com/get?file=LeafSet013_1K-JPG.zip",
+      "file": "LeafSet013_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 2266583,
+      "sha256": "59a446c713d907f968da82722f993cb99f516aa0d0c99ca5efb76d6ed05893ea"
+    },
+    {
+      "id": "ambientcg-leafset024-1k",
+      "site": "ambientcg.com",
+      "asset": "LeafSet024",
+      "page": "https://ambientcg.com/a/LeafSet024",
+      "url": "https://ambientcg.com/get?file=LeafSet024_1K-JPG.zip",
+      "file": "LeafSet024_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 4744373,
+      "sha256": "5038f0dfb53647b2eed16adb9043f530f82a4fde3321f91ae59df74ba2f7ace1"
+    },
+    {
+      "id": "ambientcg-foliage001-1k",
+      "site": "ambientcg.com",
+      "asset": "Foliage001",
+      "page": "https://ambientcg.com/a/Foliage001",
+      "url": "https://ambientcg.com/get?file=Foliage001_1K-JPG.zip",
+      "file": "Foliage001_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 3899839,
+      "sha256": "9d24074827b412adcf963b073943852a07324825df60796e85bb91e5d2aceee7"
+    },
+    {
+      "id": "ambientcg-bark005-1k",
+      "site": "ambientcg.com",
+      "asset": "Bark005",
+      "page": "https://ambientcg.com/a/Bark005",
+      "url": "https://ambientcg.com/get?file=Bark005_1K-JPG.zip",
+      "file": "Bark005_1K-JPG.zip",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 4295962,
+      "sha256": "3a6181f9b1f056d4807532ce456518d81ccd63d44532bd31320136bd9012ec84"
+    },
+    {
+      "id": "polyhaven-bark-willow-02-diff-1k",
+      "site": "polyhaven.com",
+      "asset": "bark_willow_02",
+      "page": "https://polyhaven.com/a/bark_willow_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow_02/bark_willow_02_diff_1k.jpg",
+      "file": "bark_willow_02_diff_1k.jpg",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 998966,
+      "sha256": "95e1380566834aab220bd8ea9a5287f3bfff46910c18017fcb46ebbbe832024f"
+    },
+    {
+      "id": "polyhaven-grass-path-2-arm-1k",
+      "site": "polyhaven.com",
+      "asset": "grass_path_2",
+      "page": "https://polyhaven.com/a/grass_path_2",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_arm_1k.jpg",
+      "file": "grass_path_2_arm_1k.jpg",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 201977,
+      "sha256": "0fd19818f13c18ef2c3621bc91a3aeda9262a964ffed0bb20611980fceb09fe3"
+    },
+    {
+      "id": "polyhaven-grass-path-2-diff-1k",
+      "site": "polyhaven.com",
+      "asset": "grass_path_2",
+      "page": "https://polyhaven.com/a/grass_path_2",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_diff_1k.jpg",
+      "file": "grass_path_2_diff_1k.jpg",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 716010,
+      "sha256": "7f30b163739435c11f500f3818c7bb4922bab5f2734cc9ba6dd36817f0c9a8ab"
+    },
+    {
+      "id": "polyhaven-grass-path-2-nor-gl-1k",
+      "site": "polyhaven.com",
+      "asset": "grass_path_2",
+      "page": "https://polyhaven.com/a/grass_path_2",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_nor_gl_1k.jpg",
+      "file": "grass_path_2_nor_gl_1k.jpg",
+      "resolution": "1K",
+      "licence": "CC0-1.0",
+      "bytes": 831959,
+      "sha256": "4f6e911619d4c79a6bc340a64eac1e5fcbae8e54ea2674ed1892f6a9a1dfb5fa"
     }
   ]
 }

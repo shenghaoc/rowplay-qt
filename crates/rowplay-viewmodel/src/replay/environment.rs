@@ -40,9 +40,9 @@ pub const ENVIRONMENT_LAND: [&str; 2] = ["terrain", "far-bank"];
 /// `authored/impostor-<variant>.png` and a mesh of
 /// `authored/impostor-cards.glb` ([`card_meshes`]).
 pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
-    "tree-broadleaf-a",
-    "tree-broadleaf-b",
-    "tree-conifer",
+    "tree-willow",
+    "tree-alder",
+    "tree-birch",
     "tree-poplar",
     "shrub",
     "reeds",
@@ -55,9 +55,9 @@ pub const ENVIRONMENT_VARIANTS: [&str; 6] = [
 #[must_use]
 pub fn reach(variant: &str) -> [f64; 4] {
     match variant {
-        "shrub" => [60.0, 85.0, 105.0, 125.0],
-        "reeds" => [60.0, 78.0, 92.0, 105.0],
-        _ => [60.0, 90.0, 115.0, 125.0],
+        "shrub" => [60.0, 85.0, 100.0, 110.0],
+        "reeds" => [60.0, 70.0, 75.0, 80.0],
+        _ => [60.0, 90.0, 102.0, 113.0],
     }
 }
 
@@ -135,7 +135,15 @@ pub fn validate_environment(bytes: &[u8]) -> Result<Environment, AssetError> {
         .chain(&ENVIRONMENT_VARIANTS)
         .copied()
         .collect();
-    validate_pack(bytes, ENVIRONMENT_PREFIX, &names, &ATTRIBUTES)
+    let pack = validate_pack(bytes, ENVIRONMENT_PREFIX, &names, &ATTRIBUTES)?;
+    // A plant shows the foliage image through its UV map.
+    validate_pack_meshes(
+        bytes,
+        ENVIRONMENT_PREFIX,
+        &ENVIRONMENT_VARIANTS,
+        &["TEXCOORD_0"],
+    )?;
+    Ok(pack)
 }
 
 /// Validates the authored SkiErg environment pack and counts its triangles.
@@ -497,7 +505,7 @@ mod tests {
         for (index, name) in names.iter().enumerate() {
             accessors.push(json!({"count": 3 * (index + 1)}));
             meshes.push(json!({"name": name, "primitives": [{
-                "attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2},
+                "attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2, "TEXCOORD_0": 2},
                 "indices": 3 + index,
             }]}));
             nodes.push(json!({"name": name, "mesh": index}));
@@ -533,6 +541,12 @@ mod tests {
                 .expect("attributes")
                 .remove("COLOR_0");
         };
+        let no_image = |json: &mut Value| {
+            json["meshes"][5]["primitives"][0]["attributes"]
+                .as_object_mut()
+                .expect("attributes")
+                .remove("TEXCOORD_0");
+        };
         let lines = |json: &mut Value| json["meshes"][4]["primitives"][0]["mode"] = json!(1);
         let material = |json: &mut Value| json["materials"] = json!([{"name": "grass"}]);
         for (label, mutate, needle) in [
@@ -548,6 +562,7 @@ mod tests {
             ("shared mesh", &shared, "drawn by 2 nodes"),
             ("nested node", &nested, "nested"),
             ("no vertex colour", &no_colour, "no COLOR_0"),
+            ("no texture coordinates", &no_image, "no TEXCOORD_0"),
             ("line primitive", &lines, "not a triangle list"),
             ("material", &material, "carries materials"),
         ] {

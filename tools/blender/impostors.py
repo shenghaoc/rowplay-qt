@@ -34,7 +34,7 @@ from mathutils import Vector, noise
 from mathutils.bvhtree import BVHTree
 
 from common import instance_table
-from export_environment import PREFIX, TIERS, VARIANTS, _srgb, export
+from export_environment import FOLIAGE, PREFIX, TIERS, VARIANTS, _srgb, export
 import export_ski_environment as ski
 
 # A card of the rowing venue starts at 60 m to 150 m, by tier. A 12 m tree at
@@ -45,11 +45,16 @@ SUPERSAMPLE = 4
 MARGIN = 2  # transparent texels around each card, to keep the edge off the clamp
 # The shade of a surface, from one that faces the ground to one that faces the sky.
 SHADE = (0.55, 1.15)
+# The alpha that cuts a variant in the scene, and the gain of its coverage.
+LOOK = {"reeds": (0.35, 1.8)}
 BUDGET = {"texels": 196_608, "bytes": 262_144}
 
 
-def card(obj, bough=None):
-    """Returns the side view of the variant: (rgba rows from the top, sRGB
+def card(obj, image, cutoff=0.5, gain=1.0):
+    """Returns the side view of the variant, which shows parts of `image`.
+    `cutoff` is the alpha that cuts the cards of the variant, and `gain`
+    multiplies the coverage, thus a thin crown does not go away at a distance.
+    The result is (rgba rows from the top, sRGB
     with straight alpha, in 0..1; width and height in metres; the height of
     its centre above the ground)."""
     mesh = obj.data
@@ -66,16 +71,14 @@ def card(obj, bough=None):
     colour = colour.reshape(count, 4)[:, :3]
     shade = SHADE[0] + (SHADE[1] - SHADE[0]) * (0.5 + 0.5 * normal[:, 2])
     lit = np.clip(colour * shade[:, None], 0.0, 1.0)
-    # A conifer of the SkiErg has bough cards: the image `bough` gives the
-    # colour and cuts the card where its alpha is below 0.5, as the material
-    # does. Without `bough` the vertex colours give the colour, whatever the
-    # UV maps of the mesh.
+    # The plants have cards: the image gives the colour and cuts the card
+    # where its alpha is below `cutoff`, as the material does.
     uv = texture = None
-    if bough is not None and mesh.uv_layers:
+    if mesh.uv_layers:
         uv = np.zeros((count, 2))
         for loop, at in zip(mesh.loops, mesh.uv_layers[0].data):
             uv[loop.vertex_index] = at.uv
-        source = bpy.data.images[bough]
+        source = image
         side = source.size[0]
         texture = np.empty(side * side * 4, dtype=np.float32)
         source.pixels.foreach_get(texture)
@@ -97,7 +100,7 @@ def card(obj, bough=None):
 
     w, h = width * SUPERSAMPLE, height * SUPERSAMPLE
     nearest = np.full((h, w), np.inf)
-    image = np.zeros((h, w, 3))
+    picture = np.zeros((h, w, 3))
     covered = np.zeros((h, w), dtype=bool)
     triangles = np.empty(len(mesh.loop_triangles) * 3, dtype=np.int32)
     mesh.loop_triangles.foreach_get("vertices", triangles)
@@ -123,19 +126,19 @@ def card(obj, bough=None):
             last = texture.shape[0] - 1
             texel = texture[np.clip((at[..., 1] * last).round().astype(int), 0, last),
                             np.clip((at[..., 0] * last).round().astype(int), 0, last)]
-            hit &= texel[..., 3] >= 0.5
+            hit &= texel[..., 3] >= cutoff
             tone = tone * texel[..., :3]
         view[hit] = d[hit]
-        image[top:bottom, left:right][hit] = tone[hit]
+        picture[top:bottom, left:right][hit] = tone[hit]
         covered[top:bottom, left:right] |= hit
 
     # Reduce to texels: the colour is the mean of the covered samples, and
     # the alpha is their share.
     blocks = covered.reshape(height, SUPERSAMPLE, width, SUPERSAMPLE)
     samples = blocks.sum(axis=(1, 3))
-    total = (image * covered[..., None]).reshape(height, SUPERSAMPLE, width, SUPERSAMPLE, 3).sum(axis=(1, 3))
+    total = (picture * covered[..., None]).reshape(height, SUPERSAMPLE, width, SUPERSAMPLE, 3).sum(axis=(1, 3))
     rgb = total / np.maximum(samples, 1)[..., None]
-    alpha = samples / SUPERSAMPLE ** 2
+    alpha = np.minimum(samples / SUPERSAMPLE ** 2 * gain, 1.0)
     # Extend the colour into the empty texels. Then a filtered or mipmapped
     # edge blends with foliage, not with black.
     filled = samples > 0
@@ -173,21 +176,20 @@ def write_png(path, rgba):
     bpy.data.images.remove(img)
 
 
-def write_cards(output, mesh_prefix, file_prefix, variants, bough=None):
+def write_cards(output, mesh_prefix, file_prefix, variants, image):
     """Writes the cards of one sport to `output`: `<file_prefix><variant>.png`
     for each variant, and `<file_prefix>cards.glb` with one rectangle for
     each variant, named `<mesh_prefix>card-<variant>`.
 
     A rectangle has the size of its image in metres. It is centred and
     upright, with the image over all of it. In Qt it is in the XY plane and
-    faces +Z, as `#Rectangle`. `bough` is the image of the bough cards of
-    the meshes, if they have one (`card`).
+    faces +Z, as `#Rectangle`.
 
     Returns (the size in metres and the centre height of each variant, the
     `cards` section of the manifest, the written files, the texels)."""
     sizes, cards, names, texels, objects = {}, {}, [], 0, []
     for variant in variants:
-        rgba, metres, centre = card(bpy.data.objects[mesh_prefix + variant], bough)
+        rgba, metres, centre = card(bpy.data.objects[mesh_prefix + variant], image)
         name = f"{file_prefix}{variant}.png"
         write_png(output / name, rgba)
         names.append(name)
@@ -211,6 +213,19 @@ def write_cards(output, mesh_prefix, file_prefix, variants, bough=None):
     return sizes, cards, names, texels
 
 
+def _open_foot(rgba, metres, centre):
+    """Cuts the foot of the reeds in each column at its own height above the
+    water. A card meets the water on one straight line, and the uncut foot
+    shows that line as a step."""
+    rng = random.Random(7)
+    water = rgba.shape[0] - round((centre - metres[1] / 2) * -PX_PER_M)
+    cut = 0
+    for column in range(rgba.shape[1]):
+        if column % 2 == 0:
+            cut = rng.choice((0, 2, 4, 6, 8))
+        rgba[water - cut:, column, 3] = 0.0
+
+
 def write_crossed_cards(output, variants):
     """Writes the images and `impostor-cards.glb` of the rowing venue.
 
@@ -222,10 +237,13 @@ def write_crossed_cards(output, variants):
 
     Returns (the `cards` section of the manifest, the written files, the
     texels)."""
+    foliage = bpy.data.images.load(str(output / FOLIAGE))
     cards, names, texels, objects = {}, [], 0, []
     for variant in variants:
         source = bpy.data.objects[PREFIX + variant]
-        rgba, metres, centre = card(source)
+        rgba, metres, centre = card(source, foliage, *LOOK.get(variant, (0.4, 1.35)))
+        if variant == "reeds":
+            _open_foot(rgba, metres, centre)
         name = f"impostor-{variant}.png"
         write_png(output / name, rgba)
         names.append(name)
@@ -274,6 +292,9 @@ def build(source, output):
     return {
         "source": Path(source).name,
         "sourceSha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+        # The cards show parts of the foliage image, thus they are made again
+        # when it changes (`asset_hashes.rs` compares it with the pin of the image).
+        "foliageSha256": hashlib.sha256((output / FOLIAGE).read_bytes()).hexdigest(),
         "blender": bpy.app.version_string,
         "pixelsPerMetre": PX_PER_M,
         "cards": cards,
@@ -389,7 +410,7 @@ def build_ski(source, output):
     bpy.context.view_layer.update()
     grounds = ski.exported_grounds(output / "ski-environment.glb")
     sizes, cards, names, texels = write_cards(output, ski.PREFIX, "impostor-ski-", [v for v, _ in SKI["cards"]],
-                                              bough=ski.BOUGH)
+                                              bpy.data.images[ski.BOUGH])
     entries = ski_scatter(sizes, grounds)
     # The tables are written only if each card passes on each of its tiers.
     faults = ski_card_problems(entries, sizes, grounds)
