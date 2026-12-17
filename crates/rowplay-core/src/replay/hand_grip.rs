@@ -11,6 +11,15 @@ use thiserror::Error;
 
 use glam::{DQuat, DVec3};
 
+mod thumb_wrap;
+
+pub use thumb_wrap::{
+    ACROSS_DEGREES, CMC_FLEXION_DEGREES, CMC_PALMAR_ABDUCTION_DEGREES, CMC_PRONATION_DEGREES,
+    GripTop, PAD_SEATED, THUMB_FLESH_POINTS, THUMB_RANGE_NAMES, ThumbRest, ThumbSkinPoint,
+    ThumbWrap, ThumbWrapPose, ThumbWrapReport, ThumbWrapSearch, assess_thumb_wrap,
+    solve_thumb_wrap,
+};
+
 /// The hand geometry of one athlete, in the basis of its hand joint. A
 /// modelled athlete has its own values in its contract.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -430,7 +439,7 @@ fn section_distance(section: &GripSection, point: [f64; 2]) -> f64 {
 /// The flesh below the held bone points of one digit, in metres. The closure
 /// holds each point at the surface plus its flesh, thus the skin touches the
 /// surface.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct StationFlesh {
     /// At the head of the intermediate bone and proximal to it.
     pub intermediate: f64,
@@ -466,7 +475,7 @@ impl StationFlesh {
 }
 
 /// The [`StationFlesh`] of each finger.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[expect(missing_docs, reason = "the field names are the fingers")]
 pub struct FingerFlesh {
     pub index: StationFlesh,
@@ -503,11 +512,10 @@ pub struct ClosureOptions {
     /// The flesh of the thumb. `None` uses `DEFAULT_DIGIT_FLESH`, or
     /// `THUMB_END_PAD_ALLOWANCE` for a flat handle end.
     pub thumb_flesh: Option<StationFlesh>,
-    /// A surface for the thumb pose in place of [`Self::surface`]. The thumb
-    /// report always uses [`Self::surface`], with the mode and the default
-    /// flesh of that surface. Use it for a thumb along a shaft after the end
-    /// of the drawn grip, where the pad finds no surface.
-    pub thumb_pose_surface: Option<GripSurface>,
+    /// A thumb that wraps the grip with its anatomical axes, in place of
+    /// the thumb closure. The pad rests on the backs of the fingers
+    /// ([`solve_thumb_wrap`]). [`Self::thumb_oppose`] does not apply.
+    pub thumb_wrap: Option<ThumbWrap>,
     /// Solves the three finger stages together for a final enclosure.
     pub wrap_finger_stages: bool,
 }
@@ -522,6 +530,10 @@ pub struct DigitStagePose {
     pub flex: f64,
     /// The opposition about the local Z (thumb root only).
     pub oppose: f64,
+    /// A local turn in place of the opposition and the flexion: the joint
+    /// of a wrapped thumb ([`ThumbWrap`]).
+    #[serde(default)]
+    pub turn: Option<DQuat>,
 }
 
 /// The contact report of one digit.
@@ -860,20 +872,7 @@ fn solve_closure(
             0.0
         };
         let mut flexions = [0.0_f64; 3];
-        let posed_on = options
-            .thumb_pose_surface
-            .as_ref()
-            .filter(|_| is_thumb)
-            .map(|surface| (surface, Channel::new(centre, axis, surface)));
-        let (pose_surface, pose_channel) = posed_on
-            .as_ref()
-            .map_or((&options.surface, &channel), |(surface, channel)| {
-                (*surface, channel)
-            });
-        // The pose uses the pose surface and the report uses the held
-        // surface, each with its own mode and default flesh.
-        let thumb_end = is_thumb && pose_surface.thumb_end_axial.is_some();
-        let reported_thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
+        let thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
         let digit_flesh = |at_thumb_end: bool| {
             if is_thumb {
                 options
@@ -890,21 +889,37 @@ fn solve_closure(
                     .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
             }
         };
+        if let Some(wrap) = options.thumb_wrap.as_ref().filter(|_| is_thumb) {
+            let turns = wrap.turns(chain);
+            thumb_wrap::turned_points(chain, &turns, &mut points);
+            report_digit(
+                chain,
+                &points,
+                [Some(turns[0]), Some(turns[1]), Some(turns[2])],
+                [&flexions, &[0.0; 3]],
+                thumb_end,
+                chain.joints.len(),
+                &options.surface,
+                digit_flesh(thumb_end),
+                &channel,
+                false,
+                &mut closure,
+            );
+            continue;
+        }
         let flesh = digit_flesh(thumb_end);
-        let reported_flesh = digit_flesh(reported_thumb_end);
         let tip = chain.joints.len();
 
         // A radial thumb is almost parallel to the shaft, thus only its pad
         // tip is constrained. For a finger, each point distal to the stage
         // is constrained.
-        let collision_point = |stage: usize, at_thumb_end: bool| {
-            if is_thumb && !at_thumb_end {
+        let first_collision_point = |stage: usize| {
+            if is_thumb && !thumb_end {
                 chain.joints.len()
             } else {
                 stage + 1
             }
         };
-        let first_collision_point = |stage: usize| collision_point(stage, thumb_end);
         macro_rules! clearance {
             ($stage:expr) => {
                 stage_clearance(
@@ -912,9 +927,9 @@ fn solve_closure(
                     &flexions,
                     oppose,
                     thumb_end,
-                    pose_surface,
+                    &options.surface,
                     flesh,
-                    pose_channel,
+                    &channel,
                     first_collision_point($stage),
                     &mut points,
                 )
@@ -1123,10 +1138,10 @@ fn solve_closure(
             chain,
             &flexions,
             oppose,
-            reported_thumb_end,
-            collision_point(0, reported_thumb_end),
+            thumb_end,
+            first_collision_point(0),
             &options.surface,
-            reported_flesh,
+            flesh,
             &channel,
             false,
             &mut points,
@@ -1167,6 +1182,7 @@ pub fn closure_clearance(
         let is_thumb = chain.digit == "thumb";
         let mut flexions = [0.0_f64; 3];
         let mut oppose = 0.0;
+        let mut turns = [None; 3];
         for (stage, joint) in chain.joints.iter().enumerate() {
             if let Some(pose) = closure
                 .poses
@@ -1174,6 +1190,7 @@ pub fn closure_clearance(
                 .find(|pose| pose.helper == joint.helper)
             {
                 flexions[stage] = pose.flex;
+                turns[stage] = pose.turn;
                 if stage == 0 {
                     oppose = pose.oppose;
                 }
@@ -1199,6 +1216,23 @@ pub fn closure_clearance(
         } else {
             1
         };
+        if let [Some(cmc), Some(mcp), Some(ip)] = turns {
+            thumb_wrap::turned_points(chain, &[cmc, mcp, ip], &mut points);
+            report_digit(
+                chain,
+                &points,
+                turns,
+                [&flexions, &[oppose, 0.0, 0.0]],
+                thumb_end,
+                first_point,
+                &options.surface,
+                flesh,
+                &channel,
+                !is_thumb,
+                &mut measured,
+            );
+            continue;
+        }
         record_digit(
             chain,
             &flexions,
@@ -1230,6 +1264,36 @@ fn record_digit(
     closure: &mut GripClosure,
 ) {
     digit_points(chain, flexions, oppose, points);
+    report_digit(
+        chain,
+        points,
+        [None; 3],
+        [flexions, &[oppose, 0.0, 0.0]],
+        thumb_end,
+        first_point,
+        surface,
+        flesh,
+        channel,
+        report_segments,
+        closure,
+    );
+}
+
+/// Records the posed `points` of a digit: its contact and the pose of each
+/// helper, from `turns` or from `[flexions, opposes]`.
+fn report_digit(
+    chain: &HandDigitChain,
+    points: &[DVec3; 4],
+    turns: [Option<DQuat>; 3],
+    [flexions, opposes]: [&[f64; 3]; 2],
+    thumb_end: bool,
+    first_point: usize,
+    surface: &GripSurface,
+    flesh: StationFlesh,
+    channel: &Channel,
+    report_segments: bool,
+    closure: &mut GripClosure,
+) {
     let tip = chain.joints.len();
     let mut surface_distance = f64::INFINITY;
     // The same constrained points as in the solver.
@@ -1268,7 +1332,8 @@ fn record_digit(
         closure.poses.push(DigitStagePose {
             helper: joint.helper.clone(),
             flex: flexions[stage],
-            oppose: if stage == 0 { oppose } else { 0.0 },
+            oppose: opposes[stage],
+            turn: turns[stage],
         });
     }
 }
@@ -1315,13 +1380,46 @@ mod tests {
             thumb_oppose: 0.3,
             finger_flesh: None,
             thumb_flesh: None,
-            thumb_pose_surface: None,
+            thumb_wrap: None,
             wrap_finger_stages: false,
         }
     }
 
     fn solve(chains: &[HandDigitChain], options: &ClosureOptions) -> GripClosure {
         solve_hand_grip_closure_with_frame(chains, options, test_frame(options.side))
+    }
+
+    /// The least distance below a pivoting grip top is the least of the
+    /// distances at dense pivots, whether the least is at an end of the
+    /// range or inside it.
+    #[test]
+    fn the_grip_top_is_below_at_every_pivot() {
+        let top = GripTop {
+            anchor: DVec3::new(0.01, -0.02, 0.03),
+            thumbward: DVec3::Y,
+            distal: DVec3::Z,
+            height: 0.05,
+            pivots: [0.0, 0.4],
+        };
+        for point in [
+            DVec3::new(0.0, 0.02, 0.0),
+            DVec3::new(0.0, 0.0, 0.05),
+            DVec3::new(0.0, 0.03, -0.04),
+            DVec3::new(0.0, -0.02, 0.06),
+        ] {
+            let sampled = (0..=4000)
+                .map(|k| {
+                    let turn = 0.4 * f64::from(k) / 4000.0;
+                    let axis = turn.cos() * top.thumbward + turn.sin() * top.distal;
+                    (top.anchor + axis * top.height - point).dot(axis)
+                })
+                .fold(f64::INFINITY, f64::min);
+            assert!(
+                (top.below(point) - sampled).abs() < 1e-8,
+                "{point}: {} against {sampled}",
+                top.below(point)
+            );
+        }
     }
 
     #[test]
@@ -1390,87 +1488,121 @@ mod tests {
     }
 
     #[test]
-    fn a_thumb_pose_surface_poses_the_thumb_and_nothing_else() {
+    fn a_wrapped_thumb_turns_the_thumb_and_nothing_else() {
         let chains = chains_with_thumb();
         let held = options(0.02, None);
         let plain = solve(&chains, &held);
-        let mut same = held.clone();
-        same.thumb_pose_surface = Some(held.surface.clone());
-        assert_eq!(solve(&chains, &same), plain);
-
-        let mut thin = held.clone();
-        thin.surface.radius = 0.0001;
-        let unreached = solve(&chains, &thin);
-        thin.thumb_pose_surface = Some(held.surface.clone());
-        let posed = solve(&chains, &thin);
-        let thumb = |closure: &GripClosure| -> Vec<f64> {
-            closure
-                .poses
-                .iter()
-                .filter(|pose| pose.helper.starts_with("test:thumb"))
-                .map(|pose| pose.flex)
-                .collect()
+        let mut wrapped = held.clone();
+        let pose = ThumbWrapPose {
+            cmc: [0.3, -0.2, 0.1],
+            mcp: 0.4,
+            ip: 0.5,
         };
-        assert_eq!(thumb(&posed), thumb(&plain), "posed on its own surface");
-        for (with, without) in posed.poses.iter().zip(&unreached.poses) {
-            if !with.helper.starts_with("test:thumb") {
+        wrapped.thumb_wrap = Some(ThumbWrap {
+            pad: DVec3::new(0.2, -0.3, -0.9).normalize(),
+            pose,
+        });
+        let closure = solve(&chains, &wrapped);
+        for (with, without) in closure.poses.iter().zip(&plain.poses) {
+            if with.helper.starts_with("test:thumb") {
+                assert!(with.turn.is_some(), "{} has no turn", with.helper);
+                assert_eq!((with.flex, with.oppose), (0.0, 0.0));
+            } else {
                 assert_eq!(with, without, "a finger moved");
             }
         }
-        let report = |closure: &GripClosure| {
-            closure
-                .contacts
+        // The pivot measure poses the thumb from the same turns.
+        let frame = test_frame(1.0);
+        let again = closure_clearance(
+            &chains,
+            &wrapped,
+            &closure,
+            frame.channel_centre(wrapped.surface.radius),
+            frame.curl_axis,
+        );
+        let thumb = |contacts: &[DigitContact]| {
+            contacts
                 .iter()
                 .find(|contact| contact.digit == "thumb")
                 .expect("the thumb's report")
                 .clone()
         };
-        // The report uses the held surface, not the pose surface.
-        assert_eq!(thumb(&posed), thumb(&unreached));
-        assert_eq!(report(&posed), report(&unreached));
-        assert_ne!(report(&posed), report(&plain));
+        assert_eq!(thumb(&again).tip, thumb(&closure.contacts).tip);
     }
 
     #[test]
-    fn a_thumb_is_reported_with_the_held_surfaces_default_flesh() {
-        // The pose surface is a flat end and the held surface is radial. The
-        // report must use the radial default flesh, not the 9.5 mm of the
-        // flat end.
-        let frame = test_frame(1.0);
-        let mut options = options(0.02, None);
-        options.thumb_pose_surface = Some(GripSurface {
-            thumb_end_axial: Some(0.01),
-            ..options.surface.clone()
-        });
-        let closure = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &options, frame);
-        let thumb = closure
-            .contacts
+    fn a_wrap_of_zero_is_the_rest_thumb() {
+        let chains = chains_with_thumb();
+        let thumb = chains
             .iter()
-            .find(|contact| contact.digit == "thumb")
-            .expect("the thumb's report");
-        let centre = frame.channel_centre(options.surface.radius);
-        let expected = distance_to_axis(thumb.tip, centre, frame.curl_axis)
-            - options.surface.radius
-            - DEFAULT_DIGIT_FLESH;
-        assert!(
-            (thumb.surface_distance - expected).abs() < 1e-12,
-            "{} vs {expected}",
-            thumb.surface_distance
-        );
-        assert_eq!(thumb.contact, expected.abs() < CONTACT_BAND);
-        // The pose used the allowance of the flat end.
-        let mut measured = options.clone();
-        measured.thumb_flesh = Some(StationFlesh::uniform(DEFAULT_DIGIT_FLESH));
-        let measured = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &measured, frame);
-        let tip = |solved: &GripClosure| {
-            solved
-                .contacts
-                .iter()
-                .find(|contact| contact.digit == "thumb")
-                .expect("the thumb's report")
-                .tip
+            .find(|chain| chain.digit == "thumb")
+            .expect("a thumb");
+        let wrap = ThumbWrap {
+            pad: DVec3::new(0.1, 0.4, -0.9).normalize(),
+            pose: ThumbWrapPose {
+                cmc: [0.0; 3],
+                mcp: 0.0,
+                ip: 0.0,
+            },
         };
-        assert_ne!(tip(&measured), thumb.tip);
+        let mut turned = [DVec3::ZERO; 4];
+        thumb_wrap::turned_points(thumb, &wrap.turns(thumb), &mut turned);
+        let mut rest = [DVec3::ZERO; 4];
+        digit_points(thumb, &[0.0; 3], 0.0, &mut rest);
+        for (a, b) in turned.iter().zip(&rest) {
+            assert!(a.distance(*b) < 1e-12, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn a_wrapped_thumb_flexes_toward_its_pad() {
+        let chains = chains_with_thumb();
+        let thumb = chains
+            .iter()
+            .find(|chain| chain.digit == "thumb")
+            .expect("a thumb");
+        let pad = DVec3::new(0.1, 0.4, -0.9).normalize();
+        let tip = |pose: ThumbWrapPose| {
+            let mut points = [DVec3::ZERO; 4];
+            thumb_wrap::turned_points(thumb, &ThumbWrap { pad, pose }.turns(thumb), &mut points);
+            points
+        };
+        let rest = tip(ThumbWrapPose {
+            cmc: [0.0; 3],
+            mcp: 0.0,
+            ip: 0.0,
+        });
+        // Each flexion moves the distal points to the pad side of the bone
+        // above the joint.
+        for (stage, pose) in [
+            ThumbWrapPose {
+                cmc: [0.2, 0.0, 0.0],
+                mcp: 0.0,
+                ip: 0.0,
+            },
+            ThumbWrapPose {
+                cmc: [0.0; 3],
+                mcp: 0.2,
+                ip: 0.0,
+            },
+            ThumbWrapPose {
+                cmc: [0.0; 3],
+                mcp: 0.0,
+                ip: 0.2,
+            },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let bent = tip(pose);
+            let local = thumb.joints[stage].quaternion.inverse() * pad;
+            let pad_side = thumb.joints[stage].quaternion
+                * (local - DVec3::Y * local.dot(DVec3::Y)).normalize();
+            assert!(
+                (bent[3] - rest[3]).dot(pad_side) > 0.0,
+                "stage {stage} does not flex to the pad"
+            );
+        }
     }
 
     #[test]

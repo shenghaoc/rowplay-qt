@@ -99,7 +99,7 @@ mod current {
 
     pub(crate) fn rig() -> Rig {
         let athlete = read_athlete(GLB).expect("the athlete");
-        let meshes = GripMeshes::read(SHELL, POLE, BIKE).expect("the drawn grips");
+        let meshes = GripMeshes::read(SHELL, POLE, BIKE, GLB).expect("the drawn grips");
         let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
         let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
         let grips = [Sport::Rower, Sport::Skierg, Sport::Bike].map(|sport| {
@@ -109,7 +109,7 @@ mod current {
                     sport,
                     side,
                     solver.hand_frame(side),
-                    solver.grip_surface(sport, side),
+                    solver.measured_grip(sport, side),
                 )
                 .expect("the grip")
             })

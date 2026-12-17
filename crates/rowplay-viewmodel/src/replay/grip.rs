@@ -10,8 +10,9 @@ use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::bike_equipment as bike;
 use rowplay_core::replay::hand_grip::{
-    ClosureOptions, DigitJoint, FingerFlesh, GripClosure, GripShape, GripSurface, HandDigitChain,
-    HandFrame, StationFlesh, solve_hand_grip_closure_with_frame,
+    ClosureOptions, DigitJoint, FingerFlesh, GripClosure, GripShape, GripSurface, GripTop,
+    HandDigitChain, HandFrame, StationFlesh, ThumbWrap, ThumbWrapReport, ThumbWrapSearch,
+    assess_thumb_wrap, solve_hand_grip_closure_with_frame,
 };
 use rowplay_core::replay::rig_pose::RowerRigPose;
 use rowplay_core::replay::row_equipment as row;
@@ -20,6 +21,7 @@ use rowplay_core::replay::ski_equipment as ski;
 use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, Segment, Side};
 use super::bike::BikeFit;
 use super::equipment::{oar_rotations, quat_mul};
+use super::grip_surface::MeasuredGrip;
 
 /// The maximum palm-tilt relief of the rower (rad).
 pub(crate) const ROWER_PALM_TILT: f64 = 0.75;
@@ -163,7 +165,7 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
         thumb_oppose,
         finger_flesh: None,
         thumb_flesh: None,
-        thumb_pose_surface: None,
+        thumb_wrap: None,
         wrap_finger_stages,
     }
 }
@@ -288,15 +290,17 @@ pub fn athlete_closure_flesh(hand: &HandConstants) -> (FingerFlesh, StationFlesh
 ///
 /// The options are those of [`closure_options`] with these changes:
 ///
-/// - `surface` is the drawn equipment ([`super::grip_surface`]).
+/// - `surface` is the drawn equipment of `grip` ([`super::grip_surface`]).
 /// - The digit flesh is that of the athlete ([`athlete_closure_flesh`]).
 /// - On the RowErg, the thumb opposition seats the thumb on the end face of
 ///   the handle ([`row_thumb_on_the_end_face`]), or keeps its value.
-/// - On the SkiErg, the thumb opposition points the thumb to the top of the
-///   grip ([`ski_thumb_toward_the_grip_top`]).
+/// - On the SkiErg, the thumb wraps the grip with the pose that the
+///   measurement of `grip` solved ([`MeasuredGrip::thumb_wrap`]). It rests
+///   near the backs of the index and middle fingers, not seated.
 ///
-/// The SkiErg and BikeErg thumb pads do not touch the drawn grip. See
-/// "Thumbs" and "Open work" in `docs/athlete.md`.
+/// The BikeErg thumb pads do not touch the drawn drop, and the SkiErg pads
+/// touch neither the grip nor the fingers. See "Thumbs" and "Open work" in
+/// `docs/athlete.md`.
 #[must_use]
 pub fn athlete_closure_options(
     athlete: &Athlete,
@@ -304,10 +308,10 @@ pub fn athlete_closure_options(
     side: Side,
     frame: HandFrame,
     chains: &[HandDigitChain],
-    surface: &GripSurface,
+    grip: &MeasuredGrip,
 ) -> ClosureOptions {
     let mut options = closure_options(sport, side.sign());
-    options.surface = surface.clone();
+    options.surface = grip.surface.clone();
     let (fingers, thumb) = athlete_closure_flesh(athlete.hands.get(side));
     options.finger_flesh = Some(fingers);
     options.thumb_flesh = Some(thumb);
@@ -316,28 +320,65 @@ pub fn athlete_closure_options(
     {
         options.thumb_oppose = oppose;
     }
-    if sport == Sport::Skierg {
-        // The straight SkiErg thumb goes past the top of the drawn grip. Thus
-        // the thumb direction and its joint poses use the shaft below the palm:
-        // a cylinder of the measured seat radius with no end. The contact
-        // report uses the drawn grip.
-        let pole = GripSurface {
-            radius: surface.radius,
-            shape: GripShape::Cylinder,
-            thumb_end_axial: None,
-        };
-        let mut shaft = options.clone();
-        shaft.surface = pole.clone();
-        if let Some(oppose) = ski_thumb_toward_the_grip_top(chains, side, frame, &shaft) {
-            options.thumb_oppose = oppose;
-        }
-        options.thumb_pose_surface = Some(pole);
+    if sport == Sport::Skierg
+        && let Some(wrap) = &grip.thumb_wrap
+        && let Some(pad) = thumb_pad_in_hand(chains, wrap.pad)
+    {
+        options.thumb_wrap = Some(ThumbWrap {
+            pad,
+            pose: wrap.pose,
+        });
     }
     options
 }
 
+/// Returns the pad direction of the thumb in the rest space of the hand,
+/// from its direction `pad` in the frame of the distal thumb bone.
+fn thumb_pad_in_hand(chains: &[HandDigitChain], pad: DVec3) -> Option<DVec3> {
+    let distal = chains
+        .iter()
+        .find(|chain| chain.digit == "thumb")?
+        .joints
+        .get(2)?
+        .quaternion;
+    Some(distal * pad)
+}
+
+/// Returns the report of the wrapped SkiErg thumb of `side` on `grip`: its
+/// ranges, its margins and the gap of its pad. `None` if the grip has no
+/// wrapped thumb.
+///
+/// # Errors
+///
+/// Returns [`HandChainError`] as [`athlete_hand_chains`] does.
+pub fn ski_thumb_wrap_report(
+    athlete: &Athlete,
+    side: Side,
+    frame: HandFrame,
+    grip: &MeasuredGrip,
+) -> Result<Option<ThumbWrapReport>, HandChainError> {
+    let chains = athlete_hand_chains(athlete, side)?;
+    let Some(wrap) = &grip.thumb_wrap else {
+        return Ok(None);
+    };
+    let Some(pad) = thumb_pad_in_hand(&chains, wrap.pad) else {
+        return Ok(None);
+    };
+    let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, grip);
+    let search = ThumbWrapSearch {
+        pad,
+        finger_backs: wrap.finger_backs,
+        flesh: wrap.flesh,
+        distal_skin: wrap.distal_skin.clone(),
+        grip_top: ski_grip_top(athlete, side, frame, grip)?,
+    };
+    Ok(assess_thumb_wrap(
+        &chains, &options, frame, &search, &wrap.pose,
+    ))
+}
+
 /// Returns the grip table of one sport for one hand of the athlete, in the
-/// measured frame of the hand, on the measured `surface`.
+/// measured frame of the hand, on the measured `grip`.
 ///
 /// # Errors
 ///
@@ -347,51 +388,16 @@ pub fn athlete_grip_table(
     sport: Sport,
     side: Side,
     frame: HandFrame,
-    surface: &GripSurface,
+    grip: &MeasuredGrip,
 ) -> Result<GripTable, HandChainError> {
     let chains = athlete_hand_chains(athlete, side)?;
-    let options = athlete_closure_options(athlete, sport, side, frame, &chains, surface);
+    let options = athlete_closure_options(athlete, sport, side, frame, &chains, grip);
     let rest = |name: &str| {
         athlete
             .joint_index(name)
             .map(|joint| athlete.joints[joint].rotation)
     };
     Ok(solve_grip_table_with_frame(&chains, &options, &rest, frame))
-}
-
-/// Returns the SkiErg thumb opposition that puts the thumb along the pole
-/// with its tip to the top of the grip.
-///
-/// Two opposition ranges put the thumb pad on the pole. The value of
-/// [`closure_options`] is in the range that points the thumb to the pole
-/// tip. The search starts at the opposition that makes the thumb parallel to
-/// the pole and turns to that value. Returns `None` if the pad does not
-/// touch the pole in a quarter turn.
-#[must_use]
-pub fn ski_thumb_toward_the_grip_top(
-    chains: &[HandDigitChain],
-    side: Side,
-    frame: HandFrame,
-    options: &ClosureOptions,
-) -> Option<f64> {
-    let root = chains
-        .iter()
-        .find(|chain| chain.digit == "thumb")?
-        .joints
-        .first()?
-        .quaternion;
-    let x = root * DVec3::X;
-    let y = root * DVec3::Y;
-    let shaft = frame.thumbward(side.sign());
-    let dot = |a: DVec3, b: DVec3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let (along_x, along_y) = (dot(shaft, x), dot(shaft, y));
-    if along_x.hypot(along_y) < 1e-6 {
-        return None;
-    }
-    // The thumb points along the local Y of its root.
-    let parallel = side.sign() * (along_y.atan2(along_x) - std::f64::consts::FRAC_PI_2);
-    let step = (options.thumb_oppose - parallel).signum().to_radians();
-    first_on_the_surface(chains, frame, options, parallel, step)
 }
 
 /// Returns the RowErg thumb opposition that seats the thumb on the end face
@@ -503,9 +509,31 @@ impl PolePivot {
     }
 }
 
+/// Returns the top of the SkiErg `grip` of `side` over the pivots of the
+/// pole in the hand ([`ski_pole_pivot`]), in the frame of the hand.
+///
+/// # Errors
+///
+/// Returns [`HandChainError`] as [`athlete_hand_chains`] does.
+pub(crate) fn ski_grip_top(
+    athlete: &Athlete,
+    side: Side,
+    frame: HandFrame,
+    grip: &MeasuredGrip,
+) -> Result<GripTop, HandChainError> {
+    let pivot = ski_pole_pivot(athlete, side, frame, grip)?;
+    Ok(GripTop {
+        anchor: pivot.anchor,
+        thumbward: pivot.thumbward,
+        distal: pivot.distal,
+        height: (pivot.centre - pivot.anchor).dot(pivot.thumbward) + grip.extent[1],
+        pivots: [pivot.least, pivot.most],
+    })
+}
+
 /// Returns the SkiErg pole pivot for the hand of `side`.
 ///
-/// The function solves the closure one time on `surface` in `frame` and
+/// The function solves the closure one time on `grip` in `frame` and
 /// keeps the digits at their solved poses. Then it turns the surface about
 /// the strap anchor in the palm plane until the clearance of a digit is
 /// below [`PolePivot::bound`].
@@ -517,11 +545,12 @@ pub(crate) fn ski_pole_pivot(
     athlete: &Athlete,
     side: Side,
     frame: HandFrame,
-    surface: &GripSurface,
+    grip: &MeasuredGrip,
 ) -> Result<PolePivot, HandChainError> {
     use rowplay_core::replay::hand_grip::{WRAP_MAX_PENETRATION, closure_clearance};
     let chains = athlete_hand_chains(athlete, side)?;
-    let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, surface);
+    let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, grip);
+    let surface = &grip.surface;
     let closure = solve_hand_grip_closure_with_frame(&chains, &options, frame);
     let root = |digit: &str| {
         chains
@@ -637,7 +666,7 @@ pub struct GripTable {
 /// hand and bakes the local rotations of the helpers.
 ///
 /// The cup helper holds the carrier posture. Each other helper composes
-/// rest × oppose × flex. The solve runs one time for each sport change.
+/// rest × oppose × flex, or rest × turn for a wrapped thumb. The solve runs one time for each sport change.
 #[must_use]
 pub(crate) fn solve_grip_table_with_frame(
     chains: &[HandDigitChain],
@@ -683,9 +712,12 @@ fn grip_table(
                 continue;
             };
             let is_cup = helper.ends_with("Fingers");
-            let (flex, oppose) = by_helper
-                .get(helper)
-                .map_or((0.0, 0.0), |pose| (pose.flex, pose.oppose));
+            let pose = by_helper.get(helper);
+            if let Some(turn) = pose.and_then(|pose| pose.turn) {
+                poses.push((helper.to_owned(), rest * turn));
+                continue;
+            }
+            let (flex, oppose) = pose.map_or((0.0, 0.0), |pose| (pose.flex, pose.oppose));
             poses.push((
                 helper.to_owned(),
                 rowplay_core::replay::hand_grip::pose_digit_stage(

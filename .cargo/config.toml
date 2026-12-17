@@ -12,6 +12,17 @@
 [profile.dev.package."*"]
 debug = "line-tables-only"
 
+# The grip closure and the SkiErg thumb search are in rowplay-core, and each
+# test that builds the athlete's body solver measures the grips with them:
+# 3.2 s a time unoptimised, 1.35 s at opt-level 1 (1.2 s at 3). Level 1
+# adds 6 s to a clean build of the crate and its unit tests on four cores
+# (level 3 adds 11.5 s). Rust does not contract or reorder floating-point
+# operations at any level, thus the results are the same bits. The test
+# profile inherits this, and the precedence of Cargo puts it above
+# `build-override`, thus `rowplay-app`'s build script also uses it.
+[profile.dev.package.rowplay-core]
+opt-level = 1
+
 # The development tasks (crates/xtask). Run `cargo xtask <task>`.
 [alias]
 xtask = "run --quiet --locked -p xtask --"

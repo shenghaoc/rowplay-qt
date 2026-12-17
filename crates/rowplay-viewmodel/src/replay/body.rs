@@ -33,7 +33,7 @@ use super::grip::{
     rower_grip_frames, smoothstep,
 };
 use super::grip::{PolePivot, ski_pole_pivot};
-use super::grip_surface::GripSurfaces;
+use super::grip_surface::{GripSurfaces, MeasuredGrip};
 use super::stroke_clip::StrokeClips;
 use strum::VariantArray as _;
 
@@ -498,7 +498,7 @@ impl BodySolver {
                 athlete,
                 side,
                 solver.hands[slot(side)],
-                solver.grip_surface(Sport::Skierg, side),
+                solver.measured_grip(Sport::Skierg, side),
             )
             .map_err(|error| BodyError::PolePivot(error.to_string()))?;
             // Tolerance for the f32 storage.
@@ -550,6 +550,13 @@ impl BodySolver {
     #[must_use]
     pub fn grip_surface(&self, sport: Sport, side: Side) -> &GripSurface {
         &self.grips.grip(sport, side).surface
+    }
+
+    /// Returns the measured grip of the hand of `side` on the equipment of
+    /// `sport`: its surface, its extent and the wrapped SkiErg thumb.
+    #[must_use]
+    pub fn measured_grip(&self, sport: Sport, side: Side) -> &MeasuredGrip {
+        self.grips.grip(sport, side)
     }
 
     /// Returns the pivot of the SkiErg pole in the closed hand of `side`.

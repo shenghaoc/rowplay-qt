@@ -21,13 +21,13 @@ use rowplay_viewmodel::replay::pose::rig_targets;
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let athlete = read_athlete(include_bytes!(
-        "../../../assets/replay/authored/rowplay-athlete.glb"
-    ))?;
+    let athlete_glb = include_bytes!("../../../assets/replay/authored/rowplay-athlete.glb");
+    let athlete = read_athlete(athlete_glb)?;
     let meshes = GripMeshes::read(
         include_bytes!("../../../assets/replay/authored/rowing-shell.glb"),
         include_bytes!("../../../assets/replay/authored/ski-pole.glb"),
         include_bytes!("../../../assets/replay/authored/bike.glb"),
+        athlete_glb,
     )?;
     let solver = BodySolver::new(&athlete, GripSurfaces::measure(&athlete, &meshes)?)?;
     let dense = std::env::args().any(|arg| arg == "--dense");
@@ -42,8 +42,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for side in Side::BOTH {
             let frame = solver.hand_frame(side);
             let chains = athlete_hand_chains(&athlete, side)?;
-            let surface = solver.grip_surface(sport, side);
-            let options = athlete_closure_options(&athlete, sport, side, frame, &chains, surface);
+            let grip = solver.measured_grip(sport, side);
+            let surface = &grip.surface;
+            let options = athlete_closure_options(&athlete, sport, side, frame, &chains, grip);
             let solved = solve_hand_grip_closure_with_frame(&chains, &options, frame);
             closure.push(json!({
                 "side": side.sign(),
@@ -63,10 +64,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "tip": contact.tip,
                 })).collect::<Vec<_>>(),
                 "flex": solved.poses.iter()
-                    .map(|pose| json!({"helper": pose.helper, "flex": pose.flex, "oppose": pose.oppose}))
+                    .map(|pose| json!({
+                        "helper": pose.helper,
+                        "flex": pose.flex,
+                        "oppose": pose.oppose,
+                        "turn": pose.turn.map(|turn| turn.to_array()),
+                    }))
                     .collect::<Vec<_>>(),
             }));
-            grips.push(athlete_grip_table(&athlete, sport, side, frame, surface)?);
+            grips.push(athlete_grip_table(&athlete, sport, side, frame, grip)?);
         }
         let all: Vec<u32>;
         let steps: &[u32] = if dense {

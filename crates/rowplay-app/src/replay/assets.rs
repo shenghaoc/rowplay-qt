@@ -35,9 +35,13 @@ static ATHLETE: LazyLock<Athlete> =
     reason = "build.rs writes the measured values in full"
 )]
 static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
-    use rowplay_core::replay::hand_grip::{GripSection, GripShape, GripSurface};
+    use glam::DVec3;
+    use rowplay_core::replay::hand_grip::{
+        FingerFlesh, GripSection, GripShape, GripSurface, StationFlesh, ThumbSkinPoint,
+        ThumbWrapPose,
+    };
     use rowplay_viewmodel::replay::bike::BikeFit;
-    use rowplay_viewmodel::replay::grip_surface::MeasuredGrip;
+    use rowplay_viewmodel::replay::grip_surface::{MeasuredGrip, MeasuredThumbWrap};
     include!(concat!(env!("OUT_DIR"), "/replay_grip_surfaces.rs"))
 });
 
@@ -138,6 +142,7 @@ mod tests {
             &asset("authored/rowing-shell.glb"),
             &asset("authored/ski-pole.glb"),
             &asset("authored/bike.glb"),
+            &asset("authored/rowplay-athlete.glb"),
         )
         .expect("the drawn grips");
         assert_eq!(

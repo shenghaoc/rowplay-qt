@@ -30,7 +30,7 @@ use rowplay_viewmodel::replay::equipment::quat_mul;
 use rowplay_viewmodel::replay::glb::node_triangles;
 use rowplay_viewmodel::replay::grip::{
     athlete_closure_flesh, athlete_closure_options, athlete_grip_table, athlete_hand_chains,
-    closure_options, row_thumb_on_the_end_face, ski_thumb_toward_the_grip_top, warped_cycle,
+    closure_options, row_thumb_on_the_end_face, ski_thumb_wrap_report, warped_cycle,
 };
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::pose::{PolePlacement, geometry};
@@ -51,14 +51,23 @@ const HAND_CLOSURE: f64 = 0.5e-3;
 const STEP_BOUND: f64 = 0.028;
 
 /// Returns the grip surfaces of `athlete`, measured as `build.rs` does.
-fn grips(athlete: &Athlete) -> GripSurfaces {
-    let meshes = GripMeshes::read(SHELL, POLE, BIKE).expect("the drawn grips");
-    GripSurfaces::measure(athlete, &meshes).expect("the grip surfaces")
+/// Returns the grip surfaces of the athlete, measured once for each test
+/// process. The measure reads the hands and the drawn grips. The athletes
+/// that the tests edit change only their strokes, so they share it.
+fn grips() -> GripSurfaces {
+    static GRIPS: std::sync::OnceLock<GripSurfaces> = std::sync::OnceLock::new();
+    GRIPS
+        .get_or_init(|| {
+            let athlete = read_athlete(GLB).expect("the athlete");
+            let meshes = GripMeshes::read(SHELL, POLE, BIKE, GLB).expect("the drawn grips");
+            GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces")
+        })
+        .clone()
 }
 
 fn athlete() -> (Athlete, BodySolver) {
     let athlete = read_athlete(GLB).expect("the athlete");
-    let solver = BodySolver::new(&athlete, grips(&athlete)).expect("the body solver");
+    let solver = BodySolver::new(&athlete, grips()).expect("the body solver");
     (athlete, solver)
 }
 
@@ -269,7 +278,7 @@ fn a_step_does_not_depend_on_the_steps_before_it() {
             assert_eq!(a, b, "{sport:?}");
         }
         let fresh = read_athlete(GLB).expect("the athlete");
-        let alone = BodySolver::new(&fresh, grips(&fresh)).expect("the body solver");
+        let alone = BodySolver::new(&fresh, grips()).expect("the body solver");
         assert_eq!(
             pose(&alone, sport, 1234).locals,
             pose(&solver, sport, 1234).locals
@@ -279,8 +288,11 @@ fn a_step_does_not_depend_on_the_steps_before_it() {
 
 /// The closure seats the four fingers of each hand in each sport, with
 /// the skin of the digit on the surface. The RowErg thumb seats on the
-/// flat end of the handle. The SkiErg and BikeErg thumbs do not seat,
-/// which is open work ("Thumbs" and "Open work" in `docs/athlete.md`).
+/// flat end of the handle. The SkiErg thumb wraps the front of the grip and
+/// rests near the backs of the index and middle fingers, 21 mm off them on
+/// the skin: not seated, and not on the grip. The BikeErg thumb does not
+/// seat, which is open work ("Thumbs" and "Open work" in
+/// `docs/athlete.md`).
 #[test]
 fn the_grip_seats_the_recorded_digits() {
     let (athlete, solver) = athlete();
@@ -291,7 +303,7 @@ fn the_grip_seats_the_recorded_digits() {
                 sport,
                 side,
                 solver.hand_frame(side),
-                solver.grip_surface(sport, side),
+                solver.measured_grip(sport, side),
             )
             .expect("the grip");
             assert_eq!(table.digits, 5, "{sport:?} {side:?}");
@@ -308,7 +320,8 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
     let (athlete, solver) = athlete();
     for side in Side::BOTH {
         let frame = solver.hand_frame(side);
-        let surface = solver.grip_surface(Sport::Rower, side);
+        let grip = solver.measured_grip(Sport::Rower, side);
+        let surface = &grip.surface;
         assert_eq!(surface.thumb_end_axial, Some(SCULL_GRIP_ANCHOR_FROM_END));
         let chains = athlete_hand_chains(&athlete, side).expect("the hand");
         let mut options = closure_options(Sport::Rower, side.sign());
@@ -318,8 +331,7 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
         options.thumb_flesh = Some(thumb);
         let oppose = row_thumb_on_the_end_face(&chains, frame, &options)
             .expect("an opposition that seats the thumb");
-        let derived =
-            athlete_closure_options(&athlete, Sport::Rower, side, frame, &chains, surface);
+        let derived = athlete_closure_options(&athlete, Sport::Rower, side, frame, &chains, grip);
         assert_eq!(derived.thumb_oppose, oppose);
         eprintln!(
             "{side:?} thumb: opposition {:.4} degrees (the web's {:.4})",
@@ -358,75 +370,100 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
     }
 }
 
-/// SkiErg: the thumb points along the pole to the top of the grip.
-/// `POLE_THUMB_OPPOSE` (1.75 rad) folds it across the fingers, thus
-/// `grip::ski_thumb_toward_the_grip_top` derives the opposition. The
-/// closure does not seat the pad and does not flex the thumb.
+/// SkiErg: the thumb wraps the front of the grip, across it toward the
+/// index finger, and rests near the backs of the index and middle fingers,
+/// not seated on them. Its pose is the most relaxed of the human range that
+/// does this. A joint within 10 % of its range from a limit reads as
+/// strained, thus each joint is farther than that from its limits. The
+/// skin of the distal phalanx and the MCP and IP are below the top of the
+/// grip at every pivot of the pole in the hand. No sampled point of the
+/// phalanges goes into the grip or a finger. See "The SkiErg thumb" in
+/// `docs/athlete.md`.
 #[test]
-fn the_skierg_thumb_lies_toward_the_grip_top() {
-    use rowplay_core::replay::ski_equipment::POLE_THUMB_OPPOSE;
+fn the_skierg_thumb_wraps_onto_the_fingers() {
+    use rowplay_core::replay::hand_grip::{
+        ACROSS_DEGREES, CMC_PALMAR_ABDUCTION_DEGREES, THUMB_RANGE_NAMES, ThumbRest,
+    };
     use rowplay_viewmodel::replay::athlete::{Digit, Segment};
+    // The floor of the margin of a joint from its limits, as a fraction of
+    // its range: nearer than this reads as strained. The search maximises
+    // the least margin, and the drawn grip sets its value. Thus the floor
+    // catches strain, and it does not pin the pose.
+    const MARGIN: f64 = 0.10;
     let (athlete, solver) = athlete();
     for side in Side::BOTH {
         let frame = solver.hand_frame(side);
-        let surface = solver.grip_surface(Sport::Skierg, side);
-        let table =
-            athlete_grip_table(&athlete, Sport::Skierg, side, frame, surface).expect("the grip");
-        let hand = athlete.joint(BoneRole::sided(side, Limb::Hand));
-        let thumb = |segment| {
-            athlete
-                .helper(side, Some(Digit::Thumb), segment)
-                .expect("the thumb")
-        };
-        let in_hand = |joint: usize| {
-            let mut path = vec![joint];
-            while let Some(parent) = athlete.joints[*path.last().expect("a joint")].parent {
-                if parent == hand {
-                    break;
-                }
-                path.push(parent);
-            }
-            let mut position = DVec3::ZERO;
-            let mut rotation = DQuat::IDENTITY;
-            for &node in path.iter().rev() {
-                let rest = &athlete.joints[node];
-                position += rotation * rest.translation;
-                let local = table
-                    .poses
-                    .iter()
-                    .find(|(name, _)| *name == rest.name)
-                    .map_or(rest.rotation, |(_, posed)| *posed);
-                rotation = quat_mul(rotation, local);
-            }
-            position
-        };
-        let (root, last) = (
-            in_hand(thumb(Segment::Proximal)),
-            in_hand(thumb(Segment::Distal)),
-        );
-        let along = last - root;
-        let cosine = along.dot(frame.thumbward(side.sign())) / along.length();
-        let chains = athlete_hand_chains(&athlete, side).expect("the hand");
-        let mut options = closure_options(Sport::Skierg, side.sign());
-        options.surface.radius = surface.radius;
-        let (fingers, thumb_flesh) = athlete_closure_flesh(athlete.hands.get(side));
-        options.finger_flesh = Some(fingers);
-        options.thumb_flesh = Some(thumb_flesh);
-        let oppose = ski_thumb_toward_the_grip_top(&chains, side, frame, &options)
-            .expect("an opposition that seats the thumb");
-        assert_eq!(
-            athlete_closure_options(&athlete, Sport::Skierg, side, frame, &chains, surface)
-                .thumb_oppose,
-            oppose
-        );
+        let grip = solver.measured_grip(Sport::Skierg, side);
+        let report = ski_thumb_wrap_report(&athlete, side, frame, grip)
+            .expect("the hand")
+            .expect("a wrapped thumb");
         eprintln!(
-            "{side:?} thumb: opposition {oppose:.4} rad, cosine to the top of the grip {cosine:.3}"
+            "{side:?} thumb: CMC flexion {:.2}°, palmar abduction {:.2}°, pronation {:.2}°, \
+             MCP {:.3} rad, IP {:.3} rad; margins {:?}; pad {:.2} mm off the {:?}; \
+             clearance {:.2} mm; distal skin {:.2} mm and joints {:.2} mm below the top; \
+             tip at {:.1}°, {:.1}° from round the grip",
+            report.cmc_degrees[0],
+            report.cmc_degrees[1],
+            report.cmc_degrees[2],
+            report.pose.mcp,
+            report.pose.ip,
+            THUMB_RANGE_NAMES
+                .iter()
+                .zip(report.margins)
+                .map(|(name, margin)| format!("{name} {margin:.4}"))
+                .collect::<Vec<_>>(),
+            report.gap * 1e3,
+            report.rest,
+            report.clearance * 1e3,
+            report.tip_below_top * 1e3,
+            report.joints_below_top * 1e3,
+            report.tip_angle,
+            report.across,
         );
+        for (name, margin) in THUMB_RANGE_NAMES.iter().zip(report.margins) {
+            assert!(
+                margin >= MARGIN,
+                "{side:?}: the {name} is {margin:.4} of its range from a limit"
+            );
+        }
+        assert!(report.cmc_degrees[1] <= CMC_PALMAR_ABDUCTION_DEGREES[1]);
+        assert_eq!(report.rest, ThumbRest::FingerBacks, "{side:?}");
+        assert!(report.gap > 0.0, "{side:?}: the pad is in the fingers");
+        assert!(report.clearance >= 0.0, "{side:?}");
+        assert!(report.tip_below_top >= 0.0, "{side:?}");
+        assert!(report.joints_below_top >= 0.0, "{side:?}");
         assert!(
-            cosine > 0.97,
-            "{side:?}: the thumb's cosine to the top of the grip is {cosine:.3}"
+            (90.0..=270.0).contains(&report.tip_angle),
+            "{side:?}: the tip is at {:.1}°, on the palm side",
+            report.tip_angle
         );
-        for segment in [Segment::Intermediate, Segment::Distal] {
+        assert!(report.across <= ACROSS_DEGREES + 1e-9, "{side:?}");
+
+        // The report of a pose far from the wrap is measured as well: the
+        // straight thumb has a clearance, and its skin, not the tip of its
+        // bone, is measured against the top.
+        let mut straight = grip.clone();
+        let wrap = straight.thumb_wrap.as_mut().expect("the wrap");
+        (wrap.pose.mcp, wrap.pose.ip) = (0.0, 0.0);
+        let far = ski_thumb_wrap_report(&athlete, side, frame, &straight)
+            .expect("the hand")
+            .expect("a pose in the ranges");
+        assert!(far.clearance.is_finite(), "{side:?}: {far:?}");
+        assert!(
+            far.tip_below_top < report.tip_below_top,
+            "{side:?}: the straight thumb is {:.2} mm below the top",
+            far.tip_below_top * 1e3
+        );
+
+        // The grip table turns the three thumb joints and counts the
+        // fingers only: the pad is not on the grip.
+        let table =
+            athlete_grip_table(&athlete, Sport::Skierg, side, frame, grip).expect("the grip");
+        assert_eq!(
+            table.contacts, 4,
+            "{side:?}: the fingers seat, the thumb rests on them"
+        );
+        for segment in [Segment::Proximal, Segment::Intermediate, Segment::Distal] {
             let rest = &athlete.joints[athlete
                 .helper(side, Some(Digit::Thumb), segment)
                 .expect("the thumb")];
@@ -436,19 +473,11 @@ fn the_skierg_thumb_lies_toward_the_grip_top() {
                 .find(|(name, _)| *name == rest.name)
                 .map(|(_, rotation)| *rotation)
                 .expect("the thumb's helper");
-            assert_eq!(
+            assert_ne!(
                 posed, rest.rotation,
-                "{side:?}: the thumb's {segment:?} joint is flexed"
+                "{side:?}: the {segment:?} joint is at rest"
             );
         }
-        assert_eq!(
-            table.contacts, 4,
-            "{side:?}: the fingers seat, the thumb does not"
-        );
-        assert!(
-            (POLE_THUMB_OPPOSE - 1.75).abs() < 1e-12,
-            "the web's value stays the fallback"
-        );
     }
 }
 
@@ -464,7 +493,7 @@ fn the_skin_carries_the_body_and_the_grip() {
             Sport::Rower,
             side,
             solver.hand_frame(side),
-            solver.grip_surface(Sport::Rower, side),
+            solver.measured_grip(Sport::Rower, side),
         )
         .expect("the grip")
     });
@@ -623,7 +652,7 @@ fn the_rower_oar_yaw_is_solved_with_the_arm() {
 fn a_stroke_whose_upper_arm_is_rolled_is_refused() {
     let (athlete, _) = athlete();
     let rolled = with_upper_arm_rolled(&athlete, Side::Right, 0, 0..121, 120.0);
-    let refused = BodySolver::new(&rolled, grips(&rolled)).expect_err("rolled");
+    let refused = BodySolver::new(&rolled, grips()).expect_err("rolled");
     assert!(
         matches!(&refused, BodyError::StrokeRange(why)
             if why.contains("ShoulderAxialRotation of the upper arm")),
@@ -644,7 +673,7 @@ fn a_roll_where_the_shoulder_is_not_read_is_refused() {
         .flat_map(|side| [32, 36, 40, 44].map(|k| (side, k)))
     {
         let rolled = with_upper_arm_rolled(&athlete, side, 2, k..k + 1, 180.0);
-        let refused = BodySolver::new(&rolled, grips(&rolled)).expect_err("rolled");
+        let refused = BodySolver::new(&rolled, grips()).expect_err("rolled");
         let wanted = format!(
             "the 8 m stroke's {side:?} arm at samples {k}..={k}: the upper arm's elbow hinge \
              is 180.000 degrees off"

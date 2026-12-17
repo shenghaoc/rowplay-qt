@@ -22,6 +22,8 @@ csv.workspace = true
 quick-xml.workspace = true
 fitparser.workspace = true
 glam.workspace = true
+argmin.workspace = true
+argmin-math.workspace = true
 
 [dev-dependencies]
 base64.workspace = true

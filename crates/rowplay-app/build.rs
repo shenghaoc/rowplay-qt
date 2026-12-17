@@ -240,14 +240,20 @@ fn build_replay_asset_meta(manifest_dir: &Path, out_dir: &Path) {
     let bike = read("authored/bike.glb");
     rowplay_viewmodel::replay::bike::validate_bike(&bike)
         .unwrap_or_else(|error| panic!("authored bike fails its contract: {error}"));
-    let athlete =
-        rowplay_viewmodel::replay::athlete::read_athlete(&read("authored/rowplay-athlete.glb"))
-            .unwrap_or_else(|error| panic!("the athlete GLB is refused: {error}"));
+    let athlete_glb = read("authored/rowplay-athlete.glb");
+    let athlete = rowplay_viewmodel::replay::athlete::read_athlete(&athlete_glb)
+        .unwrap_or_else(|error| panic!("the athlete GLB is refused: {error}"));
 
     // The grip surfaces, measured on the handle, the SkiErg grip and the
-    // BikeErg drops in the closure frame of each hand.
-    let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(&shell, &pole, &bike)
-        .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
+    // BikeErg drops in the closure frame of each hand, and the SkiErg thumb
+    // that wraps its grip, measured on the athlete's hand.
+    let meshes = rowplay_viewmodel::replay::grip_surface::GripMeshes::read(
+        &shell,
+        &pole,
+        &bike,
+        &athlete_glb,
+    )
+    .unwrap_or_else(|error| panic!("read the grip meshes: {error}"));
     let surfaces =
         rowplay_viewmodel::replay::grip_surface::GripSurfaces::measure(&athlete, &meshes)
             .unwrap_or_else(|error| panic!("measure the grip surfaces: {error}"));
@@ -286,10 +292,48 @@ fn write_grip_surfaces(
                     list + "]).expect(\"two stations\")"
                 }
             };
+            let thumb_wrap = grip.thumb_wrap.as_ref().map_or_else(
+                || "None".to_owned(),
+                |wrap| {
+                    let station = |flesh: rowplay_core::replay::hand_grip::StationFlesh| {
+                        format!(
+                            "StationFlesh {{ intermediate: {:?}, distal: {:?}, pad: {:?} }}",
+                            flesh.intermediate, flesh.distal, flesh.pad
+                        )
+                    };
+                    let backs = wrap.finger_backs;
+                    format!(
+                        "Some(MeasuredThumbWrap {{ finger_backs: FingerFlesh {{ index: {}, \
+                         middle: {}, ring: {}, pinky: {} }}, pad: DVec3::new({:?}, {:?}, {:?}), \
+                         flesh: {:?}, distal_skin: vec![{}], pivots: {:?}, pose: ThumbWrapPose {{ cmc: {:?}, mcp: {:?}, ip: {:?} }} }})",
+                        station(backs.index),
+                        station(backs.middle),
+                        station(backs.ring),
+                        station(backs.pinky),
+                        wrap.pad.x,
+                        wrap.pad.y,
+                        wrap.pad.z,
+                        wrap.flesh,
+                        wrap.distal_skin
+                            .iter()
+                            .map(|point| format!(
+                                "ThumbSkinPoint {{ at: DVec3::new({:?}, {:?}, {:?}), weights: {:?} }}",
+                                point.at.x, point.at.y, point.at.z, point.weights
+                            ))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        wrap.pivots,
+                        wrap.pose.cmc,
+                        wrap.pose.mcp,
+                        wrap.pose.ip
+                    )
+                },
+            );
             writeln!(
                 source,
                 "        MeasuredGrip {{ surface: GripSurface {{ radius: {:?}, shape: {shape}, \
-                 thumb_end_axial: {:?} }}, roundness: {:?}, radii: {:?}, extent: {:?}, drawn: {:?} }},",
+                 thumb_end_axial: {:?} }}, roundness: {:?}, radii: {:?}, extent: {:?}, drawn: {:?}, \
+                 thumb_wrap: {thumb_wrap} }},",
                 grip.surface.radius,
                 grip.surface.thumb_end_axial,
                 grip.roundness,

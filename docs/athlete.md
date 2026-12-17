@@ -235,8 +235,9 @@ and the joint transforms as JSON. The gate walk
 
 ### Skin evidence
 
-No tool in the tree measures the drawn skin against the drawn equipment.
-Use these 11 phases and criteria for that check in native captures:
+Only `the_skierg_thumb_wraps_the_grip_on_the_skin` measures the skinned
+mesh against the drawn equipment, and only for the SkiErg thumb. Use these
+11 phases and criteria for that check in native captures:
 
 - RowErg: catch 0, mid-drive 380, finish 760, half slide 1,380.
 - SkiErg: approach 1,900, plant 0, pull 300, release 540, recovery 1,100.
@@ -306,18 +307,19 @@ again and pin the new values.
 
 ### Thumbs
 
-No thumb angle is fitted. The grip closure calculates the RowErg and SkiErg
-oppositions from the hand of the athlete.
+No thumb angle is fitted. The grip closure calculates the RowErg
+opposition and the SkiErg wrap from the hand of the athlete.
 
 - **RowErg.** The thumb pushes the flat end of the handle. The opposition
   starts at 0.3 rad and turns 1° at a time in each direction, for a quarter
   turn at most. The first opposition that puts the pad on the end face is
   used (`grip::row_thumb_on_the_end_face`). The hand does not move.
-- **SkiErg.** The thumb points along the pole toward the top of the grip.
-  The opposition starts parallel to the pole and turns 1° at a time until
-  the pad is on a shaft of the seat radius
-  (`grip::ski_thumb_toward_the_grip_top`). The thumb stays straight. The
-  cosine of its angle to the grip top must be more than 0.97.
+- **SkiErg.** The thumb wraps the front of the grip from the side opposite
+  the fingers, across it toward the index finger, and rests near the backs
+  of the index and middle fingers. This is the power grip of Napier (1956),
+  second variant. The pad is not seated: a pole held by its strap needs no
+  thumb pressure. The fist keeps its orientation: the thumb side is toward
+  the top of the pole. See [the SkiErg thumb](#the-skierg-thumb).
 - **BikeErg.** The thumb hooks around the drop at an opposition of 1.56 rad.
   The grip closure holds only its pad.
 
@@ -325,12 +327,130 @@ The grip closure seats these digits, and the gate walk expects these
 counts:
 
 - RowErg: 10 of 10.
-- SkiErg: 8 of 10. The drawn grip ends 32.99 mm above the channel centre,
-  and the straight thumbs go farther than that.
+- SkiErg: 8 of 10. The thumbs rest near the fingers, not seated: on the
+  skin, the distal phalanx is 20.5 mm (left) and 20.9 mm (right) from the
+  backs of the index and middle fingers.
 - BikeErg: 8 of 10. The pads of the thumbs do not touch the drawn drop.
 
 The drawn top of the SkiErg grip is correct, because a real pole grip ends
 a few centimetres above the fist.
+
+### The SkiErg thumb
+
+The opposition of the other closures turns the thumb about the local Z of
+its root, which is tangential to the shaft. That turn cannot put the pad
+on the fingers. For the SkiErg,
+`rowplay_core::replay::hand_grip::solve_thumb_wrap` gives the thumb base
+the three rotations of the carpometacarpal (CMC) joint and flexes the MCP
+and the IP joints. No thumb angle is fitted, and no offset is added.
+
+**Axes.** The bone rolls of the rig are not the anatomy, so the axes come
+from the mesh. At each thumb joint the pronation axis is the bone, the
+abduction axis is the pad direction made square to the bone, and the
+flexion axis is the bone × the abduction axis. The pad direction is the
+first harmonic of the flesh depth around the distal thumb bone: 72 rays at
+each of 4 stations, from 30 % to 75 % of the bone
+(`replay::hand_flesh::thumb_pad`). It is 7.3° (right) and 0.2° (left)
+from the normal of the drawn thumbnail faces.
+
+**Ranges.** The ranges are measured on the posed metacarpal against the
+hand, and each value must be inside its range:
+
+| Range | Limits | Source |
+| --- | --- | --- |
+| CMC flexion, in the palm plane from the long axis of the hand | 21.5° to 74.5° | The 53° flexion-extension arc of Cooney et al. (1981) about the 48° of their reference posture |
+| CMC palmar abduction, metacarpal to second metacarpal in the plane square to the palm | 0° to 70° | Barakat et al. (2013): 61.2° ± 4.4°, 50° to 71° |
+| CMC pronation, thumbnail from the back of the hand | 71.5° to 88.5° | The 17° axial rotation arc of Cooney et al. (1981) about the 80° of their reference posture |
+| MCP and IP flexion | 0 to the thumb stage limits | The stage limits of the grip closure |
+
+Cooney's 48°, 38° and 80° are the reference posture of the trapezium
+frame, not the centres of the ranges. Chang and Pollard (2008) measured
+active arcs of 76°, 43° and 23°, which are wider. Barakat et al. measure
+palmar abduction with the standard terminology of the IFSSH, which is the
+angle between the first and the second metacarpals. The MCP does not abduct
+(Jarque-Bou et al. 2021).
+
+**The wrap.** The thumb wraps across the front of the grip toward the
+fingertips:
+
+- The tip is in the half of the grip away from the palm: 90° to 270°
+  about the grip axis from the palm direction.
+- The distal phalanx is within 45° of the direction round the grip
+  (`ACROSS_DEGREES`).
+- No point of the proximal and the distal phalanx goes into the grip or a
+  finger. The flesh at each point is measured on the mesh: the depth along
+  the pad direction made square to the bone, at 9 points of each thumb bone
+  (`replay::hand_flesh::thumb_flesh`). The metacarpal is not tested: it is
+  in the thenar, which the seat of the hand on the grip places (#362).
+- The skin of the distal phalanx, the tip and the pad included, and the
+  MCP and the IP are below the top of the grip at every pivot of the pole
+  in the hand, from 0° to 24.52° (left) and 23.08° (right). That is the
+  range the stroke solver clamps the pivot to. Over the range, the height
+  of a point below the top is `A cos t + B sin t + C`, so its least value
+  is exact: at an end or at its one minimum (`GripTop::below`). The skin is the
+  vertices that bound the distal phalanx in 400 directions, posed by their
+  skin weights to the three thumb bones as the drawn skin is
+  (`replay::hand_flesh::thumb_distal_skin`).
+
+The pad need not touch anything. The back of each finger is measured on
+the mesh: rays from the bone axis along the bone +Z, against the faces of
+the digit, at the stations of the [digit flesh](#digit-flesh)
+(`replay::hand_flesh::finger_backs`). On this mesh the fingernails are
+within 33° of the bone +Z.
+
+**Search.** A grid of 5° in the CMC and 0.125 rad in the MCP and IP gives
+8 seeds. The Nelder–Mead solver of the `argmin` crate refines each seed
+in 8 runs, each from the best pose so far. Of the poses that wrap,
+the search keeps the most relaxed: the pose with the largest smallest
+margin to the limits of the five ranges, each margin as a fraction of its
+range. The search runs at build time (`GripSurfaces::measure`), and the
+closure applies the stored pose. If a hand has no wrap, that measure
+returns a SkiErg error and the app build stops. `cargo xtask hero-fit`
+reads only the RowErg: it prints the error as a warning and continues
+(`GripSurfaces::measure_ski_thumb_wraps_apart`).
+
+**Result.** The pose on the drawn pole grip (seat radius 15.76 mm, top
+34.00 mm above the centre of the hand):
+
+| | Left | Right |
+| --- | --- | --- |
+| CMC flexion | 37.19° | 36.90° |
+| CMC palmar abduction | 59.65° | 59.52° |
+| CMC pronation | 74.01° | 74.05° |
+| MCP, IP | 0.436, 0.494 rad | 0.421, 0.474 rad |
+| Smallest margin | 14.79 % (abduction, pronation) | 14.97 % (abduction, pronation) |
+| Tip about the grip axis, distal phalanx from round | 193.9°, 45.0° | 193.3°, 45.0° |
+| Distal skin to the skin of the finger backs | 20.45 mm | 20.87 mm |
+| Distal skin below the grip top, pivot 0.02° | 3.02 mm | 2.79 mm |
+| Distal skin below the grip top, pivot 20.69° | 0.41 mm | 0.19 mm |
+| Phalanges into the grip or a finger | 0.00 mm | 0.00 mm |
+
+The thumb rests on the front of the grip near the index and middle
+fingers, not seated. Three conditions bind the pose: the skin of the distal
+phalanx at the top of the grip at the most pivot of the range, a phalanx
+on the grip or a finger, and the distal phalanx 45° from round. The search
+maximises the smallest margin, and the drawn grip sets its value: a thicker
+grip takes more palmar abduction. A joint within 10 % of its range from a
+limit reads as strained, thus `the_skierg_thumb_wraps_onto_the_fingers`
+holds each margin at 10 % or more. It does not pin the margin. The pole
+pivot range does not change.
+
+**References.**
+
+- Napier JR. The prehensile movements of the human hand. J Bone Joint
+  Surg Br 1956;38-B(4):902–913.
+- Cooney WP, Lucca MJ, Chao EY, Linscheid RL. The kinesiology of the thumb
+  trapeziometacarpal joint. J Bone Joint Surg Am 1981;63(9):1371–1381.
+  Arcs of 53° flexion-extension, 42° abduction-adduction and 17° axial
+  rotation.
+- Chang LY, Pollard NS. Method for determining kinematic parameters of the
+  in vivo thumb carpometacarpal joint. IEEE Trans Biomed Eng
+  2008;55(7):1897–1906. Active arcs of 76°, 43° and 23°.
+- Barakat MJ, Field J, Taylor J. The range of movement of the thumb. Hand
+  (N Y) 2013;8(2):179–182,
+  [doi:10.1007/s11552-013-9492-y](https://doi.org/10.1007/s11552-013-9492-y).
+- Jarque-Bou NJ et al. Appl Sci 2021;11:3158. The source for the MCP
+  without abduction.
 
 ### Known limits of the grip
 
@@ -479,8 +599,10 @@ The upper arm can get twist joints by the same design, for 16 more floats.
 - **Clavicle share.** The clavicle takes one third of the arm elevation in
   the SkiErg reference strokes. On the RowErg and the BikeErg it follows
   the trunk only. The same share there changes the law of ADR 0022.
-- **SkiErg thumb seat.** With the thumb along the pole, no pose in the
-  thumb limits puts the pad on the drawn grip.
+- **SkiErg hand seat (#362).** The skin weighted to the thumb metacarpal,
+  the web and the thenar, is 12.3 mm to 13.0 mm into the SkiErg grip. On
+  the earlier grip, of seat radius 15.34 mm, it was 9.17 mm with the thumb
+  at rest. The seat of the hand measures the palm, not the thenar.
 - **BikeErg thumb seat.** A real hand puts the thumb around the inner side
   of the drop.
 - **Grip limits.** Measure the digit flesh on the flexed skin, and correct
