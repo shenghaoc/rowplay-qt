@@ -1,203 +1,9 @@
 {
-  "blender": "5.2.1 LTS",
+  "blender": "5.3.0",
   "seed": 20260926,
   "buoyTriangles": 224,
   "buoyInstances": 256,
   "textureMax": 512,
-  "files": {
-    "bike-dressing.blend": {
-      "bytes": 105615,
-      "sha256": "d0e0dd316dcc7e5aa777341551e1462b76c21e1ed135343b306dd7b984ddc173"
-    },
-    "bike-dressing.glb": {
-      "bytes": 90428,
-      "sha256": "73770eee97beae56c57fee1eca9f6e8306456e538d2ebb08c13feeaded367db8"
-    },
-    "buoy.glb": {
-      "bytes": 7404,
-      "sha256": "529a4257bed0bf7726c423d3f2c6b6508d24e15a9a7fcfd1dba1045217f9a1a8"
-    },
-    "impostor-cards.glb": {
-      "bytes": 2816,
-      "sha256": "4bc55f1eb7ff90dec3ec82e3c367f68993bed99be9cba2d9c2d6630114c71fd4"
-    },
-    "impostor-ski-cards.glb": {
-      "bytes": 2768,
-      "sha256": "e79b873790b3f0adecc19551873239554be2602b4bb9f5f660d5c3084f2d5870"
-    },
-    "impostor-ski-fir.png": {
-      "bytes": 7241,
-      "sha256": "d85bedf716fc9acc24349cc98ebaece8c844ac55161fb9c0387525601361c056"
-    },
-    "impostor-ski-spruce.png": {
-      "bytes": 7657,
-      "sha256": "455c373591367013a10caa8dc1a695d2e73ea4245d30a62bc482cf9cb3243fa3"
-    },
-    "impostor-ski-young-spruce.png": {
-      "bytes": 3678,
-      "sha256": "f8bcf385acba88fd0c923f64c92e90ab04a89d5b250ab8367390b80cfabea0dc"
-    },
-    "impostor-tree-broadleaf-a.png": {
-      "bytes": 24219,
-      "sha256": "2bc83ae631cfd424519bfe11ff213944a28c277e2269a95d055ecea31e94847f"
-    },
-    "impostor-tree-broadleaf-b.png": {
-      "bytes": 29810,
-      "sha256": "9b4e99b564c18fb2e614fc2be18567f8a312c3844798dda5a090ced5fb6c08a2"
-    },
-    "impostor-tree-conifer.png": {
-      "bytes": 15793,
-      "sha256": "7da269261342bad736a6bbb29a589f81a24bda9f28e8422c4af8c0bc174ad5c1"
-    },
-    "instances/course.xml": {
-      "bytes": 15703,
-      "sha256": "2aae2f67d2c758d00ae333b5128bea9da3e6d1fed6445328a3541c2087175d3d"
-    },
-    "instances/dressing-bench.xml": {
-      "bytes": 763,
-      "sha256": "84838021b6a0766b5f7c5139e8cd86acdbe64102eee63db8a1946b0ef10186fc"
-    },
-    "instances/dressing-bollard.xml": {
-      "bytes": 987,
-      "sha256": "a7607ed2f597f575380af3ad3f751feb5821e4f67ba775ccbb2257f52a95c428"
-    },
-    "instances/dressing-finish-buoy.xml": {
-      "bytes": 297,
-      "sha256": "3797735e6d31022ff61470b79b63a1176a561a3981c0b2b70cc113a8f9cacf08"
-    },
-    "instances/dressing-flagpole.xml": {
-      "bytes": 304,
-      "sha256": "25a60fad9ea66ab0eccd0615a1e2a925e8634eac36f16d193367126b9c035f6f"
-    },
-    "instances/dressing-life-ring.xml": {
-      "bytes": 536,
-      "sha256": "bf7d0c38c4a44f6102b7fb373c4720aa87c7bbb1009b0f5bcccfe1b0ab842c6a"
-    },
-    "instances/dressing-trestle-hull.xml": {
-      "bytes": 301,
-      "sha256": "cd76ae8fcba167c6c16892c481a879c69475ebdb8f6615536b7933f74b375f40"
-    },
-    "instances/impostor-ski-fir.xml": {
-      "bytes": 7376,
-      "sha256": "f22114d0eaae42c983e6f937b52f491cca04cdc00f8d395ab007759ab3be0e07"
-    },
-    "instances/impostor-ski-spruce.xml": {
-      "bytes": 14420,
-      "sha256": "4313034302b460716a0de9fdb128a05a91e4c1e163218750c66a3050b62e01bb"
-    },
-    "instances/impostor-ski-young-spruce.xml": {
-      "bytes": 4814,
-      "sha256": "06fc49f22475ff2b19862bed4510a045a69bf94ecf3dfa0670eb092420e2908e"
-    },
-    "instances/impostor-tree-broadleaf-a.xml": {
-      "bytes": 47465,
-      "sha256": "10d0f8388214fc16665023c900ff18550afd25975adae861fafc307951299072"
-    },
-    "instances/impostor-tree-broadleaf-b.xml": {
-      "bytes": 44640,
-      "sha256": "ef773be15bdb9580c9e809efce4c0ee8749eac8a44c853c2d5e083814cd197f5"
-    },
-    "instances/impostor-tree-conifer.xml": {
-      "bytes": 23022,
-      "sha256": "a7feebf43525e4e6fbf32306e431c7c37ef41d11fbae6440e787867abb00b6c8"
-    },
-    "instances/ski-dressing-floodlight.xml": {
-      "bytes": 966,
-      "sha256": "5885103dd9a3606a85fc9bf889858c1bae7bceb4963f523994d7c6a5db374aed"
-    },
-    "instances/ski-forest-fir.xml": {
-      "bytes": 5932,
-      "sha256": "4ec2b69b094c68b9a8f85657fbb4f191832c060f5ad1f13a7908580b03983ae0"
-    },
-    "instances/ski-forest-spruce.xml": {
-      "bytes": 14999,
-      "sha256": "43c4e28b92708d6a31636e3b9bc00ed492653bbdb1a4b7677f37da3b2216db25"
-    },
-    "instances/ski-forest-young-spruce.xml": {
-      "bytes": 7560,
-      "sha256": "9df553bcc9a4673c06443342b9b1a914d3e248fa4c99af62f77b39d21962af21"
-    },
-    "instances/vegetation-reeds.xml": {
-      "bytes": 16253,
-      "sha256": "1b1b8da2e7e26fa56e78431d5f6027e345f590b135a309b7768cc790fa8f599d"
-    },
-    "instances/vegetation-shrub.xml": {
-      "bytes": 17618,
-      "sha256": "5d2b658cd65cc19a8943b3c2d1b26eade590db5c51dd060baf439206b962bfdc"
-    },
-    "instances/vegetation-tree-broadleaf-a.xml": {
-      "bytes": 4403,
-      "sha256": "76fb71b7099ae9e36fe788895dace63421a79daeee8ac937b360f672232a772b"
-    },
-    "instances/vegetation-tree-broadleaf-b.xml": {
-      "bytes": 5166,
-      "sha256": "e315c3096765cbd9c46f425904000c537d7b858f3e0677c3f5cbbfc1f705eba4"
-    },
-    "instances/vegetation-tree-conifer.xml": {
-      "bytes": 3045,
-      "sha256": "34b610bc446d82f10a99017cae38f7bc854636122ce124243bec1eb60fbe48e7"
-    },
-    "instances/vegetation-tree-poplar.xml": {
-      "bytes": 1093,
-      "sha256": "aff0c9c0b2753189ce088753946d1e4e5eb6082866530080cbc68190da426630"
-    },
-    "rowing-dressing.blend": {
-      "bytes": 1858374,
-      "sha256": "0b677949aeec521d86c072e2f1fcb7fef31958127a7e2c8e7105f14c6d466aed"
-    },
-    "rowing-dressing.glb": {
-      "bytes": 1167204,
-      "sha256": "1db54b88f43929f37794e0e928dd95e62b79cccd6e8529507b4f7a02c16147ca"
-    },
-    "rowing-environment.blend": {
-      "bytes": 2308297,
-      "sha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44"
-    },
-    "rowing-environment.glb": {
-      "bytes": 616016,
-      "sha256": "4cf0fd1ff6d1073743218a0cb53c81a1b238584305144cb3ea9efce786c62142"
-    },
-    "rowing-shell.glb": {
-      "bytes": 925096,
-      "sha256": "1761d7d9610170fb8e943a3262254dff5f804f81fa986e32e3115c545d467f27"
-    },
-    "rowplay-athlete.blend": {
-      "bytes": 2406051,
-      "sha256": "81a3380ecb966477e6978745d15131d2f6babfb02ca17467a8178929e975e6b4"
-    },
-    "rowplay-athlete.glb": {
-      "bytes": 2324024,
-      "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
-    },
-    "ski-dressing.blend": {
-      "bytes": 101669,
-      "sha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003"
-    },
-    "ski-dressing.glb": {
-      "bytes": 60984,
-      "sha256": "1c57bfa6375baea2ab68644f6b12dce55c73621145cc3eadc2832a754d1cc4a2"
-    },
-    "ski-environment.blend": {
-      "bytes": 594723,
-      "sha256": "209632b45e4265cd5483d0bbf190b5775ca7ccf8f0ce5cd2504af107fe1df5c8"
-    },
-    "ski-environment.glb": {
-      "bytes": 705124,
-      "sha256": "81a947c2192f8cbe2a33c7855ae836c99bb23128bfdbbc85d66c666ce946da4e"
-    },
-    "ski-pole.glb": {
-      "bytes": 20400,
-      "sha256": "42ed33451db5427ecfae49e550f56d80090f71488912c1e6b4dccb433ea56006"
-    },
-    "sources/rowplay-human-base-male-v1.4.1.blend": {
-      "bytes": 2246454,
-      "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
-    },
-    "water-normal.png": {
-      "bytes": 297417,
-      "sha256": "00923d3f34b503e9a90d77dd7ec6815799b1b9097dc9612ed995f7b8ee5651e8"
-    }
-  },
   "shell": {
     "blender": "5.3.0",
     "triangles": {
@@ -208,6 +14,17 @@
       "rendered": 46488
     },
     "budget": 60000
+  },
+  "skiPole": {
+    "blender": "5.3.0",
+    "triangles": {
+      "equipment:ski:pole-shaft": 128,
+      "equipment:ski:pole-grip": 384,
+      "equipment:ski:pole-basket": 192,
+      "total": 704
+    },
+    "budget": 2000,
+    "length": 1.56461072164309
   },
   "water": {
     "tile": 8.0,
@@ -316,6 +133,93 @@
       }
     }
   },
+  "impostors": {
+    "source": "rowing-environment.blend",
+    "sourceSha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44",
+    "blender": "5.3.0",
+    "seed": 20261210,
+    "pixelsPerMetre": 16,
+    "ring": [
+      240.0,
+      300.0
+    ],
+    "cards": {
+      "tree-broadleaf-a": {
+        "pixels": [
+          213,
+          164
+        ],
+        "metres": [
+          13.3125,
+          10.25
+        ]
+      },
+      "tree-broadleaf-b": {
+        "pixels": [
+          220,
+          214
+        ],
+        "metres": [
+          13.75,
+          13.375
+        ]
+      },
+      "tree-conifer": {
+        "pixels": [
+          92,
+          236
+        ],
+        "metres": [
+          5.75,
+          14.75
+        ]
+      }
+    },
+    "instances": {
+      "tree-broadleaf-a": [
+        175,
+        267,
+        366,
+        366
+      ],
+      "tree-broadleaf-b": [
+        174,
+        258,
+        344,
+        344
+      ],
+      "tree-conifer": [
+        89,
+        129,
+        177,
+        177
+      ]
+    },
+    "shown": {
+      "low": 438,
+      "medium": 654,
+      "high": 887,
+      "ultra": 887
+    },
+    "drawnTriangles": {
+      "low": 876,
+      "medium": 1308,
+      "high": 1774,
+      "ultra": 1774
+    },
+    "texels": 103724,
+    "bytes": 187761,
+    "budget": {
+      "cards": {
+        "low": 500,
+        "medium": 750,
+        "high": 1000,
+        "ultra": 1000
+      },
+      "texels": 131072,
+      "bytes": 262144
+    }
+  },
   "dressing": {
     "source": "rowing-dressing.blend",
     "sourceSha256": "0b677949aeec521d86c072e2f1fcb7fef31958127a7e2c8e7105f14c6d466aed",
@@ -408,128 +312,6 @@
         "high": 20000,
         "ultra": 30000
       }
-    }
-  },
-  "athlete": {
-    "identity": "rowplay-athlete",
-    "blender": "5.3.0",
-    "targetTriangles": 60000,
-    "ceilingTriangles": 75000,
-    "triangles": 49900,
-    "regionalTriangles": {
-      "arms": 9852,
-      "eyes": 596,
-      "feet": 1058,
-      "hair": 1514,
-      "hands": 10992,
-      "headNeck": 6994,
-      "legs": 11392,
-      "torso": 7502
-    },
-    "look": {
-      "skin": "#d99a72",
-      "hair": "#4a372c",
-      "eye": "#f4f7f9"
-    },
-    "source": "rowplay-athlete.blend",
-    "exporter": "tools/blender/export_athlete.py"
-  },
-  "skiPole": {
-    "blender": "5.3.0",
-    "triangles": {
-      "equipment:ski:pole-shaft": 128,
-      "equipment:ski:pole-grip": 384,
-      "equipment:ski:pole-basket": 192,
-      "total": 704
-    },
-    "budget": 2000,
-    "length": 1.56461072164309
-  },
-  "impostors": {
-    "source": "rowing-environment.blend",
-    "sourceSha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44",
-    "blender": "5.3.0",
-    "seed": 20261210,
-    "pixelsPerMetre": 16,
-    "ring": [
-      240.0,
-      300.0
-    ],
-    "cards": {
-      "tree-broadleaf-a": {
-        "pixels": [
-          213,
-          164
-        ],
-        "metres": [
-          13.3125,
-          10.25
-        ]
-      },
-      "tree-broadleaf-b": {
-        "pixels": [
-          220,
-          214
-        ],
-        "metres": [
-          13.75,
-          13.375
-        ]
-      },
-      "tree-conifer": {
-        "pixels": [
-          92,
-          236
-        ],
-        "metres": [
-          5.75,
-          14.75
-        ]
-      }
-    },
-    "instances": {
-      "tree-broadleaf-a": [
-        175,
-        267,
-        366,
-        366
-      ],
-      "tree-broadleaf-b": [
-        174,
-        258,
-        344,
-        344
-      ],
-      "tree-conifer": [
-        89,
-        129,
-        177,
-        177
-      ]
-    },
-    "shown": {
-      "low": 438,
-      "medium": 654,
-      "high": 887,
-      "ultra": 887
-    },
-    "drawnTriangles": {
-      "low": 876,
-      "medium": 1308,
-      "high": 1774,
-      "ultra": 1774
-    },
-    "texels": 103724,
-    "bytes": 187765,
-    "budget": {
-      "cards": {
-        "low": 500,
-        "medium": 750,
-        "high": 1000,
-        "ultra": 1000
-      },
-      "texels": 131072,
-      "bytes": 262144
     }
   },
   "skiEnvironment": {
@@ -732,7 +514,7 @@
       "ultra": 412
     },
     "texels": 16126,
-    "bytes": 47954,
+    "bytes": 47946,
     "budget": {
       "cards": {
         "low": 150,
@@ -747,7 +529,7 @@
   "skiDressing": {
     "source": "ski-dressing.blend",
     "sourceSha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003",
-    "blender": "5.2.1 LTS",
+    "blender": "5.3.0",
     "triangles": {
       "timing-arch": 192,
       "timing-lodge": 96,
@@ -801,7 +583,7 @@
   "bikeDressing": {
     "source": "bike-dressing.blend",
     "sourceSha256": "d0e0dd316dcc7e5aa777341551e1462b76c21e1ed135343b306dd7b984ddc173",
-    "blender": "5.2.1 LTS",
+    "blender": "5.3.0",
     "triangles": {
       "stands-east": 240,
       "stands-west": 174,
@@ -817,5 +599,223 @@
       "innerR": 22,
       "outerR": 34
     }
+  },
+  "files": {
+    "bike-dressing.blend": {
+      "bytes": 105615,
+      "sha256": "d0e0dd316dcc7e5aa777341551e1462b76c21e1ed135343b306dd7b984ddc173"
+    },
+    "bike-dressing.glb": {
+      "bytes": 90300,
+      "sha256": "7c8a0d4f792c07762f05991034f2c98b0ff58a7fe363029f3913cee25fe47e83"
+    },
+    "buoy.glb": {
+      "bytes": 7404,
+      "sha256": "dae6b6a687339c2d894bf5b1d7e30d67dd2c498d9e8c6cff3c17a98b15e4827a"
+    },
+    "impostor-cards.glb": {
+      "bytes": 2812,
+      "sha256": "697a605b298bfec7571e8080a0cd1aa0b5db3d2e2a883564ecb195fa4d158cff"
+    },
+    "impostor-ski-cards.glb": {
+      "bytes": 2760,
+      "sha256": "4e81582312a3c87a9b7a89d18069843e18fe294b7c476be5d45e861ca2416017"
+    },
+    "impostor-ski-fir.png": {
+      "bytes": 7241,
+      "sha256": "d85bedf716fc9acc24349cc98ebaece8c844ac55161fb9c0387525601361c056"
+    },
+    "impostor-ski-spruce.png": {
+      "bytes": 7657,
+      "sha256": "455c373591367013a10caa8dc1a695d2e73ea4245d30a62bc482cf9cb3243fa3"
+    },
+    "impostor-ski-young-spruce.png": {
+      "bytes": 3678,
+      "sha256": "f8bcf385acba88fd0c923f64c92e90ab04a89d5b250ab8367390b80cfabea0dc"
+    },
+    "impostor-tree-broadleaf-a.png": {
+      "bytes": 24219,
+      "sha256": "2bc83ae631cfd424519bfe11ff213944a28c277e2269a95d055ecea31e94847f"
+    },
+    "impostor-tree-broadleaf-b.png": {
+      "bytes": 29810,
+      "sha256": "9b4e99b564c18fb2e614fc2be18567f8a312c3844798dda5a090ced5fb6c08a2"
+    },
+    "impostor-tree-conifer.png": {
+      "bytes": 15793,
+      "sha256": "7da269261342bad736a6bbb29a589f81a24bda9f28e8422c4af8c0bc174ad5c1"
+    },
+    "instances/course.xml": {
+      "bytes": 15703,
+      "sha256": "2aae2f67d2c758d00ae333b5128bea9da3e6d1fed6445328a3541c2087175d3d"
+    },
+    "instances/dressing-bench.xml": {
+      "bytes": 763,
+      "sha256": "84838021b6a0766b5f7c5139e8cd86acdbe64102eee63db8a1946b0ef10186fc"
+    },
+    "instances/dressing-bollard.xml": {
+      "bytes": 987,
+      "sha256": "a7607ed2f597f575380af3ad3f751feb5821e4f67ba775ccbb2257f52a95c428"
+    },
+    "instances/dressing-finish-buoy.xml": {
+      "bytes": 297,
+      "sha256": "3797735e6d31022ff61470b79b63a1176a561a3981c0b2b70cc113a8f9cacf08"
+    },
+    "instances/dressing-flagpole.xml": {
+      "bytes": 304,
+      "sha256": "25a60fad9ea66ab0eccd0615a1e2a925e8634eac36f16d193367126b9c035f6f"
+    },
+    "instances/dressing-life-ring.xml": {
+      "bytes": 536,
+      "sha256": "bf7d0c38c4a44f6102b7fb373c4720aa87c7bbb1009b0f5bcccfe1b0ab842c6a"
+    },
+    "instances/dressing-trestle-hull.xml": {
+      "bytes": 301,
+      "sha256": "cd76ae8fcba167c6c16892c481a879c69475ebdb8f6615536b7933f74b375f40"
+    },
+    "instances/impostor-ski-fir.xml": {
+      "bytes": 7376,
+      "sha256": "f22114d0eaae42c983e6f937b52f491cca04cdc00f8d395ab007759ab3be0e07"
+    },
+    "instances/impostor-ski-spruce.xml": {
+      "bytes": 14420,
+      "sha256": "4313034302b460716a0de9fdb128a05a91e4c1e163218750c66a3050b62e01bb"
+    },
+    "instances/impostor-ski-young-spruce.xml": {
+      "bytes": 4814,
+      "sha256": "06fc49f22475ff2b19862bed4510a045a69bf94ecf3dfa0670eb092420e2908e"
+    },
+    "instances/impostor-tree-broadleaf-a.xml": {
+      "bytes": 47465,
+      "sha256": "10d0f8388214fc16665023c900ff18550afd25975adae861fafc307951299072"
+    },
+    "instances/impostor-tree-broadleaf-b.xml": {
+      "bytes": 44640,
+      "sha256": "ef773be15bdb9580c9e809efce4c0ee8749eac8a44c853c2d5e083814cd197f5"
+    },
+    "instances/impostor-tree-conifer.xml": {
+      "bytes": 23022,
+      "sha256": "a7feebf43525e4e6fbf32306e431c7c37ef41d11fbae6440e787867abb00b6c8"
+    },
+    "instances/ski-dressing-floodlight.xml": {
+      "bytes": 966,
+      "sha256": "5885103dd9a3606a85fc9bf889858c1bae7bceb4963f523994d7c6a5db374aed"
+    },
+    "instances/ski-forest-fir.xml": {
+      "bytes": 5932,
+      "sha256": "4ec2b69b094c68b9a8f85657fbb4f191832c060f5ad1f13a7908580b03983ae0"
+    },
+    "instances/ski-forest-spruce.xml": {
+      "bytes": 14999,
+      "sha256": "43c4e28b92708d6a31636e3b9bc00ed492653bbdb1a4b7677f37da3b2216db25"
+    },
+    "instances/ski-forest-young-spruce.xml": {
+      "bytes": 7560,
+      "sha256": "9df553bcc9a4673c06443342b9b1a914d3e248fa4c99af62f77b39d21962af21"
+    },
+    "instances/vegetation-reeds.xml": {
+      "bytes": 16253,
+      "sha256": "1b1b8da2e7e26fa56e78431d5f6027e345f590b135a309b7768cc790fa8f599d"
+    },
+    "instances/vegetation-shrub.xml": {
+      "bytes": 17618,
+      "sha256": "5d2b658cd65cc19a8943b3c2d1b26eade590db5c51dd060baf439206b962bfdc"
+    },
+    "instances/vegetation-tree-broadleaf-a.xml": {
+      "bytes": 4403,
+      "sha256": "76fb71b7099ae9e36fe788895dace63421a79daeee8ac937b360f672232a772b"
+    },
+    "instances/vegetation-tree-broadleaf-b.xml": {
+      "bytes": 5166,
+      "sha256": "e315c3096765cbd9c46f425904000c537d7b858f3e0677c3f5cbbfc1f705eba4"
+    },
+    "instances/vegetation-tree-conifer.xml": {
+      "bytes": 3045,
+      "sha256": "34b610bc446d82f10a99017cae38f7bc854636122ce124243bec1eb60fbe48e7"
+    },
+    "instances/vegetation-tree-poplar.xml": {
+      "bytes": 1093,
+      "sha256": "aff0c9c0b2753189ce088753946d1e4e5eb6082866530080cbc68190da426630"
+    },
+    "rowing-dressing.blend": {
+      "bytes": 1858374,
+      "sha256": "0b677949aeec521d86c072e2f1fcb7fef31958127a7e2c8e7105f14c6d466aed"
+    },
+    "rowing-dressing.glb": {
+      "bytes": 1166316,
+      "sha256": "788519666b9c24dbbf62867143c6a9485b5716cb4bc3cb8a4032356d6bfc30bf"
+    },
+    "rowing-environment.blend": {
+      "bytes": 2308297,
+      "sha256": "f2817252ec89b347fac2029eeaadb858421682aca6ebe8cc86407138f430df44"
+    },
+    "rowing-environment.glb": {
+      "bytes": 615720,
+      "sha256": "2528895f94ba6e219a4a505631a5e91c67d9e8e11c0073999060be2eb6b32764"
+    },
+    "rowing-shell.glb": {
+      "bytes": 924756,
+      "sha256": "871e704075daec416801fc84a1aae9b3303009937135700cb0dffb94ef0b5c65"
+    },
+    "rowplay-athlete.blend": {
+      "bytes": 2406051,
+      "sha256": "81a3380ecb966477e6978745d15131d2f6babfb02ca17467a8178929e975e6b4"
+    },
+    "rowplay-athlete.glb": {
+      "bytes": 2324024,
+      "sha256": "b4c560ecad24c165c81a256c845c25f0ecdbd8deef15f311c1d7f05fff86e6ed"
+    },
+    "ski-dressing.blend": {
+      "bytes": 101669,
+      "sha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003"
+    },
+    "ski-dressing.glb": {
+      "bytes": 60576,
+      "sha256": "fc889bc13282cdf86fed597e6b6d3b63e0b47f1784b3f5f75de47dfe7b651597"
+    },
+    "ski-environment.blend": {
+      "bytes": 594723,
+      "sha256": "209632b45e4265cd5483d0bbf190b5775ca7ccf8f0ce5cd2504af107fe1df5c8"
+    },
+    "ski-environment.glb": {
+      "bytes": 704760,
+      "sha256": "7492b5c9e820d25f402d1fde7886d5087234f73c235673377b43f9a1a46558e7"
+    },
+    "ski-pole.glb": {
+      "bytes": 20396,
+      "sha256": "4e94c0ecce26d95ffe12fce17fbf96e5e2ec93eab485bf935f3bde844b285850"
+    },
+    "sources/rowplay-human-base-male-v1.4.1.blend": {
+      "bytes": 2246454,
+      "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
+    },
+    "water-normal.png": {
+      "bytes": 297417,
+      "sha256": "00923d3f34b503e9a90d77dd7ec6815799b1b9097dc9612ed995f7b8ee5651e8"
+    }
+  },
+  "athlete": {
+    "identity": "rowplay-athlete",
+    "blender": "5.3.0",
+    "targetTriangles": 60000,
+    "ceilingTriangles": 75000,
+    "triangles": 49900,
+    "regionalTriangles": {
+      "arms": 9852,
+      "eyes": 596,
+      "feet": 1058,
+      "hair": 1514,
+      "hands": 10992,
+      "headNeck": 6994,
+      "legs": 11392,
+      "torso": 7502
+    },
+    "look": {
+      "skin": "#d99a72",
+      "hair": "#4a372c",
+      "eye": "#f4f7f9"
+    },
+    "source": "rowplay-athlete.blend",
+    "exporter": "tools/blender/export_athlete.py"
   }
 }

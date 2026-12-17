@@ -30,7 +30,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from canonical import bound_attributes, canonicalize_pack, set_extras
+from canonical import POSITION_GRID, bound_attributes, canonicalize_pack, grid, set_extras
 from common import instance_table
 
 PREFIX = "dressing:row:"
@@ -264,7 +264,11 @@ def _slot_signatures(obj):
     obj.data.calc_loop_triangles()
     result = []
     for index, slot in enumerate(obj.material_slots):
-        tris = [tuple(tuple(obj.data.vertices[v].co) for v in t.vertices) for t in obj.data.loop_triangles
+        # The export rounds each coordinate to the grid of the canonical
+        # pack. The signature does the same, thus a centroid at the middle of
+        # two millimetres falls on the same side in the scene and the GLB.
+        tris = [tuple(tuple(grid(c, POSITION_GRID) for c in obj.data.vertices[v].co) for v in t.vertices)
+                for t in obj.data.loop_triangles
                 if obj.data.polygons[t.polygon_index].material_index == index]
         result.append((slot.material.name, _centroids(tris)))
     return result

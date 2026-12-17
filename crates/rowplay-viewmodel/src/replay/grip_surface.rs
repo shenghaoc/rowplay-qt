@@ -1326,12 +1326,14 @@ mod tests {
 
     #[test]
     fn framing_closes_every_drawn_part() {
-        // The RowErg grip is closed and gets no cap. The hood lever and some
-        // SkiErg parts are open.
+        // The RowErg grip and the SkiErg pole are closed and get no cap. The
+        // hood lever is open. The pole had open seams until the canonical
+        // pack cleared the residue of about 1e-18 m that Blender wrote near
+        // zero (tools/blender/canonical.py): its vertices did not weld.
         let meshes = meshes();
         for (sport, mesh, caps) in [
             (Sport::Rower, &meshes.rower, false),
-            (Sport::Skierg, &meshes.skierg, true),
+            (Sport::Skierg, &meshes.skierg, false),
             (Sport::Bike, &meshes.bike, true),
         ] {
             let (axis, ..) = equipment(&meshes, sport, Side::Right);

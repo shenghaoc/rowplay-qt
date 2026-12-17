@@ -4,7 +4,20 @@ winding or the vertices. Writes the bounds and the extras that the app reads
 into the JSON chunk of a GLB."""
 
 import json
+import math
 import struct
+
+# The grids of `_quantize`, in the units of each attribute. Blender on two
+# operating systems can write a float that differs in its last bits (1e-19 in
+# a coordinate near zero, 1e-4 in a normal that Blender averages). Rounding
+# to a grid much coarser than that noise and much finer than a visible change
+# makes the two exports the same bytes, unless a value is within its noise of
+# the middle between two grid points. The position grid only clears the
+# residue near zero: the grips and the poles are pinned to 0.01 mm, and the
+# body solver reads them.
+POSITION_GRID = 2.0 ** -30   # 1e-9 m; a no-op beyond 1/64 m from the origin
+NORMAL_GRID = 2.0 ** -12     # 0.014 degree; a length within 2.2e-4 of 1 (glTF: 5e-4)
+OTHER_GRID = 2.0 ** -20      # UVs, colours, tangents, weights and morph targets
 
 
 def _read(path):
@@ -90,6 +103,49 @@ def _sort(data, doc, binary_start, ranges, primitive):
     struct.pack_into(f"<{count}{code}", data, offset, *flat)
 
 
+def grid(value, step):
+    """Rounds `value` to a multiple of `step`, with no negative zero."""
+    snapped = round(value / step) * step
+    return 0.0 if snapped == 0.0 else snapped
+
+
+def _quantize(data, doc, binary_start, ranges, primitives):
+    """Rounds each float vertex attribute and morph target of `primitives`
+    to its grid, and writes its min and max again where the accessor has
+    them. Each accessor is rounded one time."""
+    widths = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    done = set()
+    jobs = []
+    for primitive in primitives:
+        for name, index in sorted(primitive["attributes"].items()):
+            jobs.append((name, index))
+        for target in primitive.get("targets", []):
+            for name, index in sorted(target.items()):
+                jobs.append(("TARGET", index))
+    for name, index in jobs:
+        if index in done:
+            continue
+        done.add(index)
+        accessor = doc["accessors"][index]
+        if accessor["componentType"] != 5126 or "bufferView" not in accessor:
+            continue
+        width = widths[accessor["type"]]
+        lo, _ = ranges[accessor["bufferView"]]
+        offset = binary_start + lo + accessor.get("byteOffset", 0)
+        count = accessor["count"] * width
+        values = list(struct.unpack_from(f"<{count}f", data, offset))
+        if any(not math.isfinite(v) for v in values):
+            raise ValueError(f"accessor {index} holds a non-finite value")
+        step = {"POSITION": POSITION_GRID, "NORMAL": NORMAL_GRID}.get(name, OTHER_GRID)
+        values = [grid(v, step) for v in values]
+        struct.pack_into(f"<{count}f", data, offset, *values)
+        stored = struct.unpack_from(f"<{count}f", data, offset)
+        if "min" in accessor or "max" in accessor:
+            columns = [stored[k::width] for k in range(width)]
+            accessor["min"] = [min(column) for column in columns]
+            accessor["max"] = [max(column) for column in columns]
+
+
 def canonicalize(path):
     data, doc, binary_start, binary_size = _read(path)
     # This function is for the single, opaque buoy only. It refuses other
@@ -107,10 +163,11 @@ def canonicalize(path):
         raise ValueError("canonical export requires unextended opaque triangles")
     ranges = _views(doc, binary_size)
     _sort(data, doc, binary_start, ranges, primitive)
-    path.write_bytes(data)
+    _quantize(data, doc, binary_start, ranges, [primitive])
+    _write(path, data, doc, binary_start)
 
 
-def canonicalize_pack(path, morph_targets=False):
+def canonicalize_pack(path, morph_targets=False, quantize=True):
     """Sorts each primitive of an opaque, unextended multi-mesh pack.
 
     `morph_targets` permits morph targets. The sort moves only triangles,
@@ -122,6 +179,11 @@ def canonicalize_pack(path, morph_targets=False):
     writes one index accessor for primitives with the same topology. The
     sort does a shared index accessor one time, and each primitive that
     shares it must have the same vertex count.
+
+    `quantize` rounds the floats of each vertex attribute and morph target to
+    the grids at the top of this module (`_quantize`). The athlete passes
+    False: its export gives the same bytes on each operating system, and its
+    skin is reviewed (ADR 0021).
     """
     data, doc, binary_start, binary_size = _read(path)
     if doc.get("extensionsUsed") or doc.get("extensionsRequired"):
@@ -149,7 +211,11 @@ def canonicalize_pack(path, morph_targets=False):
             continue
         sorted_accessors.add(primitive["indices"])
         _sort(data, doc, binary_start, ranges, primitive)
-    path.write_bytes(data)
+    if quantize:
+        _quantize(data, doc, binary_start, ranges, primitives)
+        _write(path, data, doc, binary_start)
+    else:
+        path.write_bytes(data)
 
 
 def bound_attributes(path):
