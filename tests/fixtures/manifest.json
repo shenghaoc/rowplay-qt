@@ -64,8 +64,8 @@
     },
     {
       "path": "performance-predictor-parity.json",
-      "bytes": 1304,
-      "sha256": "46cdec99696325feacdd1bd1df89409fdc5704b2fefc2bf34f995ecc2343712d",
+      "bytes": 1289,
+      "sha256": "f560cea0c7cf28cc1ac54c031c010984e358141da8022e00142f534240c774ef",
       "source": {
         "repository": "https://github.com/shenghaoc/rowplay-studio",
         "commit": "3d406a5b7677372de35fb0817c7133a2589c6564",
