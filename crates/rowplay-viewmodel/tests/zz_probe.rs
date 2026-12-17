@@ -974,3 +974,331 @@ fn thumb_rest_vs_cooney() {
         println!("   cmc offset from hand head (radial {:.1} distal {:.1} palmar {:.1}) mm", cmc.dot(radial)*1e3, cmc.dot(long)*1e3, cmc.dot(palmar)*1e3);
     }
 }
+
+/// Connected components of the GLB triangles on each digit's distal helper.
+#[test]
+fn nail_components() {
+    use rowplay_viewmodel::replay::athlete::{Digit, Segment};
+    let athlete = read_athlete(GLB).unwrap();
+    let skin = read_skin_mesh(GLB);
+    for side in Side::BOTH {
+        for digit in [Digit::Thumb, Digit::Index, Digit::Middle] {
+            let distal = athlete.helper(side, Some(digit), Segment::Distal).unwrap();
+            let w = |v: usize| -> f64 { skin.joints[v].iter().zip(skin.weights[v]).filter(|(j, _)| **j == distal).map(|(_, w)| w).sum() };
+            let tris: Vec<[usize; 3]> = skin.triangles.iter().filter(|t| t.iter().all(|&v| w(v) > 0.5)).copied().collect();
+            // union-find over vertices
+            let mut parent: std::collections::HashMap<usize, usize> = Default::default();
+            fn find(p: &mut std::collections::HashMap<usize, usize>, x: usize) -> usize { let y = *p.entry(x).or_insert(x); if y == x { x } else { let r = find(p, y); p.insert(x, r); r } }
+            for t in &tris { let a = find(&mut parent, t[0]); for &v in &t[1..] { let b = find(&mut parent, v); parent.insert(b, a); } }
+            let mut comps: std::collections::BTreeMap<usize, (usize, DVec3)> = Default::default();
+            for t in &tris {
+                let r = find(&mut parent, t[0]);
+                let [a, b, c] = t.map(|v| skin.rest[v]);
+                let n = (b - a).cross(c - a);
+                let e = comps.entry(r).or_insert((0, DVec3::ZERO)); e.0 += 1; e.1 += n;
+            }
+            let mut v: Vec<_> = comps.values().map(|(k, n)| (*k, n.normalize(), n.length() * 0.5 * 1e4)).collect();
+            v.sort_by_key(|x| x.0);
+            println!("{side:?} {digit:?}: {} tris, components {:?}", tris.len(), v.iter().map(|(k, n, a)| format!("{k} tris {a:.2}cm2 n({:.2},{:.2},{:.2})", n.x, n.y, n.z)).collect::<Vec<_>>());
+        }
+    }
+}
+
+/// Depth of the thumb's own flesh round each bone, to find the pad direction by geometry.
+#[test]
+fn thumb_pad_sweep() {
+    use rowplay_viewmodel::replay::athlete::{Digit, Segment};
+    let athlete = read_athlete(GLB).unwrap();
+    let skin = read_skin_mesh(GLB);
+    for side in Side::BOTH {
+        let helpers: Vec<usize> = [Segment::Proximal, Segment::Intermediate, Segment::Distal].map(|s| athlete.helper(side, Some(Digit::Thumb), s).unwrap()).to_vec();
+        let on = |v: usize| -> f64 { skin.joints[v].iter().zip(skin.weights[v]).filter(|(j, _)| helpers.contains(j)).map(|(_, w)| w).sum() };
+        let own: Vec<[usize; 3]> = skin.triangles.iter().filter(|t| t.iter().all(|&v| on(v) > 0.5)).copied().collect();
+        let tip = *athlete.hands.get(side).tip_lengths.get(Digit::Thumb);
+        for (k, seg) in [Segment::Proximal, Segment::Intermediate, Segment::Distal].into_iter().enumerate() {
+            let m = athlete.joints[helpers[k]].inverse_bind.inverse();
+            let o = m.w_axis.truncate(); let x = m.x_axis.truncate().normalize(); let y = m.y_axis.truncate().normalize(); let z = m.z_axis.truncate().normalize();
+            let len = if k < 2 { (athlete.joints[helpers[k + 1]].inverse_bind.inverse().w_axis.truncate() - o).length() } else { tip };
+            let mut prof = vec![0.0; 72];
+            let st = [0.3, 0.45, 0.6, 0.75];
+            for f in st { for a in 0..72 {
+                let ang = (a as f64) * 5f64.to_radians();
+                let dir = x * ang.sin() + (-z) * ang.cos(); // 0° = bone -Z (rig palmar), +90° = bone +X
+                prof[a] += first_exit(o + y * (len * f), dir, &skin.rest, &own).unwrap_or(0.0) / st.len() as f64;
+            }}
+            let (amax, dmax) = prof.iter().enumerate().fold((0, 0.0), |b, (i, d)| if *d > b.1 { (i, *d) } else { b });
+            let (amin, dmin) = prof.iter().enumerate().fold((0, 1.0), |b, (i, d)| if *d < b.1 { (i, *d) } else { b });
+            // circular-mean direction of the depth excess (first harmonic)
+            let (mut c, mut s) = (0.0, 0.0);
+            for (i, d) in prof.iter().enumerate() { let a = (i as f64 * 5.0).to_radians(); c += d * a.cos(); s += d * a.sin(); }
+            let h1 = s.atan2(c).to_degrees();
+            let pdir = x * h1.to_radians().sin() + (-z) * h1.to_radians().cos();
+            // the nail face set's normal from the .blend (Blender (x,y,z) -> glTF (x,z,-y)), right then left
+            let nail_b = if side == Side::Right { DVec3::new(0.01, -0.55, 0.83) } else { DVec3::new(0.04, -0.54, 0.84) };
+            let nail = DVec3::new(nail_b.x, nail_b.z, -nail_b.y).normalize();
+            let pad = -nail; let pp = pad - y * pad.dot(y);
+            let nail_roll = pp.dot(x).atan2(pp.dot(-z)).to_degrees();
+            println!("   nail-set pad roll {nail_roll:+.1}° (harmonic − nail {:+.1}°)", h1 - nail_roll);
+            println!("{side:?} {seg:?}: max depth {:.1}mm at {}°, min {:.1}mm at {}°, 1st harmonic toward {h1:+.1}° (from bone -Z toward +X); pad dir world ({:.2},{:.2},{:.2})", dmax * 1e3, amax * 5, dmin * 1e3, amin * 5, pdir.x, pdir.y, pdir.z);
+        }
+    }
+}
+
+pub struct AnatThumb {
+    pub chain: HandDigitChain,
+    /// per joint, local axes: flexion (M), abduction (P), pronation (L)
+    pub axes: Vec<[DVec3; 3]>,
+}
+
+/// Anatomical thumb: pad direction measured on the distal bone (first harmonic of flesh depth).
+pub fn anat_thumb(athlete: &rowplay_viewmodel::replay::athlete::Athlete, skin: &SkinMesh, side: Side, chain: &HandDigitChain, palmar_hand: DVec3) -> (AnatThumb, DVec3) {
+    use rowplay_viewmodel::replay::athlete::{Digit, Segment};
+    let helpers: Vec<usize> = [Segment::Proximal, Segment::Intermediate, Segment::Distal].map(|s| athlete.helper(side, Some(Digit::Thumb), s).unwrap()).to_vec();
+    let on = |v: usize| -> f64 { skin.joints[v].iter().zip(skin.weights[v]).filter(|(j, _)| helpers.contains(j)).map(|(_, w)| w).sum() };
+    let own: Vec<[usize; 3]> = skin.triangles.iter().filter(|t| t.iter().all(|&v| on(v) > 0.5)).copied().collect();
+    let tip = *athlete.hands.get(side).tip_lengths.get(Digit::Thumb);
+    let m = athlete.joints[helpers[2]].inverse_bind.inverse();
+    let o = m.w_axis.truncate(); let x = m.x_axis.truncate().normalize(); let y = m.y_axis.truncate().normalize(); let z = m.z_axis.truncate().normalize();
+    let (mut c, mut s) = (0.0, 0.0);
+    for f in [0.3, 0.45, 0.6, 0.75] { for a in 0..72 {
+        let ang = (a as f64 * 5.0).to_radians();
+        let d = first_exit(o + y * (tip * f), x * ang.sin() + (-z) * ang.cos(), &skin.rest, &own).unwrap_or(0.0);
+        c += d * ang.cos(); s += d * ang.sin();
+    }}
+    let h = s.atan2(c);
+    let pad_bind = x * h.sin() + (-z) * h.cos();
+    // The chain is in the closure's frame (hand space of the solver); its joint quaternions are bind-relative? Map via the distal joint.
+    // Express the pad in the distal joint's local frame (bind), then carry it to each joint through the chain's rest.
+    let pad_local_distal = DQuat::from_mat3(&glam::DMat3::from_cols(x, y, z)).inverse() * pad_bind;
+    let qd = chain.joints[2].quaternion;
+    let pad_chain = qd * pad_local_distal;
+    let mut axes = vec![];
+    for j in &chain.joints {
+        let yl = DVec3::Y;
+        let pl = j.quaternion.inverse() * pad_chain;
+        let p = (pl - yl * pl.dot(yl)).normalize();
+        let mflex = yl.cross(p);
+        axes.push([mflex, p, yl]);
+    }
+    let _ = palmar_hand;
+    (AnatThumb { chain: chain.clone(), axes }, pad_chain)
+}
+
+/// rot = [flex, abd, pron] at the CMC; flex at MCP, IP.
+pub fn anat_points(t: &AnatThumb, cmc: [f64; 3], mcp: f64, ip: f64) -> Vec<DVec3> {
+    let ch = &t.chain;
+    let a = &t.axes[0];
+    let q0 = DQuat::from_axis_angle(a[0], cmc[0]) * DQuat::from_axis_angle(a[1], cmc[1]) * DQuat::from_axis_angle(a[2], cmc[2]);
+    let mut pp = ch.joints[0].position;
+    let mut pq = ch.joints[0].quaternion * q0;
+    let mut out = vec![pp];
+    let fl = [0.0, mcp, ip];
+    for stage in 1..ch.joints.len() {
+        let j = &ch.joints[stage]; let p = &ch.joints[stage - 1];
+        let lp = p.quaternion.inverse() * (j.position - p.position);
+        let lq = p.quaternion.inverse() * j.quaternion;
+        let wp = pq * lp + pp;
+        let wq = pq * lq * DQuat::from_axis_angle(t.axes[stage][0], fl[stage]);
+        out.push(wp); pp = wp; pq = wq;
+    }
+    out.push(pp + pq * DVec3::new(0.0, ch.tip_length, 0.0));
+    out
+}
+
+#[test]
+fn search_anat() {
+    let athlete = read_athlete(GLB).unwrap();
+    let skin = read_skin_mesh(GLB);
+    let meshes = GripMeshes::read(SHELL, POLE, RIGS).unwrap();
+    let surfaces = GripSurfaces::measure(&athlete, &meshes).unwrap();
+    let solver = BodySolver::new(&athlete, surfaces.clone()).unwrap();
+    let scale: f64 = std::env::var("ZZ_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5);
+    for side in Side::BOTH {
+        let s = side.sign();
+        let frame = solver.hand_frame(side);
+        let g = surfaces.grip(Sport::Skierg, side);
+        let chains = athlete_hand_chains(&athlete, side).unwrap();
+        let options = athlete_closure_options(&athlete, Sport::Skierg, side, frame, &chains, &g.surface);
+        let backs = measure_backs(&athlete, &skin, side);
+        let closure = solve_hand_grip_closure_with_frame(&chains, &options, frame);
+        let pts = solved_points(&chains, &closure, s);
+        let fingers: Vec<(&str, Vec<DVec3>)> = pts.iter().filter(|x| x.0 != "thumb").cloned().collect();
+        let tf = options.thumb_flesh.unwrap();
+        let thumb = cup_chain(chains.iter().find(|c| c.digit == "thumb").unwrap(), s);
+        let (at, pad) = anat_thumb(&athlete, &skin, side, &thumb, -frame.palm_normal);
+        let centre = frame.channel_centre(g.surface.radius);
+        let axis = frame.thumbward(s).normalize();
+        let basis = rowplay_core::replay::hand_grip::section_basis(centre, axis);
+        let top = g.extent[1];
+        let grip = |p: DVec3| { let d = p - centre; g.surface.clearance_at(d.dot(axis), [d.dot(basis[0]), d.dot(basis[1])]) };
+        let back = |p: DVec3, which: &[&str]| -> f64 {
+            fingers.iter().filter(|(n, _)| which.is_empty() || which.contains(n)).map(|(n, fp)| {
+                let b = backs.of(n).unwrap();
+                (0..3).map(|k| cone_cf(p, fp[k], fp[k + 1], b.under(k, 3), b.under(k + 1, 3))).fold(f64::INFINITY, f64::min)
+            }).fold(f64::INFINITY, f64::min)
+        };
+        let ang = |q: DVec3| coords(&frame, s, g.surface.radius, q)[2] * s;
+        // directions in the hand frame of each CMC axis, and signs: abd + toward palmar, pron + turning the pad toward dorsal
+        let a0 = thumb.joints[0].quaternion;
+        let palmar = frame.palm_normal; // hand frame palm normal (toward the grip)
+        let wm = a0 * at.axes[0][0]; let wp = a0 * at.axes[0][1]; let wl = a0 * at.axes[0][2];
+        println!("\n=== {side:?}: pad (chain frame) ({:.2},{:.2},{:.2}); CMC axes in hand frame: flex ({:.2},{:.2},{:.2}) abd ({:.2},{:.2},{:.2}) pron ({:.2},{:.2},{:.2})",
+            pad.x, pad.y, pad.z, wm.x, wm.y, wm.z, wp.x, wp.y, wp.z, wl.x, wl.y, wl.z);
+        let abd_sign = if wp.cross(wl).dot(palmar) > 0.0 { 1.0 } else { -1.0 };
+        let pron_sign = if wl.cross(wp).dot(-palmar) > 0.0 { 1.0 } else { -1.0 };
+        println!("   signs abd {abd_sign} pron {pron_sign}; scale {scale}");
+        let r = [53f64.to_radians() * scale, 42f64.to_radians() * scale, 17f64.to_radians() * scale];
+        let n = 12;
+        let mut best: Option<(f64, String)> = None;
+        let mut ntop = 0; let mut nbelow = 0; let mut maxworst = (f64::NEG_INFINITY, String::new());
+        let mut nseat = 0; let mut closest = f64::INFINITY; let mut closest_s = String::new();
+        for i in -n..=n { for j in -n..=n { for k in -4..=4 {
+            let cmc = [r[0] * i as f64 / n as f64, abd_sign * r[1] * j as f64 / n as f64, pron_sign * r[2] * k as f64 / 4.0];
+            for b in 0..=24 { for c in 0..=26 {
+                let (mcp, ip) = (b as f64 * 0.05, c as f64 * 0.05);
+                let p = anat_points(&at, cmc, mcp, ip);
+                let tip_ax = (p[3] - centre).dot(axis);
+                ntop += 1;
+                if tip_ax > top - 0.008 || (p[2] - centre).dot(axis) > top { continue; }
+                nbelow += 1;
+                let mut worst = f64::INFINITY;
+                for seg in 0..3 { for kk in 0..=8 {
+                    let t = kk as f64 / 8.0;
+                    if seg == 0 && t < 0.5 { continue; }
+                    let q = p[seg] + (p[seg + 1] - p[seg]) * t;
+                    let fl = tf.under(seg, 3) + (tf.under(seg + 1, 3) - tf.under(seg, 3)) * t;
+                    worst = worst.min(grip(q) - fl).min(back(q, &[]) - fl);
+                }}
+                let pb = back(p[3], &["index", "middle"]) - tf.pad;
+                let a3 = ang(p[3]);
+                let pg = grip(p[3]) - tf.pad;
+                let on_arc = a3 > 65.0 && a3 < 176.0 && tip_ax > -0.047;
+                let gap = pb.abs().min(if on_arc { pg.abs() } else { f64::INFINITY });
+                if worst > maxworst.0 { maxworst = (worst, format!("cmc [{:.1} {:.1} {:.1}] mcp {mcp:.2} ip {ip:.2} pts {:?}", cmc[0].to_degrees(), cmc[1].to_degrees(), cmc[2].to_degrees(), p.iter().map(|q| { let c = coords(&frame, s, g.surface.radius, *q); [c[0].round(), c[1].round(), c[2].round()] }).collect::<Vec<_>>())); }
+                if worst >= -0.0015 && gap < closest { closest = gap; closest_s = format!("cmc [{:.1} {:.1} {:.1}]° mcp {mcp:.2} ip {ip:.2} backs {:.1} grip {:.1} worst {:.1} tip [{:.0}mm {:.0}°]", cmc[0].to_degrees(), cmc[1].to_degrees(), cmc[2].to_degrees(), pb*1e3, pg*1e3, worst*1e3, tip_ax*1e3, a3); }
+                if worst < -0.0015 { continue; }
+                if !((-0.0015..=0.002).contains(&pb) || (on_arc && (-0.0015..=0.002).contains(&pg))) { continue; }
+                nseat += 1;
+                let score = worst - (mcp / 1.25).max(ip / 1.35) * 0.001;
+                let desc = format!("cmc [{:.1} {:.1} {:.1}]° mcp {mcp:.2} ip {ip:.2} backs {:.1} grip {:.1} worst {:.1} tip [{:.0}mm {:.0}°]", cmc[0].to_degrees(), cmc[1].to_degrees(), cmc[2].to_degrees(), pb*1e3, pg*1e3, worst*1e3, tip_ax*1e3, a3);
+                if best.as_ref().is_none_or(|b| score > b.0) { best = Some((score, desc)); }
+            }}
+        }}}
+        println!("   poses {ntop} below-top {nbelow} max worst {:.1}mm at {}", maxworst.0 * 1e3, maxworst.1);
+        println!("   seats {nseat}; best {:?}\n   closest clear: {closest_s}", best.map(|b| b.1));
+    }
+}
+
+/// (in-plane divergence toward radial, palmar abduction, pronation of the pad) of a metacarpal
+/// with long axis `l` and pad direction `pad`, in degrees, against the hand (long, radial, palmar).
+pub fn absolute(l: DVec3, pad: DVec3, long: DVec3, radial: DVec3, palmar: DVec3) -> [f64; 3] {
+    let in_plane = l - palmar * l.dot(palmar);
+    let div = in_plane.dot(radial).atan2(in_plane.dot(long));
+    let abd = l.dot(palmar).asin();
+    for sf in [1.0, -1.0] {
+        let qf = DQuat::from_axis_angle(palmar, sf * div);
+        let l1 = qf * long; let r1 = qf * radial;
+        let a = l1.cross(l).dot(r1).atan2(l1.dot(l));
+        let qa = DQuat::from_axis_angle(r1, a);
+        if (qa * l1 - l).length() > 1e-6 { continue; }
+        let nail = -(pad - l * pad.dot(l)).normalize();
+        let d2 = qa * (qf * -palmar);
+        let pron = d2.cross(nail).dot(l).atan2(d2.dot(nail));
+        let _ = abd;
+        return [div.to_degrees(), a.to_degrees().abs() * if l.dot(palmar) >= 0.0 { 1.0 } else { -1.0 }, pron.to_degrees()];
+    }
+    [f64::NAN; 3]
+}
+
+#[test]
+fn search_cooney() {
+    let athlete = read_athlete(GLB).unwrap();
+    let skin = read_skin_mesh(GLB);
+    let meshes = GripMeshes::read(SHELL, POLE, RIGS).unwrap();
+    let surfaces = GripSurfaces::measure(&athlete, &meshes).unwrap();
+    let solver = BodySolver::new(&athlete, surfaces.clone()).unwrap();
+    let half = [26.5f64, 21.0, 8.5];
+    let neutral = [48.0f64, 38.0, 80.0];
+    let widen: f64 = std::env::var("ZZ_WIDEN").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
+    for side in Side::BOTH {
+        let s = side.sign();
+        let frame = solver.hand_frame(side);
+        let g = surfaces.grip(Sport::Skierg, side);
+        let chains = athlete_hand_chains(&athlete, side).unwrap();
+        let options = athlete_closure_options(&athlete, Sport::Skierg, side, frame, &chains, &g.surface);
+        let backs = measure_backs(&athlete, &skin, side);
+        let closure = solve_hand_grip_closure_with_frame(&chains, &options, frame);
+        let pts = solved_points(&chains, &closure, s);
+        let fingers: Vec<(&str, Vec<DVec3>)> = pts.iter().filter(|x| x.0 != "thumb").cloned().collect();
+        let tf = options.thumb_flesh.unwrap();
+        let thumb = cup_chain(chains.iter().find(|c| c.digit == "thumb").unwrap(), s);
+        let (at, pad0) = anat_thumb(&athlete, &skin, side, &thumb, -frame.palm_normal);
+        let centre = frame.channel_centre(g.surface.radius);
+        let axis = frame.thumbward(s).normalize();
+        let basis = rowplay_core::replay::hand_grip::section_basis(centre, axis);
+        let top = g.extent[1];
+        let grip = |p: DVec3| { let d = p - centre; g.surface.clearance_at(d.dot(axis), [d.dot(basis[0]), d.dot(basis[1])]) };
+        let back = |p: DVec3, which: &[&str]| -> f64 {
+            fingers.iter().filter(|(n, _)| which.is_empty() || which.contains(n)).map(|(n, fp)| {
+                let b = backs.of(n).unwrap();
+                (0..3).map(|k| cone_cf(p, fp[k], fp[k + 1], b.under(k, 3), b.under(k + 1, 3))).fold(f64::INFINITY, f64::min)
+            }).fold(f64::INFINITY, f64::min)
+        };
+        let ang = |q: DVec3| coords(&frame, s, g.surface.radius, q)[2] * s;
+        let (long, radial, palmar) = (frame.long_axis.normalize(), frame.thumbward(s).normalize(), frame.palm_normal.normalize());
+        let a0 = thumb.joints[0].quaternion;
+        let mut rest_abs = absolute(a0 * DVec3::Y, pad0, long, radial, palmar); rest_abs[2] *= s;
+        println!("\n=== {side:?}: rest absolute (div, abd, pron) {:?}", rest_abs.map(|v| (v * 10.0).round() / 10.0));
+        let mut ninside = 0; let mut nbelow = 0; let mut maxw = (f64::NEG_INFINITY, String::new());
+        let mut minabd = (f64::INFINITY, String::new());
+        let mut nseat = 0; let mut best: Option<(f64, String)> = None;
+        let mut closest = (f64::INFINITY, String::new());
+        let mut bind = [0usize; 6];
+        for i in -28..=28 { for j in -28..=28 { for k in -20..=20 {
+            let cmc = [(i as f64 * 2.5).to_radians(), (j as f64 * 2.5).to_radians(), (k as f64 * 2.5).to_radians()];
+            let q0 = DQuat::from_axis_angle(at.axes[0][0], cmc[0]) * DQuat::from_axis_angle(at.axes[0][1], cmc[1]) * DQuat::from_axis_angle(at.axes[0][2], cmc[2]);
+            let qw = a0 * q0;
+            let mut abs = absolute(qw * DVec3::Y, qw * (a0.inverse() * pad0), long, radial, palmar); abs[2] *= s;
+            let ww: Vec<f64> = std::env::var("ZZ_W").unwrap_or("1,1,1".into()).split(',').map(|v| v.parse().unwrap()).collect();
+            let inside = (0..3).all(|n| (abs[n] - neutral[n]).abs() <= half[n] * widen * ww[n]);
+            if !inside { continue; }
+            ninside += 1;
+            for b in 0..=24 { for c in 0..=26 {
+                let (mcp, ip) = (b as f64 * 0.05, c as f64 * 0.05);
+                let p = anat_points(&at, cmc, mcp, ip);
+                let tip_ax = (p[3] - centre).dot(axis);
+                if tip_ax > top - 0.008 || (p[2] - centre).dot(axis) > top || (p[1] - centre).dot(axis) > top { continue; }
+                nbelow += 1;
+                let mut worst = f64::INFINITY;
+                for seg in 0..3 { for kk in 0..=8 {
+                    let t = kk as f64 / 8.0;
+                    if seg == 0 && (t < 0.5 || std::env::var_os("ZZ_NOMETA").is_some()) { continue; }
+                    let q = p[seg] + (p[seg + 1] - p[seg]) * t;
+                    let fl = tf.under(seg, 3) + (tf.under(seg + 1, 3) - tf.under(seg, 3)) * t;
+                    worst = worst.min(grip(q) - fl).min(back(q, &[]) - fl);
+                }}
+                let pb = back(p[3], &["index", "middle"]) - tf.pad;
+                let a3 = ang(p[3]);
+                let pg = grip(p[3]) - tf.pad;
+                let on_arc = a3 > 65.0 && a3 < 176.0 && tip_ax > -0.047;
+                let gap = pb.max(0.0).min(if on_arc { pg.max(0.0) } else { f64::INFINITY });
+                let desc = || format!("cmc [{:.0} {:.0} {:.0}]° abs [{:.1} {:.1} {:.1}] mcp {mcp:.2} ip {ip:.2} backs {:.1} grip {:.1} worst {:.1} tip [{:.0}mm {:.0}°] mcp-pt {:?}", cmc[0].to_degrees(), cmc[1].to_degrees(), cmc[2].to_degrees(), abs[0], abs[1], abs[2], pb*1e3, pg*1e3, worst*1e3, tip_ax*1e3, a3, { let c = coords(&frame, s, g.surface.radius, p[1]); [c[0].round(), c[1].round(), c[2].round()] });
+                if worst > maxw.0 { maxw = (worst, desc()); }
+                if worst >= -0.0015 && gap < closest.0 {
+                    closest = (gap, desc());
+                    // which window limits are at the edge
+                    for n in 0..3 { if (abs[n] - neutral[n]).abs() > half[n] * widen - 5.0 { bind[2 * n + usize::from(abs[n] > neutral[n])] += 1; } }
+                }
+                if worst < -0.0015 { continue; }
+                if !((-0.0015..=0.002).contains(&pb) || (on_arc && (-0.0015..=0.002).contains(&pg))) { continue; }
+                nseat += 1;
+                if abs[1] < minabd.0 { minabd = (abs[1], desc()); }
+                let score = worst - (mcp / 1.25).max(ip / 1.35) * 0.001;
+                if best.as_ref().is_none_or(|b| score > b.0) { best = Some((score, desc())); }
+            }}
+        }}}
+        println!("   cmc in window {ninside}, below top {nbelow}, max worst {:.1}: {}", maxw.0 * 1e3, maxw.1);
+        println!("   least abduction with a seat: {}", minabd.1);
+        println!("   seats {nseat}\n   best {:?}\n   closest clear {:.1}mm: {}", best.map(|b| b.1), closest.0 * 1e3, closest.1);
+    }
+}
