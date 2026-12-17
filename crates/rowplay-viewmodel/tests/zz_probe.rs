@@ -1302,3 +1302,91 @@ fn search_cooney() {
         println!("   seats {nseat}\n   best {:?}\n   closest clear {:.1}mm: {}", best.map(|b| b.1), closest.0 * 1e3, closest.1);
     }
 }
+
+#[test]
+fn search_clinical() {
+    let athlete = read_athlete(GLB).unwrap();
+    let skin = read_skin_mesh(GLB);
+    let meshes = GripMeshes::read(SHELL, POLE, RIGS).unwrap();
+    let surfaces = GripSurfaces::measure(&athlete, &meshes).unwrap();
+    let solver = BodySolver::new(&athlete, surfaces.clone()).unwrap();
+    let flex_b = [21.5f64, 74.5]; let pron_b = [71.5f64, 88.5]; let abd_b = [0.0f64, std::env::var("ZZ_ABDMAX").ok().and_then(|v| v.parse().ok()).unwrap_or(70.0)];
+    let step: f64 = std::env::var("ZZ_STEP").ok().and_then(|v| v.parse().ok()).unwrap_or(2.5);
+    for side in Side::BOTH {
+        let s = side.sign();
+        let frame = solver.hand_frame(side);
+        let g = surfaces.grip(Sport::Skierg, side);
+        let chains = athlete_hand_chains(&athlete, side).unwrap();
+        let options = athlete_closure_options(&athlete, Sport::Skierg, side, frame, &chains, &g.surface);
+        let backs = measure_backs(&athlete, &skin, side);
+        let closure = solve_hand_grip_closure_with_frame(&chains, &options, frame);
+        let pts = solved_points(&chains, &closure, s);
+        let fingers: Vec<(&str, Vec<DVec3>)> = pts.iter().filter(|x| x.0 != "thumb").cloned().collect();
+        let tf = options.thumb_flesh.unwrap();
+        let thumb = cup_chain(chains.iter().find(|c| c.digit == "thumb").unwrap(), s);
+        let (at, pad0) = anat_thumb(&athlete, &skin, side, &thumb, -frame.palm_normal);
+        let centre = frame.channel_centre(g.surface.radius);
+        let axis = frame.thumbward(s).normalize();
+        let basis = rowplay_core::replay::hand_grip::section_basis(centre, axis);
+        let top = g.extent[1];
+        let grip = |p: DVec3| { let d = p - centre; g.surface.clearance_at(d.dot(axis), [d.dot(basis[0]), d.dot(basis[1])]) };
+        let back = |p: DVec3, which: &[&str]| -> f64 {
+            fingers.iter().filter(|(n, _)| which.is_empty() || which.contains(n)).map(|(n, fp)| {
+                let b = backs.of(n).unwrap();
+                (0..3).map(|k| cone_cf(p, fp[k], fp[k + 1], b.under(k, 3), b.under(k + 1, 3))).fold(f64::INFINITY, f64::min)
+            }).fold(f64::INFINITY, f64::min)
+        };
+        let ang = |q: DVec3| coords(&frame, s, g.surface.radius, q)[2] * s;
+        let (long, radial, palmar) = (frame.long_axis.normalize(), frame.thumbward(s).normalize(), frame.palm_normal.normalize());
+        let index = chains.iter().find(|c| c.digit == "index").unwrap().joints[0].position;
+        let m2 = (index - palmar * index.dot(palmar)).normalize();
+        let clinical = |t: DVec3| t.dot(palmar).atan2(t.dot(m2)).to_degrees();
+        let a0 = thumb.joints[0].quaternion;
+        let mut rest_abs = absolute(a0 * DVec3::Y, pad0, long, radial, palmar); rest_abs[2] *= s;
+        println!("\n=== {side:?}: rest abs {:?} clinical abd {:.1}", rest_abs.map(|v| (v*10.0).round()/10.0), clinical(a0 * DVec3::Y));
+        let mut seats: Vec<(f64, String)> = vec![];
+        let n = (70.0 / step) as i32; let np = (50.0 / step) as i32;
+        for i in -n..=n { for j in -n..=n { for k in -np..=np {
+            let cmc = [(i as f64 * step).to_radians(), (j as f64 * step).to_radians(), (k as f64 * step).to_radians()];
+            let q0 = DQuat::from_axis_angle(at.axes[0][0], cmc[0]) * DQuat::from_axis_angle(at.axes[0][1], cmc[1]) * DQuat::from_axis_angle(at.axes[0][2], cmc[2]);
+            let qw = a0 * q0;
+            let t = qw * DVec3::Y;
+            let mut abs = absolute(t, qw * (a0.inverse() * pad0), long, radial, palmar); abs[2] *= s;
+            let cl = clinical(t);
+            if abs[0] < flex_b[0] || abs[0] > flex_b[1] || abs[2] < pron_b[0] || abs[2] > pron_b[1] || cl < abd_b[0] || cl > abd_b[1] { continue; }
+            for b in 0..=25 { for c in 0..=27 {
+                let (mcp, ip) = (b as f64 * 0.05, c as f64 * 0.05);
+                if mcp > 1.25 || ip > 1.35 { continue; }
+                let p = anat_points(&at, cmc, mcp, ip);
+                let tip_ax = (p[3] - centre).dot(axis);
+                if tip_ax > top - 0.008 || (p[2] - centre).dot(axis) > top || (p[1] - centre).dot(axis) > top { continue; }
+                let pb = back(p[3], &["index", "middle"]) - tf.pad;
+                let a3 = ang(p[3]);
+                let pg = grip(p[3]) - tf.pad;
+                let on_arc = a3 > 65.0 && a3 < 176.0 && tip_ax > -0.047;
+                if !((-0.0015..=0.002).contains(&pb) || (on_arc && (-0.0015..=0.002).contains(&pg))) { continue; }
+                let mut worst = f64::INFINITY;
+                for seg in 0..3 { for kk in 0..=8 {
+                    let tt = kk as f64 / 8.0;
+                    if seg == 0 && tt < 0.5 { continue; }
+                    let q = p[seg] + (p[seg + 1] - p[seg]) * tt;
+                    let fl = tf.under(seg, 3) + (tf.under(seg + 1, 3) - tf.under(seg, 3)) * tt;
+                    worst = worst.min(grip(q) - fl).min(back(q, &[]) - fl);
+                }}
+                if worst < -0.0015 { continue; }
+                let m = [ (abs[0]-flex_b[0]).min(flex_b[1]-abs[0]) / (flex_b[1]-flex_b[0]), (cl-abd_b[0]).min(abd_b[1]-cl)/(abd_b[1]-abd_b[0]), (abs[2]-pron_b[0]).min(pron_b[1]-abs[2])/(pron_b[1]-pron_b[0]), mcp.min(1.25-mcp)/1.25, ip.min(1.35-ip)/1.35];
+                let least = m.iter().cloned().fold(f64::INFINITY, f64::min);
+                let near = m.iter().filter(|x| **x < 0.1).count();
+                seats.push((least, format!("cmc [{:.1} {:.1} {:.1}] abs flex {:.1} abd(own) {:.1} clin {:.1} pron {:.1} mcp {mcp:.2} ip {ip:.2} margins {:?} near10% {near} | backs {:.1} grip {:.1} worst {:.1} tip [{:.0}mm {:.0}°]", cmc[0].to_degrees(), cmc[1].to_degrees(), cmc[2].to_degrees(), abs[0], abs[1], cl, abs[2], m.map(|x| (x*100.0).round()/100.0), pb*1e3, pg*1e3, worst*1e3, tip_ax*1e3, a3)));
+            }}
+        }}}
+        seats.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        let all_strained = seats.iter().all(|x| x.1.contains("near10% 2") || x.1.contains("near10% 3") || x.1.contains("near10% 4") || x.1.contains("near10% 5"));
+        println!("   seats {}  every seat within 10% of ≥2 limits: {all_strained}", seats.len());
+        for x in seats.iter().take(4) { println!("   {:.3} {}", x.0, x.1); }
+        let mut by_cl: Vec<&(f64, String)> = seats.iter().collect();
+        let clin = |d: &str| d.split("clin ").nth(1).unwrap().split(' ').next().unwrap().parse::<f64>().unwrap();
+        by_cl.sort_by(|a, b| clin(&a.1).partial_cmp(&clin(&b.1)).unwrap());
+        if let Some(x) = by_cl.first() { println!("   least clinical: {:.3} {}", x.0, x.1); }
+    }
+}
