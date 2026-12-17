@@ -62,7 +62,9 @@ equivalent.
 | `crates/rowplay-core/src/replay/monotone_curve.rs` | — | — | rowplay-qt only. Steffen 1990 (ADR 0031). |
 | `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
 | `crates/rowplay-core/src/replay/surge.rs` | — | — | rowplay-qt only. The surge and the pitch in a stroke (ADR 0033). |
-| `crates/rowplay-core/src/replay/travel.rs` | — | — | rowplay-qt only. The standing start and the finish glide (ADR 0034). |
+| `crates/rowplay-core/src/replay/travel.rs` | — | — | rowplay-qt only. The standing start and the finish glide (ADR 0034), and the glide to a stop in a rest or a pause (ADR 0036). |
+| `crates/rowplay-core/src/replay/rests.rs` | — | — | rowplay-qt only. The rests on the clock (ADR 0036). |
+| `crates/rowplay-core/src/replay/scene.rs` | — | — | rowplay-qt only. The scene in parts (ADR 0036). |
 | `crates/rowplay-core/src/replay/stroke_model.rs` | `strokeModel.ts` | `Replay/ReplayStrokePose.swift`, `Replay/ReplayStrokePoseAggregates.swift` | A row ends at the end of a drive and holds its strokes (ADR 0035). |
 | `crates/rowplay-core/src/replay/motion_graph.rs` | `motionGraph.ts` | `Replay/ReplayMotionGraph.swift` | Web evaluation order. No `*Into` scratch samplers. |
 | `crates/rowplay-core/src/replay/theme.rs` | `renderer.ts` (`COLORS_*`, `VENUES_*`) | — | Exact web strings. |
@@ -277,6 +279,7 @@ in the Rust column shows that the port follows Studio.
 | Race gap in seconds | Difference of elapsed times | The same | The time since the leader was at the trailer's distance (`race_gap::race_gap_seconds`) | ADR 0034. A fix to port back to rowplay. |
 | Start and finish | Playback from the first row to the last | The same | A standing start from rest at 0 s and a finish glide of 6 s (`travel`) | ADR 0034. |
 | Rows | Each row is the catch of one cycle | The same | Each row of a log of strokes is the end of a drive (the end of a crank turn on the BikeErg) and holds `round(Δt · spm / 60)` strokes (`stroke_model`) | ADR 0035. |
+| Rests | None in the port of `engine.ts` | None in the port of `ReplayState` | The clock has the rests in it, the figures hold there, the rival rests with the player, and the scene glides to a stop (`rests`, `scene`) | ADR 0036. |
 | Rival's sport | `areComparable`: sport, axis, band | The same | `race::Race` takes a rival of the same sport only | The scene draws one sport. The axis rule stays in `comparability`. |
 | Verdict time | `frame.t >= duration - 0.05` | From the target crossing | Web (`hud::race_finished`) | |
 | `sample_at`, non-finite `t` | `NaN` | Zero frame | Studio | |

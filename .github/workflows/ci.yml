@@ -101,7 +101,7 @@ jobs:
         if: env.RUN_CODE != 'false'
         env:
           PROPTEST_CASES: 1000
-        run: cargo nextest run --profile ci -p rowplay-core -p rowplay-viewmodel --lib
+        run: cargo nextest run --profile properties -p rowplay-core -p rowplay-viewmodel --lib
       # The budget of the pose solve (1 ms for each frame) applies to
       # optimised code only, thus this test runs in a release build.
       - name: Pose-solve budget (release)
