@@ -49,3 +49,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0032](0032-rowerg-stroke-timing-from-published-data.md) | The drive part of the RowErg stroke, the sequence of the body, the blade and the oar angles come from published data. |
 | [0033](0033-stroke-surge-from-the-equation-of-motion.md) | The movement of the boat and the skier in a stroke comes from the equation of motion. The roll of the hull is seeded noise. |
 | [0034](0034-workout-clock-standing-start-and-finish-glide.md) | The playback is on the workout clock from 0 s. The athlete starts from rest, held by the blades, and glides after the last row with a closed form. The race gap is exact. One reference body for the three sports. |
+| [0035](0035-a-row-is-the-end-of-a-drive.md) | A logbook row is the end of a drive, or of a crank turn on the BikeErg, and holds `round(Δt · spm / 60)` strokes. The surge is 0 there. The standing start runs to the end of the second drive. |
