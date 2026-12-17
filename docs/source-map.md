@@ -50,7 +50,7 @@ equivalent.
 | `crates/rowplay-core/src/performance_predictor.rs` | `performancePredictor.ts` | `Analytics/PerformancePredictor.swift` | Fixture `performance-predictor-parity.json`, 0.5 %. |
 | `crates/rowplay-core/src/workout_query.rs` | `workoutQuery.ts` | `Library/WorkoutQuery.swift` | |
 | `crates/rowplay-core/src/workout_tag.rs` | `workoutTag.ts` | — | The list filter uses it. |
-| `crates/rowplay-core/src/demo.rs` | `mockData.ts` | `Fixtures/DemoWorkoutLibrary.swift` | The web generator, byte for byte. |
+| `crates/rowplay-core/src/demo.rs` | `mockData.ts` | `Fixtures/DemoWorkoutLibrary.swift` | The web generator, with two differences. The last row stops at the finish line and takes the time that its distance needs; the web gives it the time of a full stroke. Each rep of the interval demo is rowed from rest; the web rows the reps as one piece. |
 | `crates/rowplay-core/src/concept2.rs` | `server/concept2.ts` (raw shapes, `map*`, `synthStrokes`, `getWorkout`) | `Concept2/Concept2Models.swift`, `Concept2/Concept2Mapper.swift` | Web unit rules. 25 MiB payload limit. |
 | `crates/rowplay-fixtures/src/lib.rs` | — | `Tests/RowPlayCoreTests/Fixtures/ParityFixture{,Loader}.swift` | SHA-256 manifest check. |
 
@@ -223,7 +223,7 @@ in the Rust column shows that the port follows Studio.
 | Prediction table, bad input | Rows with undefined values | Empty table | Studio | The web result has no use. |
 | List query | `q` reads comments only. `sport` is not a filter. Power sentinel `-1`. Stable ties. | Wider search, sport is a filter, other sentinels | Web | |
 | `Split.index` | 0-based | 1-based | Web | |
-| Demo library | Cadence-cycle strokes, `9001` in `America/New_York` | Distance-step strokes, UTC | Web | The web generator is the demo data. |
+| Demo library | Cadence-cycle strokes, `9001` in `America/New_York` | Distance-step strokes, UTC | Web | The web generator is the demo data, with the time of the last row corrected and the reps of the interval demo rowed apart. |
 | Time-zone names | `Intl`, not case-sensitive | `TimeZone(identifier:)` | `chrono-tz`, exact IANA name | The API sends canonical names. |
 | `parse_instant_millis` | `±HHMM` in the regex | — | `±HH:MM` and `±HHMM` | Superset of the web regex. |
 | Redaction patterns | 8 patterns | 7 patterns, 16 KiB limit | Union of the two, with the limit | Not weaker than each source. |
