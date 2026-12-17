@@ -12,7 +12,7 @@ use rowplay_core::concept2::{DetailResponse, StrokesResponse, assemble_detail};
 use rowplay_core::formatting::pace_to_watts_for_sport;
 use rowplay_core::models::{Sport, Stroke, Workout};
 use rowplay_core::performance_predictor::{
-    PredictionStatus, build_prediction_table, predict_times,
+    PredictionRule, PredictionStatus, build_prediction_table, predict_times,
 };
 use rowplay_core::replay::race_gap::{
     ghost_distance, race_gap_metres, race_gap_seconds, relative_duration,
@@ -37,9 +37,10 @@ struct PredictorInput {
     known_seconds: f64,
 }
 
-/// Tolerance: 0.5 % of the expected value.
+/// The expected values are Paul's Law, calculated by hand and rounded to
+/// 0.01 s (`tests/fixtures/PROVENANCE.md`). Tolerance: 0.006 s.
 #[test]
-fn performance_predictor_matches_web_verified_values() {
+fn performance_predictor_matches_pauls_law() {
     let fixtures: Vec<PredictorFixture> =
         load_json("performance-predictor-parity.json").expect("fixture");
     assert!(!fixtures.is_empty(), "should load at least one fixture");
@@ -67,7 +68,7 @@ fn performance_predictor_matches_web_verified_values() {
                 .get(&distance)
                 .copied()
                 .unwrap_or_else(|| panic!("{}: missing {distance}m", fixture.name));
-            let tolerance = expected * 0.005;
+            let tolerance = 0.006;
             assert!(
                 (actual - expected).abs() <= tolerance,
                 "{}: {distance}m predicted {actual}, expected {expected} (±{tolerance})",
@@ -79,7 +80,12 @@ fn performance_predictor_matches_web_verified_values() {
 
 #[test]
 fn prediction_table_status_parity() {
-    let table = build_prediction_table(2000.0, 420.0, &[(2000.0, 410.0), (5000.0, 1200.0)]);
+    let table = build_prediction_table(
+        2000.0,
+        420.0,
+        &[(2000.0, 410.0), (5000.0, 1200.0)],
+        PredictionRule::PAUL,
+    );
     let status = |d: u32| table.iter().find(|r| r.distance == d).map(|r| r.status);
     assert_eq!(
         status(2000),
@@ -89,7 +95,7 @@ fn prediction_table_status_parity() {
     assert_eq!(
         status(5000),
         Some(PredictionStatus::Behind),
-        "5k PB of 1200s is behind the ~1109s prediction"
+        "5k PB of 1200s is behind Paul's 1116.1s"
     );
     assert_eq!(
         status(10000),
