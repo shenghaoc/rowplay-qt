@@ -155,7 +155,7 @@ pub fn closure_options(sport: Sport, side: f64) -> ClosureOptions {
         thumb_oppose,
         finger_flesh: None,
         thumb_flesh: None,
-        thumb_pose_surface: None,
+        finger_backs: None,
         wrap_finger_stages,
     }
 }
@@ -308,23 +308,6 @@ pub fn athlete_closure_options(
     {
         options.thumb_oppose = oppose;
     }
-    if sport == Sport::Skierg {
-        // The straight SkiErg thumb goes past the top of the drawn grip. Thus
-        // the thumb direction and its joint poses use the shaft below the palm:
-        // a cylinder of the measured seat radius with no end. The contact
-        // report uses the drawn grip.
-        let pole = GripSurface {
-            radius: surface.radius,
-            shape: GripShape::Cylinder,
-            thumb_end_axial: None,
-        };
-        let mut shaft = options.clone();
-        shaft.surface = pole.clone();
-        if let Some(oppose) = ski_thumb_toward_the_grip_top(chains, side, frame, &shaft) {
-            options.thumb_oppose = oppose;
-        }
-        options.thumb_pose_surface = Some(pole);
-    }
     options
 }
 
@@ -349,41 +332,6 @@ pub fn athlete_grip_table(
             .map(|joint| athlete.joints[joint].rotation)
     };
     Ok(solve_grip_table_with_frame(&chains, &options, &rest, frame))
-}
-
-/// Returns the SkiErg thumb opposition that puts the thumb along the pole
-/// with its tip to the top of the grip.
-///
-/// Two opposition ranges put the thumb pad on the pole. The value of
-/// [`closure_options`] is in the range that points the thumb to the pole
-/// tip. The search starts at the opposition that makes the thumb parallel to
-/// the pole and turns to that value. Returns `None` if the pad does not
-/// touch the pole in a quarter turn.
-#[must_use]
-pub fn ski_thumb_toward_the_grip_top(
-    chains: &[HandDigitChain],
-    side: Side,
-    frame: HandFrame,
-    options: &ClosureOptions,
-) -> Option<f64> {
-    let root = chains
-        .iter()
-        .find(|chain| chain.digit == "thumb")?
-        .joints
-        .first()?
-        .quaternion;
-    let x = root * DVec3::X;
-    let y = root * DVec3::Y;
-    let shaft = frame.thumbward(side.sign());
-    let dot = |a: DVec3, b: DVec3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let (along_x, along_y) = (dot(shaft, x), dot(shaft, y));
-    if along_x.hypot(along_y) < 1e-6 {
-        return None;
-    }
-    // The thumb points along the local Y of its root.
-    let parallel = side.sign() * (along_y.atan2(along_x) - std::f64::consts::FRAC_PI_2);
-    let step = (options.thumb_oppose - parallel).signum().to_radians();
-    first_on_the_surface(chains, frame, options, parallel, step)
 }
 
 /// Returns the RowErg thumb opposition that seats the thumb on the end face

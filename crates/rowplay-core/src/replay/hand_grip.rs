@@ -503,11 +503,12 @@ pub struct ClosureOptions {
     /// The flesh of the thumb. `None` uses `DEFAULT_DIGIT_FLESH`, or
     /// `THUMB_END_PAD_ALLOWANCE` for a flat handle end.
     pub thumb_flesh: Option<StationFlesh>,
-    /// A surface for the thumb pose in place of [`Self::surface`]. The thumb
-    /// report always uses [`Self::surface`], with the mode and the default
-    /// flesh of that surface. Use it for a thumb along a shaft after the end
-    /// of the drawn grip, where the pad finds no surface.
-    pub thumb_pose_surface: Option<GripSurface>,
+    /// The flesh on the back of each finger: from the bone axis to the skin
+    /// on the side away from the palm, at the stations of
+    /// [`Self::finger_flesh`]. With it, a thumb that closes on the surface
+    /// (not on a flat handle end) also closes on the backs of the closed
+    /// fingers, and each of its points that is distal to a stage is held.
+    pub finger_backs: Option<FingerFlesh>,
     /// Solves the three finger stages together for a final enclosure.
     pub wrap_finger_stages: bool,
 }
@@ -766,8 +767,64 @@ fn phalanx_clearance(
     least
 }
 
+/// One closed finger as the thumb meets it: the bone points of the finger
+/// (its joints, then its tip) and the flesh on its back.
+#[derive(Debug, Clone, Copy)]
+struct ClosedFinger {
+    points: [DVec3; 4],
+    tip: usize,
+    back: StationFlesh,
+}
+
+/// Returns the least distance from `point` to the skin on the backs of the
+/// closed fingers. Each phalanx is a round cone about its bone, with the
+/// back flesh of its two ends as radii.
+fn back_clearance(fingers: &[ClosedFinger], point: DVec3) -> f64 {
+    let mut least = f64::INFINITY;
+    for finger in fingers {
+        for segment in 0..finger.tip {
+            least = least.min(cone_clearance(
+                point,
+                [finger.points[segment], finger.points[segment + 1]],
+                [
+                    finger.back.under(segment, finger.tip),
+                    finger.back.under(segment + 1, finger.tip),
+                ],
+            ));
+        }
+    }
+    least
+}
+
+/// Returns the signed distance of `point` from a round cone about the
+/// segment `[start, end]`, with the radius linear between the two ends.
+///
+/// The distance is `|start + t·run − point| − r(t)` at its minimum over
+/// `t` in `[0, 1]`. It is convex in `t`, thus its minimum is at an end or at
+/// its one stationary point, as in [`segment_clearance`].
+fn cone_clearance(point: DVec3, [start, end]: [DVec3; 2], [radius_start, radius_end]: [f64; 2]) -> f64 {
+    let from = start - point;
+    let run = end - start;
+    let (run_sq, cross, from_sq) = (run.dot(run), from.dot(run), from.dot(from));
+    let slope = radius_end - radius_start;
+    let at = |along: f64| {
+        (run_sq * along * along + 2.0 * cross * along + from_sq)
+            .max(0.0)
+            .sqrt()
+            - (radius_start + slope * along)
+    };
+    let mut least = at(0.0).min(at(1.0));
+    if run_sq > f64::EPSILON && run_sq > slope * slope {
+        let spread = (run_sq * from_sq - cross * cross).max(0.0);
+        let stationary = slope * (spread / (run_sq - slope * slope)).sqrt();
+        least = least.min(at(((stationary - cross) / run_sq).clamp(0.0, 1.0)));
+    }
+    least
+}
+
 /// Returns the minimum clearance of the constrained points for one set of
 /// stage flexions. For a thumb at a flat handle end, the distance is axial.
+/// With `backs`, a point is also held off the backs of the closed fingers.
 fn stage_clearance(
     chain: &HandDigitChain,
     flexions: &[f64; 3],
@@ -776,6 +833,7 @@ fn stage_clearance(
     surface: &GripSurface,
     flesh: StationFlesh,
     channel: &Channel,
+    backs: Option<&[ClosedFinger]>,
     first_collision_point: usize,
     points: &mut [DVec3; 4],
 ) -> f64 {
@@ -789,13 +847,16 @@ fn stage_clearance(
         .skip(first_collision_point)
     {
         let flesh = flesh.under(index, tip);
-        let value = if thumb_end {
+        let mut value = if thumb_end {
             axial_coordinate(*point, channel.centre, channel.axis)
                 - surface.thumb_end_axial.unwrap()
                 - flesh
         } else {
             surface_clearance(surface, channel, *point) - flesh
         };
+        if let Some(backs) = backs {
+            value = value.min(back_clearance(backs, *point) - flesh);
+        }
         nearest = nearest.min(value);
     }
     nearest
@@ -807,6 +868,9 @@ fn stage_clearance(
 /// curl axis of the frame. Each stage flexes until a constrained bone point
 /// touches the surface plus its flesh. The solver minimises penetration but
 /// does not prevent it, thus `surface_distance` can be negative.
+///
+/// The fingers close first. With [`ClosureOptions::finger_backs`], the
+/// thumb then closes on the surface and on the backs of the closed fingers.
 ///
 /// Call this function one time at installation, not for each frame.
 #[must_use]
@@ -821,6 +885,54 @@ pub fn solve_hand_grip_closure_with_frame(
         frame.curl_axis,
         frame.channel_centre(options.surface.radius),
     )
+}
+
+/// The solved stages of one digit and what its report holds.
+#[derive(Debug, Clone, Copy)]
+struct ClosedDigit {
+    flexions: [f64; 3],
+    oppose: f64,
+    thumb_end: bool,
+    first_point: usize,
+    flesh: StationFlesh,
+    report_segments: bool,
+    on_backs: bool,
+}
+
+/// Returns the flesh of a digit in the closure.
+fn digit_flesh(options: &ClosureOptions, digit: &str, thumb_end: bool) -> StationFlesh {
+    if digit == "thumb" {
+        options
+            .thumb_flesh
+            .unwrap_or(StationFlesh::uniform(if thumb_end {
+                THUMB_END_PAD_ALLOWANCE
+            } else {
+                DEFAULT_DIGIT_FLESH
+            }))
+    } else {
+        options
+            .finger_flesh
+            .and_then(|fingers| fingers.of(digit))
+            .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
+    }
+}
+
+/// Returns whether the thumb closes on the backs of the fingers: the
+/// options give the backs and the thumb does not press a flat handle end.
+fn thumb_on_backs(options: &ClosureOptions) -> bool {
+    options.finger_backs.is_some() && options.surface.thumb_end_axial.is_none()
+}
+
+/// Returns the first held point of a digit for a stage. A radial thumb is
+/// almost parallel to the shaft, thus only its pad tip is held. A thumb on
+/// the backs of the fingers, and each finger, hold each point distal to the
+/// stage.
+fn first_held_point(chain: &HandDigitChain, stage: usize, thumb_end: bool, on_backs: bool) -> usize {
+    if chain.digit == "thumb" && !thumb_end && !on_backs {
+        chain.joints.len()
+    } else {
+        stage + 1
+    }
 }
 
 fn solve_closure(
@@ -844,291 +956,56 @@ fn solve_closure(
     }
 
     let channel = Channel::new(centre, axis, &options.surface);
-    let mut closure = GripClosure::default();
     let mut points = [DVec3::ZERO; 4];
-
-    for chain in &posed {
-        let is_thumb = chain.digit == "thumb";
-        let limits = if is_thumb {
-            THUMB_STAGE_LIMITS
-        } else {
-            FINGER_STAGE_LIMITS
-        };
-        let oppose = if is_thumb {
-            side_sign(options.side) * options.thumb_oppose
-        } else {
-            0.0
-        };
-        let mut flexions = [0.0_f64; 3];
-        let posed_on = options
-            .thumb_pose_surface
-            .as_ref()
-            .filter(|_| is_thumb)
-            .map(|surface| (surface, Channel::new(centre, axis, surface)));
-        let (pose_surface, pose_channel) = posed_on
-            .as_ref()
-            .map_or((&options.surface, &channel), |(surface, channel)| {
-                (*surface, channel)
-            });
-        // The pose uses the pose surface and the report uses the held
-        // surface, each with its own mode and default flesh.
-        let thumb_end = is_thumb && pose_surface.thumb_end_axial.is_some();
-        let reported_thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
-        let digit_flesh = |at_thumb_end: bool| {
-            if is_thumb {
-                options
-                    .thumb_flesh
-                    .unwrap_or(StationFlesh::uniform(if at_thumb_end {
-                        THUMB_END_PAD_ALLOWANCE
-                    } else {
-                        DEFAULT_DIGIT_FLESH
-                    }))
-            } else {
-                options
-                    .finger_flesh
-                    .and_then(|fingers| fingers.of(chain.digit))
-                    .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
-            }
-        };
-        let flesh = digit_flesh(thumb_end);
-        let reported_flesh = digit_flesh(reported_thumb_end);
-        let tip = chain.joints.len();
-
-        // A radial thumb is almost parallel to the shaft, thus only its pad
-        // tip is constrained. For a finger, each point distal to the stage
-        // is constrained.
-        let collision_point = |stage: usize, at_thumb_end: bool| {
-            if is_thumb && !at_thumb_end {
-                chain.joints.len()
-            } else {
-                stage + 1
-            }
-        };
-        let first_collision_point = |stage: usize| collision_point(stage, thumb_end);
-        macro_rules! clearance {
-            ($stage:expr) => {
-                stage_clearance(
-                    chain,
-                    &flexions,
-                    oppose,
-                    thumb_end,
-                    pose_surface,
-                    flesh,
-                    pose_channel,
-                    first_collision_point($stage),
-                    &mut points,
-                )
-            };
+    // The fingers close first, then the thumb, which can close on them.
+    let mut closed: Vec<Option<ClosedDigit>> = vec![None; posed.len()];
+    for (at, chain) in posed.iter().enumerate() {
+        if chain.digit != "thumb" {
+            closed[at] = Some(close_digit(chain, options, &channel, None, &mut points));
         }
-
-        let mut wrapped_solved = false;
-        if options.wrap_finger_stages && !is_thumb {
-            // Search the three joint ranges together for a final pose in
-            // which each phalanx segment is outside the equipment.
-            let mut best_score = f64::NEG_INFINITY;
-            let mut best_flexions: Option<[f64; 3]> = None;
-            for proximal in 0..=WRAP_GRID_STEPS {
-                flexions[0] = (limits[0] * f64::from(proximal)) / f64::from(WRAP_GRID_STEPS);
-                for intermediate in 0..=WRAP_GRID_STEPS {
-                    flexions[1] =
-                        (limits[1] * f64::from(intermediate)) / f64::from(WRAP_GRID_STEPS);
-                    for distal in 0..=WRAP_GRID_STEPS {
-                        flexions[2] = (limits[2] * f64::from(distal)) / f64::from(WRAP_GRID_STEPS);
-                        digit_points(chain, &flexions, oppose, &mut points);
-                        // The tip test and the point test are less costly
-                        // than the phalanx test.
-                        let tip_distance =
-                            surface_clearance(&options.surface, &channel, points[tip]) - flesh.pad;
-                        if tip_distance.abs() >= CONTACT_BAND {
-                            continue;
-                        }
-                        let mut nearest = f64::INFINITY;
-                        for (stage, point) in points.iter().enumerate().take(tip + 1).skip(1) {
-                            nearest = nearest.min(
-                                surface_clearance(&options.surface, &channel, *point)
-                                    - flesh.under(stage, tip),
-                            );
-                        }
-                        if nearest < -WRAP_MAX_PENETRATION {
-                            continue;
-                        }
-                        for segment in 1..tip {
-                            nearest = nearest.min(phalanx_clearance(
-                                &options.surface,
-                                &channel,
-                                [points[segment], points[segment + 1]],
-                                [flesh.under(segment, tip), flesh.under(segment + 1, tip)],
-                            ));
-                        }
-                        if nearest < -WRAP_MAX_PENETRATION
-                            || nearest.abs() >= CONTACT_BAND
-                            || tip_distance.abs() >= CONTACT_BAND
-                        {
-                            continue;
-                        }
-                        let wrap = f64::from(proximal + intermediate + distal)
-                            / f64::from(WRAP_GRID_STEPS);
-                        let score = wrap - 12.0 * (nearest.abs() + tip_distance.abs());
-                        if score > best_score {
-                            best_score = score;
-                            best_flexions = Some(flexions);
-                        }
-                    }
-                }
-            }
-            if let Some(best) = best_flexions {
-                flexions = best;
-                wrapped_solved = true;
-            }
-        }
-
-        let first_point = first_collision_point(0);
-        if wrapped_solved {
-            record_digit(
+    }
+    let backs: Option<Vec<ClosedFinger>> = options.finger_backs.map(|backs| {
+        posed
+            .iter()
+            .zip(&closed)
+            .filter_map(|(chain, digit)| {
+                let digit = digit.as_ref()?;
+                let back = backs.of(chain.digit)?;
+                let mut finger = [DVec3::ZERO; 4];
+                digit_points(chain, &digit.flexions, digit.oppose, &mut finger);
+                Some(ClosedFinger {
+                    points: finger,
+                    tip: chain.joints.len(),
+                    back,
+                })
+            })
+            .collect()
+    });
+    for (at, chain) in posed.iter().enumerate() {
+        if chain.digit == "thumb" {
+            closed[at] = Some(close_digit(
                 chain,
-                &flexions,
-                oppose,
-                thumb_end,
-                first_point,
-                &options.surface,
-                flesh,
+                options,
                 &channel,
-                true,
+                backs.as_deref(),
                 &mut points,
-                &mut closure,
-            );
-            continue;
+            ));
         }
-
-        for stage in 0..chain.joints.len() {
-            let limit = limits.get(stage).copied().unwrap_or(1.0);
-            flexions[stage] = 0.0;
-            if clearance!(stage) > 0.0 {
-                // The stage starts outside the surface.
-                flexions[stage] = limit;
-                if clearance!(stage) > 0.0 {
-                    // The sweep is not monotone and can touch the surface in
-                    // the middle of the range. Scan, then bisect.
-                    let mut best = limit;
-                    let mut best_clearance = clearance!(stage);
-                    let mut touched: Option<f64> = None;
-                    let mut before = 0.0;
-                    for sample in 0..CLOSURE_EMERGE_SAMPLES {
-                        let candidate =
-                            (limit * f64::from(sample)) / f64::from(CLOSURE_EMERGE_SAMPLES);
-                        flexions[stage] = candidate;
-                        let value = clearance!(stage);
-                        if value <= 0.0 {
-                            touched = Some(candidate);
-                            break;
-                        }
-                        before = candidate;
-                        if value < best_clearance {
-                            best_clearance = value;
-                            best = candidate;
-                        }
-                    }
-                    match touched {
-                        None => {
-                            // No touch. A finger stage that is not the last
-                            // curls fully, to move the next segment around
-                            // the shaft. The other stages hold the nearest
-                            // approach.
-                            let hold_closest =
-                                (is_thumb && !thumb_end) || stage == chain.joints.len() - 1;
-                            flexions[stage] = if hold_closest { best } else { limit };
-                            continue;
-                        }
-                        Some(touched) => {
-                            let mut low = before;
-                            let mut high = touched;
-                            for _ in 0..BISECT_ITERATIONS {
-                                let middle = (low + high) / 2.0;
-                                flexions[stage] = middle;
-                                if clearance!(stage) > 0.0 {
-                                    low = middle;
-                                } else {
-                                    high = middle;
-                                }
-                            }
-                            flexions[stage] = low;
-                            continue;
-                        }
-                    }
-                }
-                // Full flexion touches the surface. Bisect [0, limit].
-                let mut low = 0.0;
-                let mut high = limit;
-                for _ in 0..BISECT_ITERATIONS {
-                    let middle = (low + high) / 2.0;
-                    flexions[stage] = middle;
-                    if clearance!(stage) > 0.0 {
-                        low = middle;
-                    } else {
-                        high = middle;
-                    }
-                }
-                flexions[stage] = low;
-                continue;
-            }
-
-            // The stage starts inside the surface. Close until the segment
-            // comes out on the far side. Sample first, then bisect.
-            let mut previous = 0.0;
-            let mut emerged: Option<f64> = None;
-            for sample in 1..=CLOSURE_EMERGE_SAMPLES {
-                let candidate = (limit * f64::from(sample)) / f64::from(CLOSURE_EMERGE_SAMPLES);
-                flexions[stage] = candidate;
-                if clearance!(stage) > 0.0 {
-                    emerged = Some(candidate);
-                    break;
-                }
-                previous = candidate;
-            }
-            match emerged {
-                None => {
-                    // No flexion in the range is clear. Hold the flexion
-                    // with the smallest penetration.
-                    let mut best = 0.0;
-                    let mut best_clearance = f64::NEG_INFINITY;
-                    for sample in 0..=CLOSURE_EMERGE_SAMPLES {
-                        let candidate =
-                            (limit * f64::from(sample)) / f64::from(CLOSURE_EMERGE_SAMPLES);
-                        flexions[stage] = candidate;
-                        let value = clearance!(stage);
-                        if value > best_clearance {
-                            best_clearance = value;
-                            best = candidate;
-                        }
-                    }
-                    flexions[stage] = best;
-                }
-                Some(emerged) => {
-                    let mut low = previous;
-                    let mut high = emerged;
-                    for _ in 0..BISECT_ITERATIONS {
-                        let middle = (low + high) / 2.0;
-                        flexions[stage] = middle;
-                        if clearance!(stage) > 0.0 {
-                            high = middle;
-                        } else {
-                            low = middle;
-                        }
-                    }
-                    flexions[stage] = high;
-                }
-            }
-        }
+    }
+    let mut closure = GripClosure::default();
+    for (chain, digit) in posed.iter().zip(closed) {
+        let Some(digit) = digit else { continue };
         record_digit(
             chain,
-            &flexions,
-            oppose,
-            reported_thumb_end,
-            collision_point(0, reported_thumb_end),
+            &digit.flexions,
+            digit.oppose,
+            digit.thumb_end,
+            digit.first_point,
             &options.surface,
-            reported_flesh,
+            digit.flesh,
             &channel,
-            false,
+            backs.as_deref().filter(|_| digit.on_backs),
+            digit.report_segments,
             &mut points,
             &mut closure,
         );
@@ -1136,10 +1013,251 @@ fn solve_closure(
     closure
 }
 
+/// Solves the stages of one digit. `backs` are the closed fingers for a
+/// thumb that closes on them.
+fn close_digit(
+    chain: &HandDigitChain,
+    options: &ClosureOptions,
+    channel: &Channel,
+    backs: Option<&[ClosedFinger]>,
+    points: &mut [DVec3; 4],
+) -> ClosedDigit {
+    let is_thumb = chain.digit == "thumb";
+    let limits = if is_thumb {
+        THUMB_STAGE_LIMITS
+    } else {
+        FINGER_STAGE_LIMITS
+    };
+    let oppose = if is_thumb {
+        side_sign(options.side) * options.thumb_oppose
+    } else {
+        0.0
+    };
+    let mut flexions = [0.0_f64; 3];
+    let thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
+    let on_backs = is_thumb && thumb_on_backs(options) && backs.is_some();
+    let backs = backs.filter(|_| on_backs);
+    let flesh = digit_flesh(options, chain.digit, thumb_end);
+    let tip = chain.joints.len();
+    let first_collision_point = |stage: usize| first_held_point(chain, stage, thumb_end, on_backs);
+    macro_rules! clearance {
+        ($stage:expr) => {
+            stage_clearance(
+                chain,
+                &flexions,
+                oppose,
+                thumb_end,
+                &options.surface,
+                flesh,
+                channel,
+                backs,
+                first_collision_point($stage),
+                points,
+            )
+        };
+    }
+
+    if options.wrap_finger_stages && !is_thumb {
+        // Search the three joint ranges together for a final pose in
+        // which each phalanx segment is outside the equipment.
+        let mut best_score = f64::NEG_INFINITY;
+        let mut best_flexions: Option<[f64; 3]> = None;
+        for proximal in 0..=WRAP_GRID_STEPS {
+            flexions[0] = (limits[0] * f64::from(proximal)) / f64::from(WRAP_GRID_STEPS);
+            for intermediate in 0..=WRAP_GRID_STEPS {
+                flexions[1] = (limits[1] * f64::from(intermediate)) / f64::from(WRAP_GRID_STEPS);
+                for distal in 0..=WRAP_GRID_STEPS {
+                    flexions[2] = (limits[2] * f64::from(distal)) / f64::from(WRAP_GRID_STEPS);
+                    digit_points(chain, &flexions, oppose, points);
+                    // The tip test and the point test are less costly
+                    // than the phalanx test.
+                    let tip_distance =
+                        surface_clearance(&options.surface, channel, points[tip]) - flesh.pad;
+                    if tip_distance.abs() >= CONTACT_BAND {
+                        continue;
+                    }
+                    let mut nearest = f64::INFINITY;
+                    for (stage, point) in points.iter().enumerate().take(tip + 1).skip(1) {
+                        nearest = nearest.min(
+                            surface_clearance(&options.surface, channel, *point)
+                                - flesh.under(stage, tip),
+                        );
+                    }
+                    if nearest < -WRAP_MAX_PENETRATION {
+                        continue;
+                    }
+                    for segment in 1..tip {
+                        nearest = nearest.min(phalanx_clearance(
+                            &options.surface,
+                            channel,
+                            [points[segment], points[segment + 1]],
+                            [flesh.under(segment, tip), flesh.under(segment + 1, tip)],
+                        ));
+                    }
+                    if nearest < -WRAP_MAX_PENETRATION
+                        || nearest.abs() >= CONTACT_BAND
+                        || tip_distance.abs() >= CONTACT_BAND
+                    {
+                        continue;
+                    }
+                    let wrap =
+                        f64::from(proximal + intermediate + distal) / f64::from(WRAP_GRID_STEPS);
+                    let score = wrap - 12.0 * (nearest.abs() + tip_distance.abs());
+                    if score > best_score {
+                        best_score = score;
+                        best_flexions = Some(flexions);
+                    }
+                }
+            }
+        }
+        if let Some(best) = best_flexions {
+            return ClosedDigit {
+                flexions: best,
+                oppose,
+                thumb_end,
+                first_point: first_collision_point(0),
+                flesh,
+                report_segments: true,
+                on_backs,
+            };
+        }
+    }
+
+    for stage in 0..chain.joints.len() {
+        let limit = limits.get(stage).copied().unwrap_or(1.0);
+        flexions[stage] = 0.0;
+        if clearance!(stage) > 0.0 {
+            // The stage starts outside the surface.
+            flexions[stage] = limit;
+            if clearance!(stage) > 0.0 {
+                // The sweep is not monotone and can touch the surface in
+                // the middle of the range. Scan, then bisect.
+                let mut best = limit;
+                let mut best_clearance = clearance!(stage);
+                let mut touched: Option<f64> = None;
+                let mut before = 0.0;
+                for sample in 0..CLOSURE_EMERGE_SAMPLES {
+                    let candidate = (limit * f64::from(sample)) / f64::from(CLOSURE_EMERGE_SAMPLES);
+                    flexions[stage] = candidate;
+                    let value = clearance!(stage);
+                    if value <= 0.0 {
+                        touched = Some(candidate);
+                        break;
+                    }
+                    before = candidate;
+                    if value < best_clearance {
+                        best_clearance = value;
+                        best = candidate;
+                    }
+                }
+                match touched {
+                    None => {
+                        // No touch. A finger stage that is not the last
+                        // curls fully, to move the next segment around
+                        // the shaft. The other stages hold the nearest
+                        // approach.
+                        let hold_closest =
+                            (is_thumb && !thumb_end) || stage == chain.joints.len() - 1;
+                        flexions[stage] = if hold_closest { best } else { limit };
+                        continue;
+                    }
+                    Some(touched) => {
+                        let mut low = before;
+                        let mut high = touched;
+                        for _ in 0..BISECT_ITERATIONS {
+                            let middle = (low + high) / 2.0;
+                            flexions[stage] = middle;
+                            if clearance!(stage) > 0.0 {
+                                low = middle;
+                            } else {
+                                high = middle;
+                            }
+                        }
+                        flexions[stage] = low;
+                        continue;
+                    }
+                }
+            }
+            // Full flexion touches the surface. Bisect [0, limit].
+            let mut low = 0.0;
+            let mut high = limit;
+            for _ in 0..BISECT_ITERATIONS {
+                let middle = (low + high) / 2.0;
+                flexions[stage] = middle;
+                if clearance!(stage) > 0.0 {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+            flexions[stage] = low;
+            continue;
+        }
+
+        // The stage starts inside the surface. Close until the segment
+        // comes out on the far side. Sample first, then bisect.
+        let mut previous = 0.0;
+        let mut emerged: Option<f64> = None;
+        for sample in 1..=CLOSURE_EMERGE_SAMPLES {
+            let candidate = (limit * f64::from(sample)) / f64::from(CLOSURE_EMERGE_SAMPLES);
+            flexions[stage] = candidate;
+            if clearance!(stage) > 0.0 {
+                emerged = Some(candidate);
+                break;
+            }
+            previous = candidate;
+        }
+        match emerged {
+            None => {
+                // No flexion in the range is clear. Hold the flexion
+                // with the smallest penetration.
+                let mut best = 0.0;
+                let mut best_clearance = f64::NEG_INFINITY;
+                for sample in 0..=CLOSURE_EMERGE_SAMPLES {
+                    let candidate = (limit * f64::from(sample)) / f64::from(CLOSURE_EMERGE_SAMPLES);
+                    flexions[stage] = candidate;
+                    let value = clearance!(stage);
+                    if value > best_clearance {
+                        best_clearance = value;
+                        best = candidate;
+                    }
+                }
+                flexions[stage] = best;
+            }
+            Some(emerged) => {
+                let mut low = previous;
+                let mut high = emerged;
+                for _ in 0..BISECT_ITERATIONS {
+                    let middle = (low + high) / 2.0;
+                    flexions[stage] = middle;
+                    if clearance!(stage) > 0.0 {
+                        high = middle;
+                    } else {
+                        low = middle;
+                    }
+                }
+                flexions[stage] = high;
+            }
+        }
+    }
+    ClosedDigit {
+        flexions,
+        oppose,
+        thumb_end,
+        first_point: first_collision_point(0),
+        flesh,
+        report_segments: false,
+        on_backs,
+    }
+}
+
 /// Returns the contact reports of a solved closure against its surface on a
 /// different channel, through `centre` along `axis`. The digits keep their
 /// solved poses. Use it for equipment that moves in the closed hand, for
 /// example a pole that pivots.
+///
+/// A digit is measured against the moved surface only. A thumb on the backs
+/// of the fingers keeps its place on them, because the fingers do not move.
 #[must_use]
 pub fn closure_clearance(
     chains: &[HandDigitChain],
@@ -1180,35 +1298,19 @@ pub fn closure_clearance(
             }
         }
         let thumb_end = is_thumb && options.surface.thumb_end_axial.is_some();
-        let flesh = if is_thumb {
-            options
-                .thumb_flesh
-                .unwrap_or(StationFlesh::uniform(if thumb_end {
-                    THUMB_END_PAD_ALLOWANCE
-                } else {
-                    DEFAULT_DIGIT_FLESH
-                }))
-        } else {
-            options
-                .finger_flesh
-                .and_then(|fingers| fingers.of(chain.digit))
-                .unwrap_or(StationFlesh::uniform(DEFAULT_DIGIT_FLESH))
-        };
-        let first_point = if is_thumb && !thumb_end {
-            chain.joints.len()
-        } else {
-            1
-        };
+        let on_backs = is_thumb && thumb_on_backs(options);
+        let flesh = digit_flesh(options, chain.digit, thumb_end);
         record_digit(
             chain,
             &flexions,
             oppose,
             thumb_end,
-            first_point,
+            first_held_point(chain, 0, thumb_end, on_backs),
             &options.surface,
             flesh,
             &channel,
-            !is_thumb,
+            None,
+            !is_thumb || on_backs,
             &mut points,
             &mut measured,
         );
@@ -1225,6 +1327,7 @@ fn record_digit(
     surface: &GripSurface,
     flesh: StationFlesh,
     channel: &Channel,
+    backs: Option<&[ClosedFinger]>,
     report_segments: bool,
     points: &mut [DVec3; 4],
     closure: &mut GripClosure,
@@ -1235,13 +1338,16 @@ fn record_digit(
     // The same constrained points as in the solver.
     for (index, point) in points.iter().enumerate().take(tip + 1).skip(first_point) {
         let flesh = flesh.under(index, tip);
-        let value = if thumb_end {
+        let mut value = if thumb_end {
             axial_coordinate(*point, channel.centre, channel.axis)
                 - surface.thumb_end_axial.unwrap()
                 - flesh
         } else {
             surface_clearance(surface, channel, *point) - flesh
         };
+        if let Some(backs) = backs {
+            value = value.min(back_clearance(backs, *point) - flesh);
+        }
         surface_distance = surface_distance.min(value);
     }
     let mut segment_surface_distance = None;
@@ -1315,7 +1421,7 @@ mod tests {
             thumb_oppose: 0.3,
             finger_flesh: None,
             thumb_flesh: None,
-            thumb_pose_surface: None,
+            finger_backs: None,
             wrap_finger_stages: false,
         }
     }
@@ -1387,90 +1493,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn a_thumb_pose_surface_poses_the_thumb_and_nothing_else() {
-        let chains = chains_with_thumb();
-        let held = options(0.02, None);
-        let plain = solve(&chains, &held);
-        let mut same = held.clone();
-        same.thumb_pose_surface = Some(held.surface.clone());
-        assert_eq!(solve(&chains, &same), plain);
-
-        let mut thin = held.clone();
-        thin.surface.radius = 0.0001;
-        let unreached = solve(&chains, &thin);
-        thin.thumb_pose_surface = Some(held.surface.clone());
-        let posed = solve(&chains, &thin);
-        let thumb = |closure: &GripClosure| -> Vec<f64> {
-            closure
-                .poses
-                .iter()
-                .filter(|pose| pose.helper.starts_with("test:thumb"))
-                .map(|pose| pose.flex)
-                .collect()
-        };
-        assert_eq!(thumb(&posed), thumb(&plain), "posed on its own surface");
-        for (with, without) in posed.poses.iter().zip(&unreached.poses) {
-            if !with.helper.starts_with("test:thumb") {
-                assert_eq!(with, without, "a finger moved");
-            }
-        }
-        let report = |closure: &GripClosure| {
-            closure
-                .contacts
-                .iter()
-                .find(|contact| contact.digit == "thumb")
-                .expect("the thumb's report")
-                .clone()
-        };
-        // The report uses the held surface, not the pose surface.
-        assert_eq!(thumb(&posed), thumb(&unreached));
-        assert_eq!(report(&posed), report(&unreached));
-        assert_ne!(report(&posed), report(&plain));
-    }
-
-    #[test]
-    fn a_thumb_is_reported_with_the_held_surfaces_default_flesh() {
-        // The pose surface is a flat end and the held surface is radial. The
-        // report must use the radial default flesh, not the 9.5 mm of the
-        // flat end.
-        let frame = test_frame(1.0);
-        let mut options = options(0.02, None);
-        options.thumb_pose_surface = Some(GripSurface {
-            thumb_end_axial: Some(0.01),
-            ..options.surface.clone()
-        });
-        let closure = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &options, frame);
-        let thumb = closure
-            .contacts
-            .iter()
-            .find(|contact| contact.digit == "thumb")
-            .expect("the thumb's report");
-        let centre = frame.channel_centre(options.surface.radius);
-        let expected = distance_to_axis(thumb.tip, centre, frame.curl_axis)
-            - options.surface.radius
-            - DEFAULT_DIGIT_FLESH;
-        assert!(
-            (thumb.surface_distance - expected).abs() < 1e-12,
-            "{} vs {expected}",
-            thumb.surface_distance
-        );
-        assert_eq!(thumb.contact, expected.abs() < CONTACT_BAND);
-        // The pose used the allowance of the flat end.
-        let mut measured = options.clone();
-        measured.thumb_flesh = Some(StationFlesh::uniform(DEFAULT_DIGIT_FLESH));
-        let measured = solve_hand_grip_closure_with_frame(&chains_with_thumb(), &measured, frame);
-        let tip = |solved: &GripClosure| {
-            solved
-                .contacts
-                .iter()
-                .find(|contact| contact.digit == "thumb")
-                .expect("the thumb's report")
-                .tip
-        };
-        assert_ne!(tip(&measured), thumb.tip);
     }
 
     #[test]
