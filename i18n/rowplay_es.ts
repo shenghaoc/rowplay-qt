@@ -3471,6 +3471,11 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <oldsource>Race finished</oldsource>
         <translation>Carrera terminada</translation>
     </message>
+    <message id="replay.restCountdown">
+        <source></source>
+        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <translation>Descanso {n} de {count}: quedan {time}</translation>
+    </message>
     <message id="replay.play">
         <source></source>
         <oldsource>Play</oldsource>

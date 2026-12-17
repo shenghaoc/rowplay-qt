@@ -1444,7 +1444,7 @@ Item {
             case 76: harness.seekTo(117.716); harness.grabSettledScene("phase-ski-midrecovery"); break
             // The standing start at 0 s and the finish glide 3 s after the
             // last row (ADR 0034). The BikeErg and the RowErg follow the bike
-            // phase shots (103 to 107).
+            // phase shots (103 to 107), then a rest (108, 109).
             case 77: harness.seekTo(0); harness.grabSettledScene("phase-ski-start"); break
             case 78: harness.seekTo(Replay.durationSeconds - 3); harness.grabSettledScene("phase-ski-glide"); break
             case 79: Replay.loadWorkout(1004); Replay.loadGhost(1016); break
@@ -1457,6 +1457,11 @@ Item {
             case 105: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
             case 106: harness.seekTo(0); harness.grabSettledScene("phase-row-start"); break
             case 107: harness.seekTo(Replay.durationSeconds - 3); harness.grabSettledScene("phase-row-glide"); break
+            // The first rest of the intervals (336.3 s of work, 90 s of rest),
+            // 30 s in: the athlete at rest, the boat in its glide, the HUD
+            // counting down (`docs/rests-and-pauses.md`).
+            case 108: Replay.loadWorkout(1005); Replay.loadGhost(1001); break
+            case 109: harness.seekTo(366.3); harness.grabSettledScene("phase-row-rest"); break
             case 84: Replay.setQualityIndex(1); Replay.loadGhost(-1); Library.closeReplay(); Library.clearSelection(); break
             // The bench profile: 600 frames for each case. `gate::BENCH_CASES`
             // gives the step of each case.

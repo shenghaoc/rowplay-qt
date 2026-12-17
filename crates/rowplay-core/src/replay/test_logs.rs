@@ -130,6 +130,36 @@ fn strokes_of(rows: &[Row]) -> Vec<Stroke> {
         .collect()
 }
 
+/// The interval log of `tests/real-logs/`: three reps, each from 0 s and
+/// 0 m on the monitor, joined as the logbook joins them
+/// ([`map_strokes`]). The log has no rest times.
+pub(crate) fn interval_log() -> Vec<Stroke> {
+    let text = read(
+        "rowerg-ergarcade-c2log-overlay.csv",
+        "0351d711afdeaafdb1435b0fe889a8b4513d7408dc83285799dbe2d1d3100bec",
+    );
+    let (mut t0, mut d0) = (0.0, 0.0);
+    let raw: Vec<RawStroke> = pm5_csv_rows(&text)
+        .into_iter()
+        .map(|(t, d, spm)| {
+            let pace = if d > d0 && t > t0 {
+                500.0 * (t - t0) / (d - d0)
+            } else {
+                0.0
+            };
+            (t0, d0) = (t, d);
+            RawStroke {
+                t: (t * 10.0).round(),
+                d: (d * 10.0).round(),
+                p: (pace * 10.0).round(),
+                spm,
+                hr: None,
+            }
+        })
+        .collect();
+    map_strokes(&raw, Sport::Rower)
+}
+
 /// The real logs of `tests/real-logs/`, pinned by the SHA-256 of their
 /// sources (its `README.md`).
 pub(crate) fn real_logs() -> Vec<RealLog> {
@@ -216,5 +246,12 @@ mod tests {
         assert_eq!(bike_tcx.strokes.len(), 2993);
         assert_eq!(row(bike_tcx, 2992), (2167.0, 16253.5, 60.0));
         assert_eq!(bike_tcx.logbook, Some((2167.7, 16256.0)));
+        let interval = pm5_csv_rows(&read(
+            "rowerg-ergarcade-c2log-overlay.csv",
+            "0351d711afdeaafdb1435b0fe889a8b4513d7408dc83285799dbe2d1d3100bec",
+        ));
+        assert_eq!(interval.len(), 213);
+        assert_eq!(interval[0], (0.8, 2.4, 0.0));
+        assert_eq!(interval[212], (113.9, 493.2, 38.0));
     }
 }
