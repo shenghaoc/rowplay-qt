@@ -1346,17 +1346,23 @@ fn search_clinical() {
         println!("\n=== {side:?}: rest abs {:?} clinical abd {:.1}", rest_abs.map(|v| (v*10.0).round()/10.0), clinical(a0 * DVec3::Y));
         let mut seats: Vec<(f64, String)> = vec![];
         let n = (70.0 / step) as i32; let np = (50.0 / step) as i32;
+        let centre_deg: Vec<f64> = std::env::var("ZZ_CENTRE").map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.0, 0.0]);
+        let span: f64 = std::env::var("ZZ_SPAN").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+        let side_only = std::env::var("ZZ_SIDE").ok();
+        if side_only.as_deref().is_some_and(|o| o != format!("{side:?}")) { continue; }
+        let (n, np) = if span > 0.0 { ((span / step) as i32, (span / step) as i32) } else { (n, np) };
+        let fstep: f64 = std::env::var("ZZ_FSTEP").ok().and_then(|v| v.parse().ok()).unwrap_or(0.05);
         for i in -n..=n { for j in -n..=n { for k in -np..=np {
-            let cmc = [(i as f64 * step).to_radians(), (j as f64 * step).to_radians(), (k as f64 * step).to_radians()];
+            let cmc = [(centre_deg[0] + i as f64 * step).to_radians(), (centre_deg[1] + j as f64 * step).to_radians(), (centre_deg[2] + k as f64 * step).to_radians()];
             let q0 = DQuat::from_axis_angle(at.axes[0][0], cmc[0]) * DQuat::from_axis_angle(at.axes[0][1], cmc[1]) * DQuat::from_axis_angle(at.axes[0][2], cmc[2]);
             let qw = a0 * q0;
             let t = qw * DVec3::Y;
             let mut abs = absolute(t, qw * (a0.inverse() * pad0), long, radial, palmar); abs[2] *= s;
             let cl = clinical(t);
             if abs[0] < flex_b[0] || abs[0] > flex_b[1] || abs[2] < pron_b[0] || abs[2] > pron_b[1] || cl < abd_b[0] || cl > abd_b[1] { continue; }
-            for b in 0..=25 { for c in 0..=27 {
-                let (mcp, ip) = (b as f64 * 0.05, c as f64 * 0.05);
-                if mcp > 1.25 || ip > 1.35 { continue; }
+            for b in 0..=((1.25 / fstep).round() as i32) { for c in 0..=((1.35 / fstep).round() as i32) {
+                let (mcp, ip) = (b as f64 * fstep, c as f64 * fstep);
+                if mcp > 1.25 + 1e-9 || ip > 1.35 + 1e-9 { continue; }
                 let p = anat_points(&at, cmc, mcp, ip);
                 let tip_ax = (p[3] - centre).dot(axis);
                 if tip_ax > top - 0.008 || (p[2] - centre).dot(axis) > top || (p[1] - centre).dot(axis) > top { continue; }
@@ -1364,7 +1370,8 @@ fn search_clinical() {
                 let a3 = ang(p[3]);
                 let pg = grip(p[3]) - tf.pad;
                 let on_arc = a3 > 65.0 && a3 < 176.0 && tip_ax > -0.047;
-                if !((-0.0015..=0.002).contains(&pb) || (on_arc && (-0.0015..=0.002).contains(&pg))) { continue; }
+                let band: f64 = std::env::var("ZZ_BAND").ok().and_then(|v| v.parse().ok()).unwrap_or(0.002);
+                if !((-0.0015..=band).contains(&pb) || (on_arc && (-0.0015..=band).contains(&pg))) { continue; }
                 let mut worst = f64::INFINITY;
                 for seg in 0..3 { for kk in 0..=8 {
                     let tt = kk as f64 / 8.0;
