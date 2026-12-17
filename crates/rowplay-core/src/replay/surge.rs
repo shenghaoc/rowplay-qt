@@ -6,8 +6,10 @@
 //! - `d̄` is the mean distance curve ([`super::travel::Travel::mean`]).
 //! - `φ` is the smooth phase of the timeline, in strokes.
 //! - `g` is the periodic solution of the equation of motion for the stroke
-//!   rate and the mean speed (m). It is 0 at the catch, thus the curve goes
-//!   through each logged sample. Its drive fraction is that of the rate.
+//!   rate and the mean speed (m), less its value at the moment the monitor
+//!   logs a row: the end of the drive (`docs/rows-and-strokes.md`). Thus the
+//!   curve goes through each logged sample. Its drive fraction is that of
+//!   the rate.
 //! - `A` goes from 0 to 1. It is 0 where the mean speed is 0. It is 1 at the
 //!   end of the standing start, where [`super::travel`] gives way to it.
 //!
@@ -323,6 +325,9 @@ fn hermite(from: &CurvePoint, to: &CurvePoint, u: f64) -> CurvePoint {
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Node {
     at: f64,
+    /// The part of the stroke at `at`: the moment of a row
+    /// ([`super::stroke_model::row_moment`]). The surge is 0 there.
+    moment: f64,
     rate: f64,
     speed: f64,
     /// `A`, from 0 to 1.
@@ -400,8 +405,10 @@ impl Surge {
                 } else {
                     0.0
                 };
+                let cycle = timeline.phase.at(*at).value;
                 Node {
                     at: *at,
+                    moment: cycle - cycle.floor(),
                     rate: f64::midpoint(before.0, after.0),
                     speed: f64::midpoint(before.1, after.1),
                     amplitude,
@@ -500,17 +507,22 @@ impl Surge {
         let (amplitude, amplitude_rate) = blend(from.amplitude, to.amplitude);
         let (stroke_rate, stroke_rate_rate) = blend(from.rate, to.rate);
         let (speed, speed_rate) = blend(from.speed, to.speed);
+        let (moment, moment_rate) = blend(from.moment, to.moment);
         let phase = self.phase.at(t);
         let shape = self
             .table
             .at(phase.value - phase.value.floor(), stroke_rate, speed);
+        // The surge is 0 at the moment of a row, thus the athlete is on each
+        // logged sample: `g(φ) − g(moment)`.
+        let zero = self.table.at(moment, stroke_rate, speed);
+        let value = shape.value - zero.value;
         CurvePoint {
-            value: amplitude * shape.value,
-            slope: amplitude_rate * shape.value
+            value: amplitude * value,
+            slope: amplitude_rate * value
                 + amplitude
-                    * (shape.by_cycle * phase.slope
-                        + shape.by_rate * stroke_rate_rate
-                        + shape.by_speed * speed_rate),
+                    * (shape.by_cycle * phase.slope - zero.by_cycle * moment_rate
+                        + (shape.by_rate - zero.by_rate) * stroke_rate_rate
+                        + (shape.by_speed - zero.by_speed) * speed_rate),
         }
     }
 }
@@ -630,6 +642,59 @@ mod tests {
             (deepest + 13.51).abs() < 0.05 && (when(deepest) + 0.093).abs() < 0.01,
             "{deepest}"
         );
+    }
+
+    /// The same two numbers through the replay: a log of rows at the end of
+    /// each drive, at 34.7 spm and 4.61 m/s, its timeline, its mean curve
+    /// and its surge. The catch is where the phase is a whole number.
+    #[test]
+    fn a_log_of_rows_has_the_measured_hull_speed() {
+        let (rate, speed) = (34.7, 4.61);
+        let period = 60.0 / rate;
+        let strokes: Vec<Stroke> = (1..=60)
+            .map(|i| {
+                let t = f64::from(i) * period;
+                Stroke::new(t, t * speed, 111.0, rate, 400.0)
+            })
+            .collect();
+        let timeline = build_stroke_timeline(&strokes, Sport::Rower, true);
+        let line = logged_line(&strokes);
+        let mean = MonotoneCurve::new(line.iter().map(|sample| (sample.t, sample.d)));
+        let surge = Surge::new(&timeline, &mean, timeline.entries[0].end_t).expect("a surge");
+        // One stroke from a catch in the middle of the log.
+        let catch = (20.0 - drive_fraction(Sport::Rower, rate)) * period + period;
+        assert!(
+            (timeline.phase.at(catch).value.fract())
+                .min(1.0 - timeline.phase.at(catch).value.fract())
+                < 1e-6
+        );
+        let hull: Vec<f64> = (0..POINTS)
+            .map(|i| {
+                let t = catch + i as f64 / POINTS as f64 * period;
+                mean.at(t).slope + surge.at(t).slope
+            })
+            .collect();
+        let (low, high) = range(hull.iter().copied());
+        let slowest = hull.iter().position(|v| *v == low).expect("a minimum");
+        // The time of the minimum is that of the parabola through the
+        // lowest point and the two points next to it, as in
+        // `the_hull_speed_is_near_the_measured_one`.
+        let (before, behind) = (hull[slowest - 1], hull[slowest + 1]);
+        let vertex = 0.5 * (before - behind) / (before - 2.0 * low + behind);
+        let after = (slowest as f64 + vertex) / POINTS as f64 * period;
+        println!(
+            "replay: range {:.2} m/s, minimum {after:.2} s after the catch",
+            high - low
+        );
+        // Each is held to one standard deviation.
+        assert!(vertex.abs() <= 0.5, "{vertex}");
+        assert!((high - low - 2.27).abs() < 0.20, "{low} {high}");
+        assert!((after - 0.14).abs() < 0.03, "{after}");
+        // Each row is on the curve, at the end of its drive.
+        for stroke in &strokes[2..58] {
+            let d = mean.at(stroke.t).value + surge.at(stroke.t).value;
+            assert!((d - stroke.d).abs() < 1e-9, "{} {d}", stroke.t);
+        }
     }
 
     /// Danielsen et al. 2021: approximately 0.23 m/s, from the kinetic energy.
@@ -826,7 +891,12 @@ mod tests {
             assert_eq!(surge.at(t).value, 0.0, "{t}");
         }
         let full = |from: f64| range((0..200).map(|i| surge.at(from + f64::from(i) * 0.01).value));
-        assert!(full(20.0).0 < -0.4 && full(120.0).0 < -0.4);
+        // The hull leads the mean most just after the end of the drive, where
+        // a row is logged and the surge is 0.
+        for from in [20.0, 120.0] {
+            let (low, high) = full(from);
+            assert!(high - low > 0.5 && high > 0.4 && low > -0.2, "{low} {high}");
+        }
     }
 
     #[test]
@@ -837,7 +907,7 @@ mod tests {
     }
 
     /// The surge starts at the end of the standing start with `A` = 1 and is
-    /// 0 there, at the catch.
+    /// 0 there, at the end of a drive, where the row is logged.
     #[test]
     fn the_surge_starts_after_the_first_stroke() {
         let strokes: Vec<Stroke> = (1..=10)
@@ -848,9 +918,12 @@ mod tests {
         assert_eq!(surge.amplitudes()[0], 1.0);
         assert_eq!(surge.at(1.0), CurvePoint::default());
         assert!(surge.at(2.0).value.abs() < 1e-12);
-        assert!(surge.at(2.0).slope < 0.0, "the hull is slow at the catch");
+        assert!(
+            surge.at(2.0).slope > 0.0,
+            "the hull is fast at the end of the drive"
+        );
         // The limit from the left at the last node.
-        assert!(surge.at(20.0).slope < 0.0);
+        assert!(surge.at(20.0).slope > 0.0);
         assert_eq!(surge.at(20.1), CurvePoint::default());
     }
 }
