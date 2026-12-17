@@ -141,6 +141,21 @@ pub fn place_on_loop(sport: Sport, metres: f64, radius: f64) -> Placement {
     }
 }
 
+/// The distance in the scene between two course distances along the loop, the
+/// shorter way around, in metres. The loop draws 1000 m of course on a circle
+/// of [`LIVE_LOOP_RADIUS`], thus this is the gap that the viewer sees. A
+/// non-finite distance gives infinity.
+#[must_use]
+pub fn loop_gap(a: f64, b: f64) -> f64 {
+    let difference = a - b;
+    if !difference.is_finite() {
+        return f64::INFINITY;
+    }
+    let forward = difference.rem_euclid(COURSE_LOOP_METERS);
+    let turn = forward.min(COURSE_LOOP_METERS - forward) / COURSE_LOOP_METERS;
+    turn * std::f64::consts::TAU * LIVE_LOOP_RADIUS
+}
+
 /// The accents of the rig for one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Accents {

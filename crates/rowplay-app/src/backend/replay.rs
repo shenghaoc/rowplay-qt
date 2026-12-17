@@ -17,6 +17,7 @@ use rowplay_core::replay::motion::PerfGovernor;
 use rowplay_core::replay::motion_graph::sample_motion_graph;
 use rowplay_core::replay::quality::RenderQuality;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
+use rowplay_core::replay::row_equipment::crossover_boat_roll;
 use rowplay_core::replay::stroke_model::{
     StrokePose, catch_transitions, reduced_motion, stroke_pose_at,
 };
@@ -26,7 +27,7 @@ use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase, mirror_view};
 use rowplay_viewmodel::replay::course::{
     AccentCues, GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS, Lane, Placement, accents, advance_anim_phase,
-    place,
+    loop_gap, place,
 };
 use rowplay_viewmodel::replay::equipment::{
     crank_rotation, layout_json as equipment_layout_json, pole_rotation, pole_visual_rotation,
@@ -246,11 +247,9 @@ impl Default for ReplayBackend {
                 .iter()
                 .map(|row| {
                     let position = anchors::clone_position(row.template, clone_index);
-                    let yaw = anchors::clone_yaw(row.template, clone_index);
                     serde_json::json!({
                         "template": row.template,
                         "position": [position[0], position[1], position[2]],
-                        "yaw": yaw,
                         "instances": row.instances,
                         "space": row.space,
                     })
@@ -440,8 +439,10 @@ fn closeup_offset(placement: &Placement, distance: f64) -> DVec3 {
 /// The data of one posed participant for the equipment and the camera.
 #[derive(Debug, Clone, Copy)]
 struct Posed {
-    /// RowErg: the oar yaws.
-    oar_yaw: Option<[f64; 2]>,
+    /// RowErg: the oar yaws and the oar rolls.
+    oars: Option<[[f64; 2]; 2]>,
+    /// RowErg: the roll of the boat where the hands cross, in radians.
+    boat_roll: f64,
     /// SkiErg: the poles.
     poles: Option<[PolePlacement; 2]>,
     /// The hip position in the rig frame.
@@ -472,7 +473,11 @@ fn pose_participant(
     };
     BodySolver::pack(&posed, out);
     Posed {
-        oar_yaw: posed.oar_yaw,
+        oars: posed
+            .oar_yaw
+            .zip(posed.oar_roll)
+            .map(|(yaws, rolls)| [yaws, rolls]),
+        boat_roll: crossover_boat_roll(posed.crossover),
         poles: posed.poles,
         pelvis: posed.locals[BoneRole::Hips.index()].translation,
         torso_lean,
@@ -1442,7 +1447,8 @@ impl ReplayBackend {
                 ..frame::CORRECTIVES + SHOULDER_SHAPES.end]
                 .fill(CORRECTIVE_PROBE_WEIGHT);
         }
-        let live_oar_yaw = posed.and_then(|posed| posed.oar_yaw);
+        let live_oars = posed.and_then(|posed| posed.oars);
+        let live_boat_roll = posed.map_or(0.0, |posed| posed.boat_roll);
         let live_poles = posed.and_then(|posed| posed.poles);
 
         let placement = place(sport, distance, Lane::Live);
@@ -1471,16 +1477,16 @@ impl ReplayBackend {
             let at = place(sport, d, Lane::Ghost);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
         });
-        // The velodrome frames the pair only while the ghost is close along
-        // the lap (`camera::GHOST_FRAME_ENGAGE`); the loop sports frame it
+        // The camera frames the pair only while the ghost is close along the
+        // course (`camera::GHOST_FRAME_ENGAGE`). The SkiErg camera frames it
         // at any distance.
-        let ghost_gap = if sport == Sport::Bike {
-            ghost_distance.map_or(f64::INFINITY, |d| {
+        let ghost_gap = ghost_distance.map_or(f64::INFINITY, |d| {
+            if sport == Sport::Bike {
                 rowplay_viewmodel::replay::velodrome::lap_gap(distance, d)
-            })
-        } else {
-            f64::INFINITY
-        };
+            } else {
+                loop_gap(distance, d)
+            }
+        });
         self.camera = chase(
             sport,
             CameraInput {
@@ -1562,7 +1568,7 @@ impl ReplayBackend {
         write_quat(
             f,
             frame::ACCENT_ROLL,
-            roll_rotation(accent.roll + lean(&placement)),
+            roll_rotation(accent.roll + lean(&placement) + live_boat_roll),
         );
         for value in &mut f[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
             *value = 0.0;
@@ -1570,7 +1576,7 @@ impl ReplayBackend {
         match rig {
             SportRigPose::Rower(rower) => {
                 // Without a solver, `oar_sweep` is the fallback.
-                write_rower_frame(f, &rower, live_oar_yaw);
+                write_rower_frame(f, &rower, live_oars);
             }
             SportRigPose::SkiErg(_) => {
                 let torso_lean = posed.map_or(0.0, |posed| posed.torso_lean);
@@ -1642,7 +1648,8 @@ impl ReplayBackend {
             let g_posed = self.solver.as_ref().map(|solver| {
                 pose_participant(solver, &g_rig, g_stroke.warped_phase, &mut self.ghost_frame)
             });
-            let ghost_oar_yaw = g_posed.and_then(|posed| posed.oar_yaw);
+            let ghost_oars = g_posed.and_then(|posed| posed.oars);
+            let ghost_boat_roll = g_posed.map_or(0.0, |posed| posed.boat_roll);
             let ghost_poles = g_posed.and_then(|posed| posed.poles);
 
             let g_placement = place(sport, g_distance, Lane::Ghost);
@@ -1671,7 +1678,7 @@ impl ReplayBackend {
             write_quat(
                 gf,
                 frame::ACCENT_ROLL,
-                roll_rotation(g_accent.roll + lean(&g_placement)),
+                roll_rotation(g_accent.roll + lean(&g_placement) + ghost_boat_roll),
             );
 
             for value in &mut gf[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
@@ -1679,7 +1686,7 @@ impl ReplayBackend {
             }
             match g_rig {
                 SportRigPose::Rower(rower) => {
-                    write_rower_frame(gf, &rower, ghost_oar_yaw);
+                    write_rower_frame(gf, &rower, ghost_oars);
                 }
                 SportRigPose::SkiErg(_) => {
                     let torso_lean = g_posed.map_or(0.0, |posed| posed.torso_lean);

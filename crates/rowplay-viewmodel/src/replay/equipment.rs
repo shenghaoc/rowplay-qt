@@ -13,8 +13,9 @@ use rowplay_core::replay::rig_pose::RowerRigPose;
 use rowplay_core::replay::vector::quat_normalize_or_identity;
 use serde_json::{Value, json};
 
-use super::anchors::{OARLOCK_PIVOT, SKI_ANCHOR};
+use super::anchors::SKI_ANCHOR;
 use super::frame;
+use rowplay_core::replay::row_equipment::{oarlock, side_oar_roll};
 
 /// Returns the seat position: the carriage attachment plus the offset of the
 /// moving rower group.
@@ -23,22 +24,18 @@ pub fn rower_seat_position(rig: &RowerRigPose) -> DVec3 {
     super::anchors::ROW_SEAT_CARRIAGE + DVec3::new(0.0, rig.seat_y, rig.seat_z)
 }
 
-/// The position of the blade leaf in the oar frame, whose origin is the
-/// oarlock (m). The value is that of a real rig.
+/// The position of the blade group in the frame of the right oar, whose
+/// origin is the pin (m). The value is that of a real rig. The frame of the
+/// left oar has a half turn about y, thus its offset has the opposite z.
 pub const BLADE_OFFSET: DVec3 = rowplay_core::replay::row_equipment::BLADE_OFFSET;
-
-/// The scales of the blade leaves, `[left, right]`. The left leaf is the
-/// authored right blade with a reflection in its own z, because a hatchet
-/// blade has a handedness.
-pub(crate) const BLADE_LEAF_SCALES: [DVec3; 2] =
-    [DVec3::new(1.0, 1.0, -1.0), DVec3::new(1.0, 1.0, 1.0)];
 
 /// The sign of the blade roll on each leaf, `[left, right]`.
 ///
 /// The authored blade is flat, with its concave drive face on +y and its
-/// long edge on +z (`tools/blender/shell.py`). The left oar rig ends in a π
-/// turn about y ([`oar_rotations`]), which reverses a roll about x. Thus the
-/// left leaf has the opposite sign. `replay-rig-phase-parity.json` pins this.
+/// long edge on +z (`tools/blender/rowing-shell.md`). The left oar rig ends
+/// in a π turn about y ([`oar_rotations`]), which reverses a roll about x.
+/// Thus the left blade has the opposite sign.
+/// `replay-rig-phase-parity.json` pins this.
 pub(crate) const BLADE_ROLL_SIGNS: [f64; 2] = [-1.0, 1.0];
 
 /// Returns the rotation about a unit axis (`DQuat::from_axis_angle`), or the
@@ -58,10 +55,11 @@ pub fn quat_mul(a: DQuat, b: DQuat) -> DQuat {
     quat_normalize_or_identity(a * b)
 }
 
-/// Returns the blade position: `oarlock + oarQuat × BLADE_OFFSET`.
+/// Returns the position of the blade group of one side (−1 left, 1 right):
+/// `oarlock + oarQuat × BLADE_OFFSET`, with the z of the side.
 #[must_use]
-pub(crate) fn blade_position(oarlock: DVec3, oar_quat: DQuat) -> DVec3 {
-    oarlock + (oar_quat * BLADE_OFFSET)
+pub(crate) fn blade_position(oarlock: DVec3, oar_quat: DQuat, side: f64) -> DVec3 {
+    oarlock + (oar_quat * (BLADE_OFFSET * DVec3::new(1.0, 1.0, side)))
 }
 
 /// Returns the oar-rig instance rotations `[left, right]` for a sweep and a
@@ -71,19 +69,19 @@ pub(crate) fn blade_position(oarlock: DVec3, oar_quat: DQuat) -> DVec3 {
 /// compose `qz ⊗ qy`: that order multiplies the lift of the grip by
 /// `cos(yaw)`.
 ///
-/// The authored template is the right oar. The left instance applies a π
-/// mirror first.
+/// The frame of the left oar has a half turn about y, thus +x is outboard on
+/// each side.
 #[must_use]
 pub fn oar_rotations(sweep: f64, feather: f64) -> [DQuat; 2] {
-    oar_rotations_from_yaws([-sweep, sweep], feather)
+    oar_rotations_from_yaws([-sweep, sweep], [feather; 2])
 }
 
-/// Returns the oar-rig instance rotations for a solved yaw on each side and
-/// a common feather, as [`oar_rotations`]. `yaws` is `[left, right]` with
-/// the signs applied.
+/// Returns the oar-rig instance rotations for a solved yaw and a feather on
+/// each side, as [`oar_rotations`]. `yaws` and `feathers` are
+/// `[left, right]`. The yaws have their signs.
 #[must_use]
-pub fn oar_rotations_from_yaws(yaws: [f64; 2], feather: f64) -> [DQuat; 2] {
-    let side = |sign: f64, yaw_angle: f64| -> DQuat {
+pub fn oar_rotations_from_yaws(yaws: [f64; 2], feathers: [f64; 2]) -> [DQuat; 2] {
+    let side = |sign: f64, yaw_angle: f64, feather: f64| -> DQuat {
         let yaw = axis_angle(DVec3::Y, yaw_angle);
         let roll = axis_angle(DVec3::Z, -feather * sign);
         let mirror = if sign < 0.0 {
@@ -93,7 +91,10 @@ pub fn oar_rotations_from_yaws(yaws: [f64; 2], feather: f64) -> [DQuat; 2] {
         };
         quat_mul(quat_mul(yaw, roll), mirror)
     };
-    [side(-1.0, yaws[0]), side(1.0, yaws[1])]
+    [
+        side(-1.0, yaws[0], feathers[0]),
+        side(1.0, yaws[1], feathers[1]),
+    ]
 }
 
 /// Returns the roll of the blade about the shaft in degrees. The blade is
@@ -110,15 +111,18 @@ pub(crate) fn blade_roll_degrees(blade_feather: f64) -> f64 {
 
 /// Writes the RowErg equipment block of a live frame or a ghost frame.
 ///
-/// `oar_yaw` is the solved `[left, right]` yaw from the pose pass. If it is
-/// `None` (reduced motion or no clip), the function uses the sweep of the
+/// `oars` is the solved `[left, right]` yaw and roll from the pose pass. If it
+/// is `None` (reduced motion or no clip), the function uses the sweep of the
 /// rig. The blade leaves get the oar-rig quaternion, and QML adds the roll.
-pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oar_yaw: Option<[f64; 2]>) {
+pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oars: Option<[[f64; 2]; 2]>) {
     f[frame::EQ_SEAT_Z] = rower.seat_z as f32;
     write_frame_vec3(f, frame::EQ_SEAT_POSITION, rower_seat_position(rower));
-    let [left, right] = match oar_yaw {
-        Some(yaws) => oar_rotations_from_yaws(yaws, rower.oar_feather),
-        None => oar_rotations(rower.oar_sweep, rower.oar_feather),
+    let [left, right] = match oars {
+        Some([yaws, rolls]) => oar_rotations_from_yaws(yaws, rolls),
+        None => oar_rotations_from_yaws(
+            [-rower.oar_sweep, rower.oar_sweep],
+            [-1.0, 1.0].map(|side| side_oar_roll(rower.oar_feather, side, 0.0)),
+        ),
     };
     write_frame_quat(f, frame::EQ_OAR_LEFT, left);
     write_frame_quat(f, frame::EQ_OAR_RIGHT, right);
@@ -127,12 +131,7 @@ pub fn write_rower_frame(f: &mut [f32], rower: &RowerRigPose, oar_yaw: Option<[f
         (frame::EQ_BLADE_LEFT, -1.0, left),
         (frame::EQ_BLADE_RIGHT, 1.0, right),
     ] {
-        let oarlock = DVec3::new(
-            side * f64::from(OARLOCK_PIVOT[0]),
-            f64::from(OARLOCK_PIVOT[1]),
-            f64::from(OARLOCK_PIVOT[2]),
-        );
-        write_frame_vec3(f, at, blade_position(oarlock, oar));
+        write_frame_vec3(f, at, blade_position(oarlock(side), oar, side));
         write_frame_quat(f, at + 3, oar);
     }
 }
@@ -188,11 +187,10 @@ pub fn roll_rotation(roll: f64) -> DQuat {
 pub fn layout_json() -> Value {
     json!({
         "oarInstances": [
-            [-OARLOCK_PIVOT[0], OARLOCK_PIVOT[1], OARLOCK_PIVOT[2]],
-            [OARLOCK_PIVOT[0], OARLOCK_PIVOT[1], OARLOCK_PIVOT[2]],
+            oarlock(-1.0).as_vec3().to_array(),
+            oarlock(1.0).as_vec3().to_array(),
         ],
         "bladeOffset": BLADE_OFFSET,
-        "bladeLeafScales": BLADE_LEAF_SCALES,
         "bladeRollSigns": BLADE_ROLL_SIGNS,
         "skiInstances": [
             [-SKI_ANCHOR[0], SKI_ANCHOR[1], SKI_ANCHOR[2]],
@@ -313,9 +311,9 @@ mod tests {
                 .collect();
             got.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-6)
         };
-        assert!(near(&layout["oarInstances"][1], [0.80, 0.3511, 0.28]));
+        assert!(near(&layout["oarInstances"][1], [0.80, 0.330, 0.285]));
         assert!(near(&layout["skiInstances"][0], [-0.11, 0.021, 0.16]));
         let blade = layout["bladeOffset"][0].as_f64().expect("blade x");
-        assert!((blade - 1.765).abs() < 1e-12, "{blade}");
+        assert!((blade - 1.7435).abs() < 1e-12, "{blade}");
     }
 }

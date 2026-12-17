@@ -1435,7 +1435,6 @@ mod tests {
             nodes.push(serde_json::json!({"children": [new + 1, 0]}));
             nodes.push(serde_json::json!({"children": [new]}));
         });
-        let base = validate_v3(&glb(&valid_pack())).expect("valid pack");
         for (bytes, needle) in [
             (two_parents, "two parents"),
             (own_child, "two parents"),
@@ -1452,7 +1451,7 @@ mod tests {
             };
             refused(read(&bytes).err());
             refused(validate_v3(&bytes).err());
-            refused(super::super::rowing_shell::validate_rowing_shell(&bytes, &base).err());
+            refused(super::super::rowing_shell::validate_rowing_shell(&bytes).err());
             refused(node_triangles(&bytes, "leaf-athlete:torso").err());
         }
         let alone = glb(&serde_json::json!({"nodes": [{"name": "a", "children": [0]}]}));

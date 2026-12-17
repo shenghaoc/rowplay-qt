@@ -200,3 +200,12 @@ def _write(path, data, doc, binary_start):
     binary = bytes(data[binary_start - 8:])
     path.write_bytes(struct.pack("<5I", 0x46546C67, 2, 20 + len(encoded) + len(binary),
                                  len(encoded), 0x4E4F534A) + encoded + binary)
+
+
+def read_pack(path):
+    """Returns the JSON and the binary chunk of a GLB."""
+    data = path.read_bytes()
+    size, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + size])
+    binary = data[28 + size:]
+    return doc, binary

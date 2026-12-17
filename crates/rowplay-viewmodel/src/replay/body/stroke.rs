@@ -590,6 +590,8 @@ impl BodySolver {
                 flexion,
                 hand_passes: [0; 2],
                 oar_yaw: None,
+                oar_roll: None,
+                crossover: 0.0,
                 poles: Some(poles),
                 hip_hinge: None,
             },

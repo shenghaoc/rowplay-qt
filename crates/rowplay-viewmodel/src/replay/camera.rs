@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The chase camera, with the ghost-comparison framing. The BikeErg frames
-//! the pair only while the ghost is close along the lap
-//! ([`GHOST_FRAME_ENGAGE`]), and it fits the pair in the vertical FOV as
-//! well ([`BIKE_PAIR_BOX`]). The close-up uses
-//! `closeup_camera_view`. Rust does the mathematics in `tick`, and QML only
-//! assigns the results. [`mirror_view`] is the second camera of the rowing
-//! water. The damping uses [`rowplay_core::replay::motion::damp_factor`],
-//! thus it does not depend on the frame rate. The test
+//! The chase camera, with the ghost-comparison framing. The BikeErg and
+//! the RowErg frame the pair only while the ghost is close along the course
+//! ([`GHOST_FRAME_ENGAGE`], [`ROWER_GHOST_FRAME_ENGAGE`]), and the BikeErg
+//! fits the pair in the vertical FOV as well ([`BIKE_PAIR_BOX`]). The
+//! close-up uses `closeup_camera_view`. Rust does the mathematics in
+//! `tick`, and QML only assigns the results. [`mirror_view`] is the second
+//! camera of the rowing water. The damping uses
+//! [`rowplay_core::replay::motion::damp_factor`], thus it does not depend
+//! on the frame rate. The test
 //! `constants_match_the_web_source_when_the_reference_checkout_exists` pins
 //! the constants.
 
@@ -110,6 +111,12 @@ pub const GHOST_FRAME_ENGAGE: f64 = 20.0;
 /// along the lap, in metres. The band between the two gaps keeps the
 /// camera from pumping when the gap crosses one value and back.
 pub const GHOST_FRAME_RELEASE: f64 = 30.0;
+/// The RowErg frames the pair when the ghost comes within this gap, as drawn
+/// along the course: one and a half lengths of the 7.8 m shell, in metres.
+pub const ROWER_GHOST_FRAME_ENGAGE: f64 = 12.0;
+/// The RowErg follows the rower alone when the ghost passes this gap, as
+/// drawn along the course, in metres.
+pub const ROWER_GHOST_FRAME_RELEASE: f64 = 18.0;
 
 /// The camera inputs of one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -139,8 +146,8 @@ pub struct CameraInput {
     /// also moves back until the pair is in the vertical FOV.
     pub ghost_placement: Option<(f64, f64)>,
     /// The distance between the live athlete and the ghost along the
-    /// course, the shorter way around the lap, in metres. Infinity without
-    /// a ghost. Only the BikeErg camera reads it ([`GHOST_FRAME_ENGAGE`]).
+    /// course as drawn, the shorter way around the lap, in metres. Infinity
+    /// without a ghost. The SkiErg camera does not read it.
     pub ghost_gap: f64,
 }
 
@@ -159,9 +166,9 @@ pub struct CameraState {
     pub initialised: bool,
     /// The last layout mode. A change makes the camera snap.
     pub layout_mode: u8,
-    /// `true` while the camera frames the pair. On the BikeErg the flag
-    /// holds the framing through the band between [`GHOST_FRAME_ENGAGE`]
-    /// and [`GHOST_FRAME_RELEASE`].
+    /// `true` while the camera frames the pair. On the BikeErg and
+    /// the RowErg the flag holds the framing through the band between the
+    /// engage gap and the release gap.
     pub framing_ghost: bool,
 }
 
@@ -222,23 +229,22 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     let rig = rig(sport);
     let narrow = input.aspect < NARROW_ASPECT;
     let rower = sport == Sport::Rower;
-    // On the 250 m velodrome the camera frames the pair only while the
-    // ghost is close along the lap. A ghost on the far side would put the
-    // midpoint of the pair in the infield, and the comparison pullback
-    // would shrink the riders to a few pixels. The engage and release gaps
+    // The camera frames the pair only while the ghost is close along the
+    // course. A ghost on the far side would put the midpoint of the pair in
+    // the infield or on the bank, and the comparison pullback would shrink
+    // the athletes to a few pixels. The engage and release gaps
     // differ, thus the framing does not pump when the gap wanders about
     // one value.
-    let ghost = match input.ghost_placement {
-        Some(at) if sport == Sport::Bike => {
-            let hold = if prev.framing_ghost {
-                GHOST_FRAME_RELEASE
-            } else {
-                GHOST_FRAME_ENGAGE
-            };
-            (input.ghost_gap <= hold).then_some(at)
-        }
-        other => other,
+    let gaps = match sport {
+        Sport::Bike => Some((GHOST_FRAME_ENGAGE, GHOST_FRAME_RELEASE)),
+        Sport::Rower => Some((ROWER_GHOST_FRAME_ENGAGE, ROWER_GHOST_FRAME_RELEASE)),
+        Sport::Skierg => None,
     };
+    let ghost = input.ghost_placement.filter(|_| {
+        gaps.is_none_or(|(engage, release)| {
+            input.ghost_gap <= if prev.framing_ghost { release } else { engage }
+        })
+    });
     let ghost_pullback = if ghost.is_some() { GHOST_PULLBACK } else { 0.0 };
     let narrow_scale = if rower {
         if ghost.is_some() {
@@ -284,8 +290,8 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     };
     // With a ghost, the back increases until the pair and its margin fill
     // `COMPARISON_FILL` of the horizontal half-tangent. This is correct up
-    // to the largest chord of the 1 km loop. On the velodrome the gate
-    // above holds the chord to the release gap.
+    // to the largest chord of the 1 km loop. On the velodrome and on the
+    // water the gate above holds the chord to the release gap.
     let vertical_half_fov = fov.to_radians() * 0.5;
     let horizontal_half_fov = (vertical_half_fov.tan() * input.aspect.max(0.01)).atan();
     let comparison_margin = if rower {
@@ -759,6 +765,7 @@ mod tests {
         let mut inp = input(true, 0.016, 0.0);
         inp.aspect = 1.0;
         inp.ghost_placement = Some((0.0, 30.0)); // Same lane as live (0 span).
+        inp.ghost_gap = 0.0;
         let row = chase(Sport::Rower, inp, CameraState::new(Sport::Rower));
         // A ghost with zero span adds GHOST_PULLBACK but no
         // comparisonPullback.
@@ -788,8 +795,7 @@ mod tests {
     #[test]
     fn a_wide_pair_forces_comparison_pullback_from_the_horizontal_fov() {
         // A 200 m gap between live and ghost must keep the pair in view.
-        // The SkiErg loop frames the pair at any distance: the velodrome
-        // gate is the BikeErg's alone.
+        // The SkiErg loop frames the pair at any distance.
         let mut inp = input(true, 0.016, 0.0);
         inp.focus_x = -100.0;
         inp.aspect = 1.5;
@@ -927,6 +933,38 @@ mod tests {
                     lowest(aspect, lap, gap);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_rower_camera_frames_the_ghost_only_while_it_is_close() {
+        // The ghost is on the opposite side of the loop: the camera is the
+        // camera of a rower without a ghost.
+        let alone = chase(
+            Sport::Rower,
+            input(true, 0.016, 0.0),
+            CameraState::new(Sport::Rower),
+        );
+        let mut inp = input(true, 0.016, 0.0);
+        inp.ghost_placement = Some((0.0, -26.0));
+        inp.ghost_gap = super::super::course::loop_gap(0.0, 500.0);
+        let far = chase(Sport::Rower, inp, CameraState::new(Sport::Rower));
+        assert!(!far.framing_ghost);
+        assert_eq!((far.position, far.aim), (alone.position, alone.aim));
+        // The same hysteresis as on the velodrome.
+        inp.ghost_placement = Some((4.0, 26.0));
+        let between = f64::midpoint(ROWER_GHOST_FRAME_ENGAGE, ROWER_GHOST_FRAME_RELEASE);
+        let mut state = far;
+        for (gap, framed) in [
+            (between, false),
+            (ROWER_GHOST_FRAME_ENGAGE, true),
+            (between, true),
+            (ROWER_GHOST_FRAME_RELEASE + 0.1, false),
+            (between, false),
+        ] {
+            inp.ghost_gap = gap;
+            state = chase(Sport::Rower, inp, state);
+            assert_eq!(state.framing_ghost, framed, "gap {gap}");
         }
     }
 

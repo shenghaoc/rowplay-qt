@@ -15,7 +15,8 @@ use rowplay_core::replay::hand_grip::{GripSurface, HandFrame};
 use rowplay_core::replay::joint_angles::{RangeOfMotion, WRIST_DEVIATION, hinge};
 use rowplay_core::replay::rig_pose::{Attitude, BodyPose, SportRigPose};
 use rowplay_core::replay::row_equipment::{
-    rower_closest_grip_distance, rower_requested_wrist_reach, solve_rower_oar_yaw,
+    CROSSOVER_CHEST_TURN, CROSSOVER_PROTRACTION, crossover_weight, oarlock,
+    rower_closest_grip_distance, rower_requested_wrist_reach, side_oar_roll, solve_rower_oar_yaw,
 };
 use rowplay_core::replay::vector::quat_normalize_or_identity;
 use rowplay_core::replay::wrist::{
@@ -54,6 +55,10 @@ pub use rowplay_core::replay::joint_angles::{ELBOW_FLEXION, KNEE_FLEXION, Radian
 /// the radial deviation of the RowErg wrist in the 20° normal range (16.77°
 /// maximum).
 const ARM_POLE: DVec3 = DVec3::new(0.80, -0.10, -0.60);
+/// The direction of each elbow of the rower at the finish: out and a
+/// little down. A lower elbow bends the wrist more. `armDraw` goes from
+/// [`ARM_POLE`] to it.
+const ROW_FINISH_POLE: DVec3 = DVec3::new(2.0, -0.3, -0.6);
 /// The direction of each knee.
 const LEG_POLE: DVec3 = DVec3::new(0.12, 0.18, 0.90);
 
@@ -210,6 +215,12 @@ pub struct BodyPosed {
     pub hand_passes: [usize; 2],
     /// RowErg only: the solved oar yaws (left, right).
     pub oar_yaw: Option<[f64; 2]>,
+    /// RowErg only: the roll of each oar (left, right), with no sign. The two
+    /// differ, because the gates have two heights and the hands cross.
+    pub oar_roll: Option<[f64; 2]>,
+    /// RowErg only: the weight of the crossover of the hands, 0 to 1
+    /// ([`rowplay_core::replay::row_equipment::crossover_boat_roll`]).
+    pub crossover: f64,
     /// SkiErg only: the poles (left, right).
     pub poles: Option<[PolePlacement; 2]>,
     /// BikeErg only: the forward hip hinge.
@@ -262,6 +273,8 @@ struct Trunk {
     neck: DQuat,
     head: DQuat,
     clavicles: DQuat,
+    /// [`BodyPose::protraction`].
+    protraction: f64,
 }
 
 impl Trunk {
@@ -278,6 +291,7 @@ impl Trunk {
             neck: quat_mul(torso, euler(body.neck)),
             head: quat_mul(torso, euler(body.head)),
             clavicles: quat_mul(torso, euler(body.girdle)),
+            protraction: body.protraction,
         }
     }
 
@@ -295,6 +309,23 @@ impl Trunk {
             neck: quat_normalize_or_identity(quat_mul(half, self.neck)),
             head: self.head,
             clavicles: on(self.clavicles),
+            protraction: self.protraction,
+        }
+    }
+
+    /// Returns the trunk with the chest turned about the vertical by `angle`.
+    /// The pelvis stays on the seat, the spine takes half of the turn, and the
+    /// head continues to look along the boat.
+    fn turned(self, angle: f64) -> Self {
+        let on = |share: f64, q: DQuat| {
+            quat_normalize_or_identity(quat_mul(axis_angle(DVec3::Y, share * angle), q))
+        };
+        Trunk {
+            spine: on(0.5, self.spine),
+            chest: on(1.0, self.chest),
+            neck: on(0.5, self.neck),
+            clavicles: on(1.0, self.clavicles),
+            ..self
         }
     }
 }
@@ -318,6 +349,8 @@ struct RowerArms {
     yaws: [f64; 2],
     grips: [DVec3; 2],
     closed: [ClosedArm; 2],
+    rolls: [f64; 2],
+    crossover: f64,
 }
 
 /// Returns the hand frame of the athlete for `side`. The seat flesh is 0,
@@ -596,14 +629,18 @@ impl BodySolver {
         }
 
         let mut oar_yaw = None;
+        let mut oar_roll = None;
+        let mut crossover = 0.0;
         let mut arm_poles = [self.arms[0].pole, self.arms[1].pole];
         let mut closed_rower = None;
         if let Some(oar) = targets.oar {
-            let arms = self.rower_arms(&mut work, oar, &mut frames);
+            let arms = self.rower_arms(&mut work, trunk, oar, &mut frames);
             for side in Side::BOTH {
                 set_hand(&mut contacts, side, arms.grips[slot(side)]);
             }
             oar_yaw = Some(arms.yaws);
+            oar_roll = Some(arms.rolls);
+            crossover = arms.crossover;
             closed_rower = Some(arms.closed);
         } else {
             for side in Side::BOTH {
@@ -666,6 +703,8 @@ impl BodySolver {
             flexion,
             hand_passes,
             oar_yaw,
+            oar_roll,
+            crossover,
             poles: None,
             hip_hinge: hip_hinge.map(Radians),
         }
@@ -733,11 +772,29 @@ impl BodySolver {
             (BoneRole::Chest, trunk.chest),
             (BoneRole::Neck, trunk.neck),
             (BoneRole::Head, trunk.head),
-            (BoneRole::LeftClavicle, trunk.clavicles),
-            (BoneRole::RightClavicle, trunk.clavicles),
         ] {
             work.place(&self.rest, role, pelvis, world(role, turn));
         }
+        for side in Side::BOTH {
+            self.place_clavicle(work, trunk, side, trunk.protraction);
+        }
+    }
+
+    /// Places one clavicle, turned forward by `protraction` about the
+    /// vertical of the chest.
+    fn place_clavicle(&self, work: &mut Work, trunk: &Trunk, side: Side, protraction: f64) {
+        let role = BoneRole::sided(side, Limb::Clavicle);
+        let turn = quat_mul(
+            trunk.clavicles,
+            axis_angle(DVec3::Y, -side.sign() * protraction),
+        );
+        let origin = work.position[0];
+        work.place(
+            &self.rest,
+            role,
+            origin,
+            quat_normalize_or_identity(quat_mul(turn, self.rest_world[role.index()])),
+        );
     }
 
     fn shoulder(&self, work: &Work, side: Side) -> DVec3 {
@@ -867,9 +924,15 @@ impl BodySolver {
 
     /// Closes the two RowErg arms on their oars and turns the frames to the
     /// solved oars.
+    ///
+    /// The handles overlap when the oars are square, thus the hands cross. The
+    /// left hand, on the starboard oar, goes over the right hand and leads to the
+    /// stern. The first pass closes the arms with no crossover. Its mean
+    /// yaw gives the weight of the crossover for the second pass.
     fn rower_arms(
         &self,
         work: &mut Work,
+        trunk: Trunk,
         oar: RowerOarInputs,
         frames: &mut [GripFrame; 2],
     ) -> RowerArms {
@@ -877,9 +940,28 @@ impl BodySolver {
             yaws: [0.0; 2],
             grips: [DVec3::ZERO; 2],
             closed: [ClosedArm::default(); 2],
+            rolls: [0.0; 2],
+            crossover: 0.0,
         };
+        let mean = Side::BOTH
+            .map(|side| {
+                let arm = self.close_rower_arm(work, side, oar, &mut frames[slot(side)]);
+                side.sign() * arm.yaw / 2.0
+            })
+            .iter()
+            .sum();
+        arms.crossover = crossover_weight(mean);
+        let turned = trunk.turned(-arms.crossover * CROSSOVER_CHEST_TURN);
+        self.place_trunk(work, &turned, work.position[0]);
         for side in Side::BOTH {
             let s = slot(side);
+            let lead = side.sign() * arms.crossover * CROSSOVER_PROTRACTION;
+            self.place_clavicle(work, &turned, side, trunk.protraction + lead);
+            arms.rolls[s] = side_oar_roll(oar.roll, side.sign(), arms.crossover);
+            let oar = RowerOarInputs {
+                roll: arms.rolls[s],
+                ..oar
+            };
             let arm = self.close_rower_arm(work, side, oar, &mut frames[s]);
             arms.yaws[s] = arm.yaw;
             arms.grips[s] = arm.grip;
@@ -907,7 +989,7 @@ impl BodySolver {
         oar: RowerOarInputs,
         frame: &mut GripFrame,
     ) -> RowerArm {
-        use geometry::{ROW_GRIP_DROP, ROW_INBOARD_CONTACT, ROW_OARLOCK};
+        use geometry::{ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
         let s = slot(side);
         let sign = side.sign();
         let chain = &self.arms[s];
@@ -915,14 +997,15 @@ impl BodySolver {
         let clavicle = BoneRole::sided(side, Limb::Clavicle).index();
         let parent = work.rotation[clavicle];
         let shoulder = self.shoulder(work, side);
-        let pivot = DVec3::new(sign * ROW_OARLOCK[0], ROW_OARLOCK[1], ROW_OARLOCK[2]);
+        let pivot = oarlock(sign);
+        let pole = ARM_POLE.lerp(ROW_FINISH_POLE, oar.draw) * DVec3::new(sign, 1.0, 1.0);
         let inboard = -sign * ROW_INBOARD_CONTACT;
         let roll = -sign * oar.roll;
-        let (lever, lever_roll) = grip_lever(inboard, ROW_GRIP_DROP, roll);
+        let (lever, lever_roll, lead) = grip_lever(inboard, ROW_GRIP_DROP, ROW_GRIP_AFT, roll);
         let wrist_reach =
             rower_requested_wrist_reach(oar.draw, chain.upper_length, chain.lower_length);
         // The first pass uses the preferred yaw of the oar.
-        frame.base = oar_rotations_from_yaws([sign * oar.preferred_yaw; 2], oar.roll)[s];
+        frame.base = oar_rotations_from_yaws([sign * oar.preferred_yaw; 2], [oar.roll; 2])[s];
         frame.shaft_thumbward = frame.base * DVec3::NEG_X;
         let mut aim = self.channel_orientation(side, frame);
         let mut passes = 0;
@@ -940,16 +1023,16 @@ impl BodySolver {
                 lever,
                 lever_roll,
                 radius,
-                sign * oar.preferred_yaw,
+                sign * oar.preferred_yaw + lead,
                 true,
-            );
+            ) - lead;
             // The grip at that yaw, yaw then roll, as the yaw solve assumes.
             let orientation = quat_mul(axis_angle(DVec3::Y, yaw), axis_angle(DVec3::Z, roll));
-            let grip = pivot + (orientation * DVec3::new(inboard, ROW_GRIP_DROP, 0.0));
-            frame.base = oar_rotations_from_yaws([yaw; 2], oar.roll)[s];
+            let grip = pivot + (orientation * DVec3::new(inboard, ROW_GRIP_DROP, ROW_GRIP_AFT));
+            frame.base = oar_rotations_from_yaws([yaw; 2], [oar.roll; 2])[s];
             frame.shaft_thumbward = frame.base * DVec3::NEG_X;
             let wrist = grip - offset;
-            let limb = solve_limb(chain, &self.rest, parent, shoulder, wrist, chain.pole);
+            let limb = solve_limb(chain, &self.rest, parent, shoulder, wrist, pole);
             let forearm = (limb.lower * chain.lower_axis).normalize_or(DVec3::NEG_Y);
             let desired = self.grip_orientation(Sport::Rower, frame, side, forearm);
             let (twist, next, metrics) = self.wrist_budget(&limb, desired, side);
@@ -1120,7 +1203,11 @@ impl BodySolver {
         };
         match sport {
             Sport::Rower => {
-                let weight = frame.flat_window * smoothstep(across, 0.12, 0.3);
+                // The fingers roll the handle to feather the blade, thus the
+                // flat-wrist roll stops there. The shaft stays diagonal in the
+                // palm through the full stroke.
+                let tilt = smoothstep(across, 0.12, 0.3);
+                let weight = frame.flat_window * tilt;
                 if weight > 1e-4 {
                     desired = flat_wrist_roll(desired, hand.long_axis, shaft, forearm, weight);
                 }
@@ -1131,7 +1218,7 @@ impl BodySolver {
                     forearm,
                     ROWER_PALM_TILT_COMFORT,
                     ROWER_PALM_TILT,
-                    weight * guard,
+                    tilt * guard,
                 );
             }
             // The SkiErg hands come from `pose_stroke`.
@@ -1373,17 +1460,24 @@ fn quat_from_axes(x: DVec3, y: DVec3, z: DVec3) -> DQuat {
 }
 
 /// Returns the lever of the RowErg grip on its oar as `(signed length,
-/// roll)`, the form that [`solve_rower_oar_yaw`] takes.
+/// roll, lead)`. The first two are in the form that [`solve_rower_oar_yaw`]
+/// takes. `lead` is the yaw of the lever when the yaw of the oar is zero.
 ///
-/// The grip is `drop` below the shaft. The lever includes the drop, thus the
-/// grip is exactly on the requested sphere. Without the drop, the grip is up
-/// to 2 cm off.
-fn grip_lever(inboard: f64, drop: f64, roll: f64) -> (f64, f64) {
+/// The grip is `drop` from the pivot line and `aft` to the stern of it. The
+/// lever includes the two offsets, thus the grip is exactly on the requested
+/// sphere.
+fn grip_lever(inboard: f64, drop: f64, aft: f64, roll: f64) -> (f64, f64, f64) {
     let (sine, cosine) = roll.sin_cos();
     let along = inboard * cosine - drop * sine;
     let lift = inboard * sine + drop * cosine;
-    let length = inboard.signum() * inboard.hypot(drop);
-    (length, (lift / length).atan2(along / length))
+    let side = inboard.signum();
+    let level = side * along.hypot(aft);
+    let length = side * level.hypot(lift);
+    (
+        length,
+        (lift / length).atan2(level / length),
+        (-aft / level).asin(),
+    )
 }
 
 /// Returns the radius in metres of the sphere for the RowErg yaw solve.

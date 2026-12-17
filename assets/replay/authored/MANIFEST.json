@@ -157,9 +157,13 @@
       "bytes": 616016,
       "sha256": "4cf0fd1ff6d1073743218a0cb53c81a1b238584305144cb3ea9efce786c62142"
     },
+    "rowing-shell.blend": {
+      "bytes": 632985,
+      "sha256": "fa51626ce866ef1784068d2fdadb70fb2683fae596920291d0517100ca19db6b"
+    },
     "rowing-shell.glb": {
-      "bytes": 925096,
-      "sha256": "1761d7d9610170fb8e943a3262254dff5f804f81fa986e32e3115c545d467f27"
+      "bytes": 1244088,
+      "sha256": "9a0d300ea64f0f6670400cf8f4b32fe5c0c709c66218427d2b97db5c6f7caf68"
     },
     "rowplay-athlete.blend": {
       "bytes": 2406218,
@@ -221,11 +225,33 @@
   "shell": {
     "blender": "5.3.0",
     "triangles": {
-      "equipment:row:boat-assembly": 31572,
-      "equipment:row:seat-carriage": 2440,
-      "equipment:row:oar-rig": 3048,
-      "equipment:row:blade": 3190,
-      "rendered": 46488
+      "row:boat:hull": 9500,
+      "row:boat:deck": 5032,
+      "row:boat:cockpit-tub": 1664,
+      "row:boat:seat-deck": 270,
+      "row:boat:gunwales": 1936,
+      "row:boat:foot-stretcher": 440,
+      "row:boat:heel-cups": 468,
+      "row:boat:slide-rails": 712,
+      "row:boat:stretcher-hardware": 860,
+      "row:boat:riggers": 5900,
+      "row:boat:oarlocks": 2668,
+      "row:boat:fin": 116,
+      "row:boat:fittings": 920,
+      "row:seat:seat-pad": 2182,
+      "row:seat:seat-carriage": 752,
+      "row:seat:seat-rollers": 944,
+      "row:oar-right:swivel": 616,
+      "row:oar-right:grip": 876,
+      "row:oar-left:swivel": 616,
+      "row:oar-left:grip": 876,
+      "row:blade-right:shaft": 608,
+      "row:blade-right:sleeve": 2556,
+      "row:blade-right:blade": 2184,
+      "row:blade-left:shaft": 608,
+      "row:blade-left:sleeve": 2556,
+      "row:blade-left:blade": 2184,
+      "total": 48044
     },
     "budget": 60000
   },

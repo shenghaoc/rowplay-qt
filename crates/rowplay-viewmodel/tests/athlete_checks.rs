@@ -309,11 +309,8 @@ mod current {
     /// BikeErg: `body::bike_arm_pole` limits the lean of the forearm, not
     /// the ISB angle.
     ///
-    /// RowErg: on the floating hull, the pins are 0.0555 m higher than at
-    /// the seat height of the rigging. On 23 steps after the finish, the
-    /// wrists exceed the 51 degrees of the ulnar range (tracked in #259).
     pub(crate) const WRISTS: [(Sport, [f64; 4], usize); 3] = [
-        (Sport::Rower, [64.12, 0.0, 3.20, 54.82], 23),
+        (Sport::Rower, [57.41, 0.0, 5.32, 17.18], 0),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.38, 7.50, 0.0, 5.06], 0),
     ];
@@ -332,7 +329,7 @@ mod current {
     /// The forearm record for each sport: the minimum and the maximum
     /// pronation (degrees) and the steps out of range.
     pub(crate) const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
-        (Sport::Rower, [72.79, 152.24], &[]),
+        (Sport::Rower, [62.12, 129.41], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [32.83, 34.73], &[]),
     ];
@@ -340,11 +337,8 @@ mod current {
     /// The shoulder record for each sport: the minimum and the maximum
     /// axial rotation (degrees), the steps out of range and the number of
     /// arm-steps of 4002 below `LEAST_ELEVATION`.
-    ///
-    /// RowErg: on the floating hull, the shoulder exceeds the range after
-    /// the finish on 56 steps (tracked in #259).
     pub(crate) const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
-        (Sport::Rower, [-43.78, 79.92], &[(799, 854)], 0),
+        (Sport::Rower, [-40.49, 12.52], &[], 0),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-54.24, -29.44], &[], 0),
     ];
@@ -359,11 +353,11 @@ mod current {
         (
             Sport::Rower,
             [
-                ([83.46, 130.00], &[]),
-                ([-18.33, -0.75], &[]),
-                ([-27.92, -21.16], &[]),
-                ([-28.15, 26.58], &[]),
-                ([-28.80, -26.71], &[]),
+                ([56.61, 135.20], &[]),
+                ([-22.95, -2.76], &[]),
+                ([-27.51, -23.24], &[]),
+                ([-22.87, 25.54], &[]),
+                ([-36.20, -25.70], &[]),
             ],
         ),
         (

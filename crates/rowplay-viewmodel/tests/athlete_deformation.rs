@@ -628,16 +628,19 @@ fn print_the_deepest_poses() {
 /// The maximum share of each measure (thin, stretched, folded) for each
 /// joint. Each limit is the measured worst value plus one point.
 ///
-/// With the feet of the rower in their shoes, the thin skin of the right
-/// knee at the catch is 13.2 %, because the knee shape has its key on
-/// splayed feet. Thus the limit is 14.5 % (tracked in #259).
+/// At the catch the knees of the rower flex 134 degrees, which is the angle
+/// of race winners (`docs/hero-fit.md`). The knee shape has its key at less
+/// flexion, thus the thin skin is 17.2 % there. During the drive and the
+/// recovery one hand leads, and the arm folds 7.3 % of the skin of its
+/// armpit. A new key for each of them is a change to the `.blend` of the
+/// athlete (tracked in #259).
 ///
 /// The wrist shape has its key on the hand in the hook of the track
 /// handlebar. There the thin skin of the wrist is 7.3 %.
 const BOUNDS: [(Hinge, DVec3); 4] = [
     (Hinge::Elbow, DVec3::new(0.135, 0.075, 0.065)),
-    (Hinge::Knee, DVec3::new(0.145, 0.08, 0.10)),
-    (Hinge::Shoulder, DVec3::new(0.14, 0.015, 0.035)),
+    (Hinge::Knee, DVec3::new(0.182, 0.08, 0.10)),
+    (Hinge::Shoulder, DVec3::new(0.153, 0.015, 0.083)),
     (Hinge::Wrist, DVec3::new(0.085, 0.055, 0.035)),
 ];
 
@@ -667,9 +670,10 @@ fn the_skin_holds_its_shape_at_every_phase() {
 /// The key pose of each shape: the sport and the steps (left, right). At
 /// that pose the weight of the shape is 1, unless a share is recorded.
 ///
-/// The shoulder key comes from a rower finish on a different rig. On the
-/// floating hull, the arm at the finish has 0.410 of the key. A new
-/// key is a change to the `.blend` of the athlete (tracked in #259).
+/// The shoulder key comes from a rower finish on a different rig, with the
+/// elbows high. The rower now finishes with the elbows low and does not use
+/// the shape. The SkiErg uses the most of it, 0.682. A new key is a change to
+/// the `.blend` of the athlete (tracked in #259).
 ///
 /// The elbow key comes from the SkiErg on a different pole grip. On the
 /// drawn grip, the arm at that step has 0.99997 of the key.
@@ -677,7 +681,7 @@ const KEYS: [(Hinge, Sport, [u32; 2], Option<f64>); 4] = [
     (Hinge::Elbow, Sport::Skierg, [310, 310], Some(0.99997)),
     (Hinge::Knee, Sport::Rower, [0, 0], None),
     (Hinge::Wrist, Sport::Bike, [700, 1300], None),
-    (Hinge::Shoulder, Sport::Rower, [760, 760], Some(0.40953)),
+    (Hinge::Shoulder, Sport::Skierg, [200, 200], Some(0.68153)),
 ];
 
 #[test]

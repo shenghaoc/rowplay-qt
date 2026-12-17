@@ -13,7 +13,7 @@
 
 // Returns the half-width of the hull at station z and height y in the hull
 // frame, made narrower by `inset`. This is the section law of the shell
-// (shell.py `hull_sections`, RowingHullSections), the same law as
+// (rowing-shell.md, RowingHullSections), the same law as
 // rowing_shell::HullSections::half_width. The half-beam at the sheer is a
 // polynomial in the normalised station. Below the water the section is a
 // superellipse to the keel. Above the water it is the flare to the sheer.

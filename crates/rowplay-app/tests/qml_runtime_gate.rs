@@ -2835,8 +2835,8 @@ fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
 ///
 /// The rotation of each leaf is the oar-rig quaternion of the frame, then
 /// `sign · roll` about the x of the leaf (the shaft). The left leaf has sign
-/// −1 and a z reflection (`equipment::BLADE_ROLL_SIGNS`,
-/// `BLADE_LEAF_SCALES`). No fixture pins the signs (ADR 0020), thus the
+/// −1 (`equipment::BLADE_ROLL_SIGNS`), and its mesh is the mirror image in z
+/// of the right one. No fixture pins the signs (ADR 0020), thus the
 /// shots examine them:
 /// - at mid-drive (roll 90°) the drive face (+y) is level and points to the
 ///   stern (+z), and the long edge points down;
@@ -2880,11 +2880,8 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
         }
         for (side, leaf) in &leaves {
             let left = side.ends_with("left");
-            let (sign, scale) = if left {
-                (-1.0, [1.0, 1.0, -1.0])
-            } else {
-                (1.0, [1.0, 1.0, 1.0])
-            };
+            // The sign is also the side of the long edge of the mesh in z.
+            let (sign, scale) = (if left { -1.0 } else { 1.0 }, [1.0; 3]);
             assert!(
                 (leaf.sign - sign).abs() < f64::EPSILON && leaf.scale == scale,
                 "{grab} {side}: roll sign {} and scale {:?}, expected {sign} and {scale:?}",
@@ -2935,8 +2932,8 @@ fn assert_blade_roll(combined: &str, grabs: &[&str]) {
                 leaf.roll_degrees
             );
             let rendered = DQuat::from_array(leaf.rendered);
-            let face = rendered * DVec3::new(0.0, leaf.scale[1], 0.0);
-            let edge = rendered * DVec3::new(0.0, 0.0, leaf.scale[2]);
+            let face = rendered * DVec3::Y;
+            let edge = rendered * DVec3::new(0.0, 0.0, sign);
             if roll > 45.0 {
                 assert!(
                     face[1].abs() < ANATOMY_TOLERANCE && face[2] > 0.1 && edge[1] < -0.9,

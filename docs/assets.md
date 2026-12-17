@@ -45,7 +45,8 @@ scene.
 
 | File | Triangles | Contents |
 | --- | ---: | --- |
-| `rowing-shell.glb` | 46,488 as drawn | The single scull: hull, cockpit, riggers, oarlocks, seat, foot stretcher, fin and one oar. The scene draws the oar two times |
+| `rowing-shell.blend` | — | The source of the single scull and its oars |
+| `rowing-shell.glb` | 48,044 | The single scull: hull, cockpit, rigger, oarlocks, seat, foot stretcher, fin and the two oars (26 meshes) |
 | `rowplay-athlete.glb` | 48,632 | The athlete: one skinned mesh |
 | `ski-pole.glb` | 1,964 | One SkiErg pole (shaft, grip and basket) and one ski (base, painted top deck, binding plate, toe and heel) |
 | `bike.blend` | — | The source of the bicycle |

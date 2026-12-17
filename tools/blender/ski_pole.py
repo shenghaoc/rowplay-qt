@@ -21,8 +21,7 @@ import struct
 
 import bpy
 
-from canonical import bound_attributes, canonicalize_pack
-from shell import read_pack
+from canonical import bound_attributes, canonicalize_pack, read_pack
 
 # ---- Contract (rowplay-core replay::ski_equipment) --------------------------
 

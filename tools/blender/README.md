@@ -89,29 +89,22 @@ finite bounds.
 
 ## Shell and oars
 
-`shell.py` generates `rowing-shell.glb`, the single scull and its two oars.
-Each dimension that binds to the rig has the name of the Rust constant that
-it must agree with.
+`rowing_shell.py` exports `rowing-shell.glb` from `rowing-shell.blend`: the
+single scull and its two oars. [rowing-shell.md](rowing-shell.md) gives the
+modelling steps, the dimensions and their sources.
+`rowing_shell_steps/model.py` makes the `.blend` file again from the steps.
 
-- **Contract.** The pack has the three rowing template roots and the blade
-  leaf of the V3 rig pack, with the same node names, material roles and
-  composite rules. `build.rs` compares them through
-  `rowing_shell::validate_rowing_shell`. The application hides the rowing
-  nodes of the V3 pack and draws these nodes.
+- **Groups.** `row:boat` does not move. `row:seat` has the origin of its
+  carriage. Each `row:oar-*` has its origin on its pin, and each
+  `row:blade-*` has its origin on the axis of the shaft. Each side has its
+  own mesh, thus the scene reflects nothing.
+- **Contract.** `build.rs` examines the groups, the parts and the budget
+  through `rowing_shell::validate_rowing_shell`. The tests of that module
+  measure the span, the gate heights and the oar.
 - **Fit.** The cockpit fits the athlete. `cargo xtask hero-fit` measures the
-  fit, and `docs/hero-fit.md` records it. The generator refuses a cockpit
-  part that goes through the hull at a seat position. It also refuses a fin
-  that shows above the water at the top of the bob.
-- **Left blade.** The blade is not symmetrical. The application reflects the
-  left leaf in its z axis and gives it a paint material with front-face
-  culling. `docs/qt-bridges-notes.md` gives the reason.
-- **Wet band.** The vertex colours of the hull scale the roughness (red) and
-  the clearcoat roughness (green) of the carbon material near the waterline.
-  There is no texture and no UV set.
-- **Budget.** The budget counts the triangles as drawn: the boat and the
-  seat one time, the oar rig and the blade one time for each side.
-  `build_all.py` and `build.rs` each refuse more
-  ([docs/assets.md](../../docs/assets.md)).
+  fit, and `docs/hero-fit.md` records it.
+- **Colour.** The livery is in the vertex colours. There is no texture and
+  no UV set.
 
 ## SkiErg pole
 

@@ -766,11 +766,12 @@ mod tests {
             panic!("the RowErg's rig");
         };
         // The thumb points to the inboard handle end. Thus the shaft points
-        // to the midline on the two sides.
+        // to the midline on the two sides. At the catch the oar is 60 degrees
+        // from square, thus the share is near cos 60.
         let frames = rower_grip_frames(&rower, 0.25, [0.02; 2]);
         for (side, frame) in [(-1.0, frames[0]), (1.0, frames[1])] {
             assert!(
-                side * frame.shaft_thumbward[0] < -0.5,
+                side * frame.shaft_thumbward[0] < -0.4,
                 "{side}: {:?}",
                 frame.shaft_thumbward
             );

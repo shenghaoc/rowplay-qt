@@ -5,7 +5,7 @@ import RowPlay.Replay
 
 // The water below the hull of the rival. The hull is translucent and
 // RowingWater opens the surface above its cockpit, thus this plane closes the
-// view through the opening. It is below the keel (0.147 below the water) in
+// view through the opening. It is below the keel (0.084 below the water) in
 // the hull frame of the rival.
 Model {
     id: well
