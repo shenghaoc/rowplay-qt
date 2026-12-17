@@ -529,6 +529,16 @@ nothing visible, and the spokes of the BikeErg flicker slightly more.
   (`rhiRenderReflectionMap`), not six faces in six frames. The filter of a
   face reads the six faces. Thus a complete cube needs 12 calls of
   `scheduleUpdate()`, each in a different frame (ADR 0016).
+- The Fresnel of a clearcoat is `qt_schlick3(f0, f90, cos, p)` =
+  f0 + (f90 - f0) (1 - cos^p), not Schlick's f0 + (f90 - f0) (1 - cos)^p
+  (`principledMaterialFresnel.glsllib` in `libQt6Quick3DRuntimeRender`,
+  Qt 6.12.1). The base is multiplied by 1 - amount × Fresnel. With the
+  default `clearcoatFresnelPower` of 5, a white sphere with a clearcoat of 1
+  under a directional light and no image-based light keeps 46 % of its
+  brightness at 0.7 of its radius from the centre, and 18 % at 0.85. A
+  larger power makes it darker, not lighter as the documentation says. A
+  power of 0.2 keeps 99 % or more at both points. The replay sets 0.1 on
+  the rowing paint.
 - A material with `lighting: PrincipledMaterial.NoLighting` draws only its
   base colour and ignores `emissiveFactor`
   (`qssgrenderdefaultmaterialshadergenerator.cpp`, Qt 6.12.1). A `color`

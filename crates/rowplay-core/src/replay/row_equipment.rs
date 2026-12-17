@@ -2,8 +2,8 @@
 //! Equipment contract of the rowing shell: contact landmarks and
 //! closed-chain solves.
 //!
-//! Geometry only, no Qt, no I/O. The shell (`tools/blender/shell.py`) owns
-//! the floor, footboard and shoes. The foot target is
+//! Geometry only, no Qt, no I/O. The shell (`rowing-shell.blend`,
+//! `tools/blender/rowing-shell.md`) owns the floor, footboard and heel cups. The foot target is
 //! `pose::geometry::ROW_FOOT`.
 
 use glam::DVec3;
@@ -11,7 +11,7 @@ use glam::DVec3;
 /// Rubber radius of the scull handle (m). The grip closes on it.
 pub const SCULL_GRIP_RADIUS: f64 = 0.023;
 /// Scull handle length (m).
-pub const SCULL_GRIP_LENGTH: f64 = 0.32;
+pub const SCULL_GRIP_LENGTH: f64 = 0.30;
 /// Palm anchor, inboard of the thumb stop (m).
 pub const SCULL_GRIP_ANCHOR_FROM_END: f64 = 0.04;
 /// Thumb opposition on the scull handle (rad, thumb-root bone frame).
@@ -19,118 +19,167 @@ pub const SCULL_THUMB_OPPOSE: f64 = 0.3;
 /// Crest of the seat pad above the waterline at rest (m).
 ///
 /// The rig origin is on the waterline, and the hull floats in equilibrium
-/// (`tools/blender/shell.py`) with the 14 kg boat and the 88.8 kg athlete
+/// (`tools/blender/rowing-shell.md`) with the 14 kg boat and the 88.8 kg athlete
 /// (Busta et al. 2023, heavyweight men, scaled to this stature). The hull
-/// is the 7.8 m Falcon single, 0.2225 m deep, draught 0.1470 m, with the
-/// finest bottom that holds the feet (`shell.py` `FULLNESS`). The sheer is
-/// 0.040 m below the crest, thus the legs clear the gunwales. The crest is
-/// 0.2225 − 0.1470 + 0.040 = 0.1155 m.
+/// is the 7.8 m Falcon single with an elliptic bottom, as the semicircular
+/// section of a racing shell: draught 0.0843 m. The sheer at the cockpit is
+/// 0.075 m above the water, the highest that keeps the hips and thighs out
+/// of the gunwales.
 ///
-/// World Rowing (Intermediate Rigging, Figure 1) gives a seat 5 cm and a
-/// swivel 22 cm above the water. Here: 0.1055 m and 0.2755 m. Tracked in
-/// #259.
-pub const SEAT_TOP: f64 = 0.1155;
+/// The seat follows from the rig and not from a height above the water:
+/// the heels are 0.06 m below the water, the lowest where the feet stay
+/// inside the hull; the sitting surface is 0.15 m above them
+/// ([`SEAT_ABOVE_HEELS`]), thus 0.09 m above the water; the swivel is
+/// [`GATE_HEIGHT`] above it, 0.258 m above the water, in the 22–26 cm of the
+/// rigging guides (Croker, via rowperfect.co.uk). A lower swivel lowers the
+/// handles, and the hands then touch the thighs early in the recovery
+/// (hero-fit).
+pub const SEAT_TOP: f64 = 0.10;
 /// Hull length (m): the 7.8 m Falcon single, centred on the rig origin.
 pub const HULL_LENGTH: f64 = 7.8;
 /// Hull stern on the rig z axis (m), the side that the athlete faces. The
 /// wake starts there.
 pub const HULL_STERN: f64 = HULL_LENGTH / 2.0;
-/// Seat datum above the water (m): the flat pad top, 10 mm below the crest
-/// (`shell.py` `seat_pad`). It is the "lowest point of the seat" of Basic
-/// Rigging.
+/// Seat datum above the water (m): the bottom of the dish of the seat, 10 mm
+/// below its crest. It is the "lowest point of the seat" of Basic Rigging.
 pub const SEAT_DATUM: f64 = SEAT_TOP - 0.010;
-/// Pad crest above the heel-cup floor (m). The datum is 0.145 m above the
-/// heels, below the 15–18 cm of the sculling ergonomics: the floor is 1 mm
-/// from the hull skin, and a higher seat puts the calves into the slide
-/// rails at the finish.
-pub const SEAT_ABOVE_HEELS: f64 = 0.155;
-/// Gate height (m): [`SEAT_DATUM`] to the sill below the oar sleeve. The
-/// middle of the 16–18 cm of British Rowing for men.
-pub(crate) const GATE_HEIGHT: f64 = 0.17;
+/// Pad crest above the heel-cup floor (m). The datum is 0.15 m above the
+/// heels: British Rowing, "Rigging for success", 15–20 cm from the seat to
+/// the heels.
+pub const SEAT_ABOVE_HEELS: f64 = 0.16;
+/// Gate height (m): [`SEAT_DATUM`] to the sill below the oar sleeve, the mean
+/// of the two gates. British Rowing's rigging table, men's single: 16–18 cm.
+pub(crate) const GATE_HEIGHT: f64 = 0.168;
+/// The starboard gate above the port gate (m). The left hand, which holds the
+/// starboard (bow-side) scull, goes over the right hand. Concept2: the left
+/// oarlock of the sculler is 1 cm higher; club rigging policies set the
+/// bow-side gate 0.5–1.5 cm higher.
+pub const GATE_DIFFERENCE: f64 = 0.010;
 /// Shaft below the pin line (m, `pose::geometry::ROW_GRIP_DROP`).
 pub(crate) const SCULL_SHAFT_DROP: f64 = 0.04;
+/// Shaft to the stern of the pin (m). The swivel holds the sleeve between its
+/// back face and its gate, and the pin goes through the barrel behind that
+/// face: half of the 13 mm pin, its bushing and the back, and the radius of
+/// the sleeve. The oar turns about the pin, not about its own axis.
+pub const SCULL_SHAFT_OFFSET: f64 = 0.043;
 /// Oarlock pin (m): lateral, height, stern side.
 ///
 /// The rig follows real single sculls (ADR 0017, `docs/hero-fit.md`), not
 /// the web `ROWER_OARLOCK` (0.88, 0.51, 0.28):
 ///
 /// - Span 1.60 m. British Rowing: 159–160 cm. Concept2: 157–161 cm.
-/// - Height: [`SEAT_DATUM`] + `GATE_HEIGHT` + `SCULL_SLEEVE_RADIUS` +
-///   `SCULL_SHAFT_DROP` = 0.3511.
-/// - Fore-aft position: that of the web.
+/// - Height, the mean of the two pins ([`oarlock`]): [`SEAT_DATUM`] +
+///   `GATE_HEIGHT` + `SCULL_SLEEVE_RADIUS` + `SCULL_SHAFT_DROP` = 0.325.
+/// - Fore-aft position: fitted to the athlete and the stroke together. The
+///   catch is at 58° and the finish at 43° from square. Holt et al. 2020
+///   measured 62.0 ± 5.2° and 43.5 ± 2.3° in men's single sculls
+///   (`docs/hero-fit.md`).
 pub const OARLOCK: DVec3 = DVec3::new(
     0.80,
     SEAT_DATUM + GATE_HEIGHT + SCULL_SLEEVE_RADIUS + SCULL_SHAFT_DROP,
-    0.28,
+    0.285,
 );
+/// Returns the pin of one side (m). `side` is 1 for starboard (+x) and −1 for
+/// port. The starboard pin is [`GATE_DIFFERENCE`] higher.
+#[must_use]
+pub fn oarlock(side: f64) -> DVec3 {
+    DVec3::new(
+        side * OARLOCK.x,
+        OARLOCK.y + side * GATE_DIFFERENCE / 2.0,
+        OARLOCK.z,
+    )
+}
+/// The extra roll of each oar where the hands cross (rad): the left hand goes
+/// up and the right hand goes down by 21 mm. With the gates, the hands are
+/// 56 mm apart in height, and the lower hand passes over the thighs early in
+/// the recovery (hero-fit).
+pub const CROSSOVER_ROLL: f64 = 0.026;
+/// The turn of the chest where the hands cross (rad). The left shoulder goes
+/// to the stern, thus the left hand leads.
+pub const CROSSOVER_CHEST_TURN: f64 = 0.17;
+/// The extra turn of each shoulder blade where the hands cross (rad): the left
+/// one goes forward and the right one goes back.
+pub const CROSSOVER_PROTRACTION: f64 = 0.25;
+/// Returns the weight of the crossover for the mean oar yaw (rad): 1 while the
+/// handles overlap, and 0 when each hand is on its own side.
+#[must_use]
+pub fn crossover_weight(yaw: f64) -> f64 {
+    let t = clamp((yaw.abs() - 0.50) / (0.66 - 0.50), 0.0, 1.0);
+    1.0 - t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+}
+/// Returns the roll of the boat for a crossover weight (rad), to port, the
+/// side of the lower hand. It keeps the two blades at their depth in spite of
+/// [`CROSSOVER_ROLL`].
+#[must_use]
+pub fn crossover_boat_roll(weight: f64) -> f64 {
+    weight * CROSSOVER_ROLL * BLADE_OFFSET.x / (OARLOCK.x + BLADE_OFFSET.x)
+}
+/// Returns the oar roll of one side (rad) from the roll for the mean pin. It
+/// keeps the blade at its height for the pin of that side, and it adds the
+/// crossover.
+#[must_use]
+pub fn side_oar_roll(roll: f64, side: f64, crossover: f64) -> f64 {
+    let pin = (GATE_DIFFERENCE / 2.0) / (BLADE_OFFSET.x * roll.cos());
+    roll + side * (pin + crossover * CROSSOVER_ROLL)
+}
 /// Inboard (m): grip end to the blade side of the collar, which is on the
-/// pin axis. British Rowing: 88–90 cm. The handles overlap by
+/// face of the swivel. British Rowing: 88–90 cm. The handles overlap by
 /// `2 · 0.88 − 1.60 = 0.16` m (Concept2: 12–20 cm).
 pub const SCULL_INBOARD: f64 = 0.88;
 /// Oar length (m): grip end to blade tip. British Rowing: 288–290 cm.
 pub(crate) const SCULL_LENGTH: f64 = 2.89;
-/// Handle cap thickness (m, `tools/blender/shell.py` `handle_cap`).
-pub const SCULL_HANDLE_CAP: f64 = 0.012;
-/// Sleeve radius at the swivel sill (m, `tools/blender/shell.py`
-/// `blade_sleeve`).
-pub(crate) const SCULL_SLEEVE_RADIUS: f64 = 0.0356;
-/// Blade tip from the blade leaf origin, along the shaft (m,
-/// `tools/blender/shell.py` `BLADE_TIP`).
+/// The blade side of the collar from the pin axis (m): half of the swivel.
+pub const SCULL_COLLAR_INSET: f64 = 0.0215;
+/// Grip end to the pin axis (m).
+pub const SCULL_LEVER: f64 = SCULL_INBOARD + SCULL_COLLAR_INSET;
+/// Sleeve radius at the swivel sill (m).
+pub(crate) const SCULL_SLEEVE_RADIUS: f64 = 0.027;
+/// Blade tip from the blade leaf origin, along the shaft (m).
 pub(crate) const SCULL_BLADE_TIP: f64 = 0.245;
-/// Blade leaf origin in the oar frame (m): 0.06 below the pin line, as in
-/// the web. The tip is `SCULL_LENGTH` − [`SCULL_INBOARD`] from the pin.
-pub const BLADE_OFFSET: DVec3 =
-    DVec3::new(SCULL_LENGTH - SCULL_INBOARD - SCULL_BLADE_TIP, -0.06, 0.0);
-/// Web pin height (m), the calibration height
-/// of the web oar pitch law. See [`rower_oar_roll`].
-pub(crate) const WEB_OARLOCK_HEIGHT: f64 = 0.51;
-/// Web blade leaf origin: along the shaft, below it (m).
-pub(crate) const WEB_BLADE_OFFSET: [f64; 2] = [1.82, -0.06];
+/// Blade leaf origin in the frame of the right oar (m). It is on the axis of
+/// the shaft, thus the blade rolls about the shaft. The tip is
+/// `SCULL_LENGTH` − [`SCULL_LEVER`] from the pin.
+pub const BLADE_OFFSET: DVec3 = DVec3::new(
+    SCULL_LENGTH - SCULL_LEVER - SCULL_BLADE_TIP,
+    -SCULL_SHAFT_DROP,
+    SCULL_SHAFT_OFFSET,
+);
 /// Interior elbow flexion at a full draw (rad).
-pub(crate) const DRAW_FINISH_FLEXION: f64 = 2.46;
-/// Elbow flexion during the drive (rad from straight).
-pub(crate) const DRAW_SOFT_FLEXION: f64 = 0.32;
+pub(crate) const DRAW_FINISH_FLEXION: f64 = 1.79;
+/// Elbow flexion during the drive (rad from straight). The arms hang straight
+/// until the draw.
+pub(crate) const DRAW_SOFT_FLEXION: f64 = 0.15;
 
 /// Blade leaf above the water during the recovery (m): the middle of the
 /// 8–10 cm that Kleshnev measures (row2k, "Blade work profile during
 /// recovery", 2021, `docs/hero-fit.md`).
-pub(crate) const RECOVERY_BLADE_CLEARANCE: f64 = 0.09;
-/// Half-width of the knee between the web height and
-/// [`RECOVERY_BLADE_CLEARANCE`] in [`rower_blade_height`] (m).
-pub(crate) const RECOVERY_BLADE_KNEE: f64 = 0.03;
+pub(crate) const RECOVERY_BLADE_CLEARANCE: f64 = 0.08;
+/// Blade leaf below the water during the drive (m): the top edge of the
+/// 0.215 m blade is just below the surface.
+pub(crate) const DRIVE_BLADE_DEPTH: f64 = 0.11;
 
-/// Returns the blade leaf height above the water for the web oar pitch (m).
-///
-/// The web height is `h = 0.51 − 1.82 · sin r − 0.06 · cos r`. Near and below the water the
-/// result is `h`. In the recovery `h` is approximately 0.5 m, which puts
-/// the handles into the lap on this rig. Thus the limit is `c` =
-/// [`RECOVERY_BLADE_CLEARANCE`], with a C¹ knee of half-width `w` =
-/// [`RECOVERY_BLADE_KNEE`]: `h − (h − c + w)² / 4w`.
+/// Returns the height of the middle of the blade above the water (m) for the
+/// `blade_water` channel: 1 is buried and 0 is clear.
 #[must_use]
-pub(crate) fn rower_blade_height(web_roll: f64) -> f64 {
-    let web = if web_roll.is_finite() { web_roll } else { 0.0 };
-    let h = WEB_OARLOCK_HEIGHT - WEB_BLADE_OFFSET[0] * web.sin() + WEB_BLADE_OFFSET[1] * web.cos();
-    let (c, w) = (RECOVERY_BLADE_CLEARANCE, RECOVERY_BLADE_KNEE);
-    if h <= c - w {
-        h
-    } else if h >= c + w {
-        c
+pub(crate) fn rower_blade_height(blade_water: f64) -> f64 {
+    let buried = if blade_water.is_finite() {
+        clamp(blade_water, 0.0, 1.0)
     } else {
-        h - (h - c + w).powi(2) / (4.0 * w)
-    }
+        0.0
+    };
+    RECOVERY_BLADE_CLEARANCE - buried * (RECOVERY_BLADE_CLEARANCE + DRIVE_BLADE_DEPTH)
 }
 
-/// Returns the oar pitch that puts the blade leaf at `rower_blade_height`
-/// on this rig (rad).
+/// Returns the oar pitch that puts the blade at [`rower_blade_height`] on
+/// this rig (rad).
 ///
 /// The roll applies before the yaw, thus the height does not change with
 /// the yaw (`equipment::oar_rotations`). Solves
 /// `pin_y − x · sin r + y · cos r = h` near zero (`docs/source-map.md`).
 #[must_use]
-pub fn rower_oar_roll(web_roll: f64) -> f64 {
-    let target = rower_blade_height(web_roll);
+pub fn rower_oar_roll(blade_water: f64) -> f64 {
     let (a, b) = (BLADE_OFFSET.x, -BLADE_OFFSET.y);
-    let lift = OARLOCK.y - target;
+    let lift = OARLOCK.y - rower_blade_height(blade_water);
     clamp(lift / a.hypot(b), -1.0, 1.0).asin() - b.atan2(a)
 }
 
@@ -307,63 +356,23 @@ mod tests {
         }
     }
 
-    /// Manual calculation for the web pitch 0.28. The web leaf is at
-    /// 0.51 − 1.82 · 0.276 356 − 0.06 · 0.961 055 = −0.050 631. Here
-    /// `1.765 · sin r + 0.06 · cos r = 0.401 731`, thus
-    /// r = asin(0.401 731 / 1.766 020) − 0.033 981 = 0.195 506, to 1e-5.
+    /// The blade is at its clearance in the recovery and at its depth in the
+    /// drive, and goes down evenly between them.
     #[test]
-    fn the_real_rig_holds_the_webs_blade_height() {
-        assert!((rower_oar_roll(0.28) - 0.195_506).abs() < 1e-5);
+    fn the_blade_goes_from_its_clearance_to_its_depth() {
         let height =
-            |pin: f64, leaf: [f64; 2], roll: f64| pin - leaf[0] * roll.sin() + leaf[1] * roll.cos();
-        // Near and below the water (web leaf below c − w = 0.06) the height
-        // is that of the web.
-        for web in [0.22, 0.24, 0.26, 0.28, 0.32] {
-            let want = height(WEB_OARLOCK_HEIGHT, WEB_BLADE_OFFSET, web);
-            assert!(want <= RECOVERY_BLADE_CLEARANCE - RECOVERY_BLADE_KNEE);
-            let got = height(
-                OARLOCK.y,
-                [BLADE_OFFSET.x, BLADE_OFFSET.y],
-                rower_oar_roll(web),
-            );
-            assert!((got - want).abs() < 1e-12, "{web}: {got} {want}");
+            |roll: f64| OARLOCK.y - BLADE_OFFSET.x * roll.sin() + BLADE_OFFSET.y * roll.cos();
+        for (buried, want) in [
+            (0.0, RECOVERY_BLADE_CLEARANCE),
+            (0.5, (RECOVERY_BLADE_CLEARANCE - DRIVE_BLADE_DEPTH) / 2.0),
+            (1.0, -DRIVE_BLADE_DEPTH),
+            (f64::NAN, RECOVERY_BLADE_CLEARANCE),
+        ] {
+            let got = height(rower_oar_roll(buried));
+            assert!((got - want).abs() < 1e-12, "{buried}: {got} {want}");
         }
-        // In the recovery the web leaf is 0.49–0.56 m up. Here: 0.09 m.
-        for web in [-0.06, -0.04, -0.02, 0.0] {
-            let got = height(
-                OARLOCK.y,
-                [BLADE_OFFSET.x, BLADE_OFFSET.y],
-                rower_oar_roll(web),
-            );
-            assert!(
-                (got - RECOVERY_BLADE_CLEARANCE).abs() < 1e-12,
-                "{web}: {got}"
-            );
-        }
-    }
-
-    /// The knee is C¹ and monotonic.
-    #[test]
-    fn the_recovery_cap_bends_smoothly() {
-        let (c, w) = (RECOVERY_BLADE_CLEARANCE, RECOVERY_BLADE_KNEE);
-        let at = |h: f64| {
-            // Invert h_web: the web pitch with the leaf at h.
-            let (along, below) = (WEB_BLADE_OFFSET[0], -WEB_BLADE_OFFSET[1]);
-            let pitch = ((WEB_OARLOCK_HEIGHT - h) / along.hypot(below)).asin() - below.atan2(along);
-            rower_blade_height(pitch)
-        };
-        let eps = 1e-6;
-        assert!((at(c - w) - (c - w)).abs() < 1e-9);
-        assert!((at(c + w) - c).abs() < 1e-9);
-        assert!(((at(c - w + eps) - at(c - w - eps)) / (2.0 * eps) - 1.0).abs() < 1e-3);
-        assert!(((at(c + w + eps) - at(c + w - eps)) / (2.0 * eps)).abs() < 1e-3);
-        let mut last = f64::NEG_INFINITY;
-        for i in 0..=120 {
-            let h = c - w - 0.03 + f64::from(i) * 0.001;
-            let got = at(h);
-            assert!(got >= last - 1e-12 && got <= c + 1e-12, "{h}: {got}");
-            last = got;
-        }
+        // The 0.215 m blade is below the surface.
+        assert!((0.1075..0.13).contains(&DRIVE_BLADE_DEPTH));
     }
 
     /// The rig is in the real-world bounds (`docs/hero-fit.md`), except the
@@ -376,31 +385,26 @@ mod tests {
         let overlap = 2.0 * SCULL_INBOARD - span;
         assert!((1.59..=1.60).contains(&span), "span {span}");
         assert!((0.16..=0.18).contains(&gate), "gate height {gate}");
-        assert!((gate - 0.17).abs() < 1e-9, "gate height {gate}");
+        assert!((gate - 0.168).abs() < 1e-9, "gate height {gate}");
+        assert!((0.005..=0.015).contains(&GATE_DIFFERENCE));
         assert!((0.12..=0.20).contains(&overlap), "overlap {overlap}");
         assert!((0.88..=0.90).contains(&SCULL_INBOARD));
         assert!((2.88..=2.90).contains(&SCULL_LENGTH));
-        assert!((BLADE_OFFSET[0] - 1.765).abs() < 1e-12);
-        // The datum is 0.145 above the heels, below the 0.15–0.18 range.
-        assert!((SEAT_ABOVE_HEELS - 0.155).abs() < 1e-12);
+        assert!((BLADE_OFFSET[0] - 1.7435).abs() < 1e-12);
+        // British Rowing: 15–20 cm from the seat to the heels.
         let datum_over_heels = SEAT_ABOVE_HEELS - (SEAT_TOP - SEAT_DATUM);
         assert!(
-            (datum_over_heels - 0.145).abs() < 1e-9,
+            (0.15..=0.20).contains(&(datum_over_heels + 1e-9)),
             "{datum_over_heels}"
         );
-        // Hull equilibrium: datum 0.1055 (Figure 1: 0.05), sill 0.2755 (World
-        // Rowing: 0.22). Tracked in #259.
+        // The rigging guides: the swivel 22–26 cm above the water.
         assert!(
-            (SEAT_TOP - 0.1155).abs() < 1e-12,
-            "seat crest above the water"
-        );
-        assert!(
-            (SEAT_DATUM - 0.1055).abs() < 1e-12,
-            "sitting surface above the water"
-        );
-        assert!(
-            (sill - 0.2755).abs() < 1e-9,
+            (0.22..=0.26).contains(&sill),
             "swivel above the water {sill}"
+        );
+        assert!(
+            (SEAT_DATUM - 0.09).abs() < 1e-12,
+            "sitting surface above the water"
         );
     }
 

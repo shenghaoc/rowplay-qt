@@ -7,7 +7,7 @@
 //!
 //! | Sport | Drawn mesh | Frame |
 //! | --- | --- | --- |
-//! | RowErg | `equipment:row:oar-rig:grip` (`authored/rowing-shell.glb`) | the oar rig template |
+//! | RowErg | `row:oar-right:grip` (`authored/rowing-shell.glb`) | the frame of the right oar |
 //! | SkiErg | `equipment:ski:pole-grip` (`authored/ski-pole.glb`, [`super::ski_pole`]) | the pole |
 //! | BikeErg | `bike:frame:bar-tape` (`authored/bike.glb`, [`super::bike`]), the drop of the hand | the bike |
 //!
@@ -61,10 +61,10 @@ use super::bike::BikeFit;
 use super::body::athlete_hand_frame;
 use super::glb::{AssetError, MeshTriangles, node_triangles};
 use super::grip::{HandChainError, athlete_hand_chains};
-use super::pose::geometry::{ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
+use super::pose::geometry::{ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
 
 /// The mesh node of the RowErg grip, in `authored/rowing-shell.glb`.
-pub(crate) const ROWER_GRIP_NODE: &str = "equipment:row:oar-rig:grip";
+pub(crate) const ROWER_GRIP_NODE: &str = "row:oar-right:grip";
 /// The leaf slot of the SkiErg grip, in `authored/ski-pole.glb`.
 pub(crate) const SKIERG_GRIP_NODE: &str = "equipment:ski:pole-grip";
 /// The mesh node of the tape on the BikeErg drops, in `authored/bike.glb`.
@@ -218,11 +218,11 @@ impl Axis {
 /// On the BikeErg, the mesh is only the taped drop of that hand.
 fn equipment(meshes: &GripMeshes, sport: Sport, side: Side) -> (Axis, MeshTriangles, &'static str) {
     match sport {
-        // The two oars draw the right template. Thus the target of each
-        // hand is the same template point, and the handle end is local −X.
+        // The grip is round, thus the right oar is the measure of the two
+        // hands. The handle end is local −X on each oar.
         Sport::Rower => (
             Axis {
-                origin: DVec3::new(-ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0),
+                origin: DVec3::new(-ROW_INBOARD_CONTACT, ROW_GRIP_DROP, ROW_GRIP_AFT),
                 along: DVec3::NEG_X,
                 across: None,
             },
@@ -1012,13 +1012,13 @@ mod tests {
             (
                 Sport::Rower,
                 ROWER_GRIP_NODE,
-                "cylinder",
-                0,
-                22.35,
-                Some(0.09),
-                Some([21.41, 23.30]),
-                [-280.00, 39.99],
-                [-280.00, 39.99],
+                "revolution",
+                305,
+                22.40,
+                Some(0.11),
+                Some([17.61, 23.30]),
+                [-263.99, 39.99],
+                [-263.99, 39.99],
             ),
             (
                 Sport::Skierg,
@@ -1076,7 +1076,7 @@ mod tests {
             (
                 Sport::Rower,
                 ROWER_GRIP_NODE,
-                [0x0cfd_d55b_6d64_f3d6, 0x0cfd_d55b_6d64_f3d6],
+                [0xdb12_f0d3_51e8_0ff4, 0xdb12_f0d3_51e8_0ff4],
             ),
             (
                 Sport::Skierg,

@@ -41,15 +41,18 @@ Thus the athlete work has a fixed sequence and a rule for contact.
    - The photographic calibration against real single sculls is tracked in
      [#259](https://github.com/shenghaoc/rowplay-qt/issues/259).
 6. **Correct the athlete, the contact and the anchors before the shell.**
-   Change the shell only if a real mismatch stays. Keep its 7.8 m length
-   and the grip semantics. Change the mid-body and cockpit sections. Do
-   not make the full hull wider, and keep the bow and the stern slender.
+   The shell is modelled in Blender with its own names and groups. Keep its
+   7.8 m length and the grip semantics. Do not make the full hull wider,
+   and keep the bow and the stern slender.
 7. **The rig and the cockpit follow real single sculls.** The span, the
    gate height, the inboard and the oar length stay in the rig bounds of
    [the hero fit](../hero-fit.md). The seat height above the heel cups
    follows its cockpit bounds. The seat and pelvis reference moves with
-   the cockpit. Its height is measured on the final athlete, and the
-   pelvis law does not change. These are intended divergences from the web
+   the cockpit. Its height is measured on the final athlete.
+   The rig and the posture are fitted together to the published catch and
+   finish angles of men's single sculls. A shorter stroke is not a repair
+   for a wrist or a shoulder that is out of its range. The left hand goes
+   over the right hand, and its oarlock is 10 mm higher. These are intended divergences from the web
    (`docs/source-map.md`).
 8. **The water effects use the authoritative replay motion.** They must
    not use an independent speed or distance model, scroll the world or

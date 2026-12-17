@@ -20,7 +20,7 @@ import export_ski_dressing
 import export_ski_environment
 import export_velodrome
 import impostors
-import shell
+import rowing_shell
 import ski_pole
 from water import normals as water_field
 
@@ -73,20 +73,16 @@ def placements():
     return result
 
 
-def rowing_shell(output, previews):
-    """Builds the single scull and its sculls. Examines the budget before the export."""
-    reset()
-    counts = shell.build(material("rowplay-neutral", "#8c9399", 0.5))
-    total = shell.rendered_triangles(counts)
-    if total > shell.TRIANGLE_BUDGET:
-        raise ValueError(f"shell and oars: {total} triangles exceeds {shell.TRIANGLE_BUDGET}")
-    shell.export(output)
-    shell.validate(output)
-    if previews:
-        previews.mkdir(parents=True, exist_ok=True)
-        shell.contact_sheet(previews / "shell-contact-sheet.png")
-    return {"blender": bpy.app.version_string, "triangles": dict(counts, rendered=total),
-            "budget": shell.TRIANGLE_BUDGET}
+def single_scull(output):
+    """Exports the single scull and its sculls. Examines the budget before the export."""
+    counts = rowing_shell.build(output.with_name("rowing-shell.blend"))
+    total = sum(counts.values())
+    if total > rowing_shell.TRIANGLE_BUDGET:
+        raise ValueError(f"rowing shell: {total} triangles exceeds {rowing_shell.TRIANGLE_BUDGET}")
+    rowing_shell.export(output)
+    rowing_shell.validate(output)
+    return {"blender": bpy.app.version_string, "triangles": dict(counts, total=total),
+            "budget": rowing_shell.TRIANGLE_BUDGET}
 
 
 def skierg_pole(output):
@@ -140,8 +136,8 @@ def main():
     if args.only != "all":
         report = json.loads((args.output / "MANIFEST.json").read_text(encoding="utf-8"))
         if args.only == "shell":
-            report["shell"] = rowing_shell(args.output / "rowing-shell.glb", args.previews)
-            pinned = ["rowing-shell.glb"]
+            report["shell"] = single_scull(args.output / "rowing-shell.glb")
+            pinned = ["rowing-shell.blend", "rowing-shell.glb"]
         elif args.only == "bike":
             report["bike"] = bicycle(args.output / "bike.glb")
             pinned = ["bike.blend", "bike.glb"]
@@ -188,7 +184,7 @@ def main():
     (args.output / "instances").mkdir(exist_ok=True)
     (args.output / "instances/course.xml").write_text(instance_table(placements()), encoding="utf-8",
                                                       newline="\n")
-    shell_report = rowing_shell(args.output / "rowing-shell.glb", args.previews)
+    shell_report = single_scull(args.output / "rowing-shell.glb")
     pole_report = skierg_pole(args.output / "ski-pole.glb")
     bike_report = bicycle(args.output / "bike.glb")
     # These run last: each opens its source file and replaces the scene. The

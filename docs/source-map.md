@@ -166,7 +166,7 @@ equivalent.
 | `assets/replay/venues/` | `renderer3dEnvironment.ts`, `renderer3dVenueKit.ts` (baked) | its own port | One GLB and one contract for each sport and tier. |
 | `assets/replay/authored/rowplay-athlete.glb`, `tools/blender/export_athlete.py` | bone names and hierarchy only | — | CC0 base mesh (ADR 0021). |
 | `tools/blender/skierg_stroke.py` | `SKI_HEAD_GAZE_COUNTER_TILT` only | — | Published double poling data. |
-| `assets/replay/authored/rowing-shell.glb`, `tools/blender/shell.py` | V3 names and roles, `rowRig.ts` grip | — | |
+| `assets/replay/authored/rowing-shell.glb`, `rowing-shell.blend`, `tools/blender/rowing_shell.py` | `rowRig.ts` grip | — | |
 | `assets/replay/authored/ski-pole.glb`, `ski-equipment.blend` | — | — | Our model. The node names are those of the V3 pack. |
 | `assets/replay/authored/bike.blend`, `bike.glb`, `tools/blender/bike.py`, `crates/rowplay-viewmodel/src/replay/bike.rs` | — | — | A track bicycle of this project. [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md) gives the sources of its dimensions. |
 | `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
@@ -308,8 +308,8 @@ in the Rust column shows that the port follows Studio.
 | RowErg thumb | Opposed 0.3 rad | — | Derived, on the end face | The web value keeps the longer thumb off the end. |
 | SkiErg pole length | 1.37 m | — | 85 % of stature to the strap (`ski_equipment::POLE_LENGTH`) | FIS measure. Owner decision. |
 | SkiErg pole mesh | V3 leaves, grip 0.042 m down | Y-long fit, 0.075 m | `ski-pole.glb`, `+Z`, the web fit | The leaves stay at the pole root, not scaled. |
-| Rowing shell and sculls | V3 open-U shell, spoon blade | Converted V3 | `rowing-shell.glb` with the V3 names and roles | ADR 0016. |
-| Rower rig | Span 1.76, grip 0.66 from the pin, leaf at 1.82 | Web numbers | Real single scull: `row_equipment::{OARLOCK, SCULL_INBOARD, SCULL_LENGTH, BLADE_OFFSET}`. `rower_oar_roll` keeps the web blade height. | Owner decision (ADR 0017). Published rig ranges. |
+| Rowing shell and sculls | V3 open-U shell, spoon blade | Converted V3 | `rowing-shell.glb`, modelled in Blender with its own names | ADR 0016. |
+| Rower rig | Span 1.76, grip 0.66 from the pin, leaf at 1.82 | Web numbers | Real single scull: `row_equipment::{OARLOCK, SCULL_INBOARD, SCULL_LENGTH, BLADE_OFFSET}`. `rower_oar_roll` puts the blade at its depth and its clearance. The pins and the stroke fit published catch and finish angles. | Owner decision (ADR 0017). Published rig ranges. |
 | Rower cockpit | Carriage at 0.29, hips at 0.38, oarlock at 0.51 | Web numbers | `row_equipment::{SEAT_TOP, SEAT_ABOVE_HEELS}`, `anchors::ROW_SEAT_CARRIAGE`, `pose::geometry::{ROW_PELVIS, ROW_FOOT}` | Owner decision. The web seat put the athlete into the pad. Open mismatches are tracked in #259. |
 | Seat vertical cue | The moving group follows it | — | `seat_y` is 0 | The cue lifted the wheels off the rails. |
 | Recovery blade height | About 0.5 m | — | Cap at 0.09 m (`rower_blade_height`) | Kleshnev's 8 to 10 cm. The web height put the handles in the lap. |

@@ -67,27 +67,25 @@ Item {
     property var correctiveTargets: []
     property var ghostShoulderHalfNodes: []
     property var ghostCorrectiveTargets: []
-    property var seatNode: null
-    property var boatNode: null          // boat-assembly (single instance)
-    property var hullNode: null          // the boat's hull Model: the wake starts at its stern
+    // The groups and the parts of the boat (rowing_shell.rs), by node name.
+    property var rowingNodes: ({})
+    property var ghostRowingNodes: ({})
+    // The hull: the wake starts at its stern.
+    readonly property var hullNode: rowingNodes["row:boat:hull"] || null
+    readonly property var ghostHullNode: ghostRowingNodes["row:boat:hull"] || null
+    // The two blades: the spray and the puddles start at them.
+    readonly property var bladeNodes: ({ "right": rowingNodes["row:blade-right"],
+                                         "left": rowingNodes["row:blade-left"] })
     // The groups of the bicycle (bike.rs), by node name.
     property var bikeNodes: ({})
     property var ghostBikeNodes: ({})
-    property var oarRigNode: null        // primary (right) oar
-    property var oarRigMirror: null      // mirror (left) oar
-    // The blade and pole leaves, keyed "right" and "left".
-    property var bladeNodes: ({})
+    // The pole leaves, keyed "right" and "left".
     property var poleShaftNodes: ({})
     property var poleGripNodes: ({})
     property var poleBasketNodes: ({})
     property var anchorsByTemplate: ({})
     property var mirrorByTemplate: ({})
     property var ghostJointNodes: []
-    property var ghostSeatNode: null
-    property var ghostOarRigNode: null
-    property var ghostOarRigMirror: null
-    property var ghostBladeNodes: ({})
-    property var ghostHullNode: null
     function gateWaterReport() { return waterEffects.gateReport() }
     property var ghostPoleShaftNodes: ({})
     property var ghostGripNodes: ({})
@@ -229,8 +227,8 @@ Item {
         report("right", bladeNodes["right"], f, fl.bladeRight, el.bladeRollSigns[1])
         if (Replay.hasGhost) {
             let gf = Replay.ghostFrame
-            report("ghost-left", ghostBladeNodes["left"], gf, fl.bladeLeft, el.bladeRollSigns[0])
-            report("ghost-right", ghostBladeNodes["right"], gf, fl.bladeRight, el.bladeRollSigns[1])
+            report("ghost-left", ghostRowingNodes["row:blade-left"], gf, fl.bladeLeft, el.bladeRollSigns[0])
+            report("ghost-right", ghostRowingNodes["row:blade-right"], gf, fl.bladeRight, el.bladeRollSigns[1])
         }
         return parts.join("; ")
     }
@@ -570,25 +568,41 @@ Item {
                      && replayRoot.shows("dressing")
             tier: Replay.effectiveQuality
         }
+        // The boat and its sculls (rowing_shell.rs). The vertex colours of a
+        // painted part are its livery, thus its base colour is white. The
+        // paint is a gel coat with a lacquer: a clearcoat of IOR 1.5 over a
+        // satin base.
+        //
+        // Qt 6.12.1 computes the Fresnel of the coat as
+        // f0 + (1 - f0) (1 - cos^p) (`qt_schlick3`), not as Schlick's
+        // f0 + (1 - f0) (1 - cos)^p. With the default p of 5, the coat takes
+        // 80 % of the base at 45 degrees, and the rowing scene has no
+        // image-based light to give it back: a white hull becomes grey
+        // (docs/qt-bridges-notes.md). A p of 0.1 takes 7 % at 45 degrees and
+        // 24 % at a cosine of 0.1; Schlick gives 4 % and 61 %.
         PrincipledMaterial {
             id: rowingPaint
-            baseColor: RowingStyle.hull
+            baseColor: RowingStyle.paint
             roughness: 0.3
-            clearcoatAmount: Replay.effectiveQuality === 0 ? 0.3 : 0.7
-            clearcoatRoughnessAmount: 0.18
+            clearcoatAmount: 1.0
+            clearcoatRoughnessAmount: 0.04
+            clearcoatFresnelPower: 0.1
         }
         PrincipledMaterial {
             id: rowingCarbon
             baseColor: RowingStyle.carbon
+            roughness: 0.22
+        }
+        PrincipledMaterial {
+            id: rowingAlloy
+            baseColor: RowingStyle.alloy
+            metalness: 1.0
+            roughness: 0.32
+        }
+        PrincipledMaterial {
+            id: rowingTrim
+            baseColor: RowingStyle.paint
             roughness: 0.4
-            clearcoatAmount: 0.35
-            clearcoatRoughnessAmount: 0.25
-            // The wet band of the hull: vertex colours scale the roughness
-            // (red) and the clearcoat roughness (green). Qt 6.11 enables masks
-            // only for meshes with the attribute.
-            vertexColorsMaskEnabled: true
-            vertexColorRedMask: PrincipledMaterial.RoughnessMask
-            vertexColorGreenMask: PrincipledMaterial.ClearcoatRoughnessAmountMask
         }
         // The bicycle: ambientCG maps in the space of each part, from
         // Medium up (ADR 0028). The frame keeps the paint of the rider.
@@ -618,18 +632,6 @@ Item {
             maps: Replay.effectiveQuality >= 1; meshSpace: true; occlusion: 0.0; roughFloor: 0.0
             drySpecular: 1.0; nearDistance: 6; farDistance: 30; farDetail: 0.3
         }
-        PrincipledMaterial {
-            id: rowingMetal
-            baseColor: RowingStyle.metal
-            metalness: 0.9
-            roughness: 0.32
-        }
-        PrincipledMaterial {
-            id: rowingBlade
-            baseColor: RowingStyle.blade
-            roughness: 0.34
-            clearcoatAmount: 0.4
-        }
         // The top deck of a ski: the colours of its graphic (ski-equipment.md)
         // multiply the paint of the athlete, thus the shoulders, the tip and
         // the tail are dark lacquer.
@@ -639,18 +641,6 @@ Item {
             vertexColorsEnabled: true
             metalness: 0.05
             roughness: 0.3
-        }
-        // The left blade is the right blade reflected in its own z, because a
-        // hatchet blade has a handedness. The reflection reverses the winding,
-        // thus this copy culls front faces. Do not make it double-sided, which
-        // flips its normals.
-        PrincipledMaterial {
-            id: rowingPaintMirror
-            baseColor: rowingPaint.baseColor
-            roughness: rowingPaint.roughness
-            clearcoatAmount: rowingPaint.clearcoatAmount
-            clearcoatRoughnessAmount: rowingPaint.clearcoatRoughnessAmount
-            cullMode: Material.FrontFaceCulling
         }
 
         // The 4 baked venue variants of the SkiErg, in course space (y-up,
@@ -737,18 +727,12 @@ Item {
                     shadowReceives: false
                 }
 
-                // The authored shell and sculls, with the names and roles of
-                // the V3 rowing nodes (rowing_shell.rs). The walk hides the V3
-                // nodes. The mirror copy gives the left oar and blade.
+                // The single scull and its sculls (rowing_shell.rs).
+                // `walkParts` gives them their materials, and `applyRowing`
+                // moves their groups.
                 RowingRig {
                     id: rowingRig
-                    visible: Replay.loadState !== "error"
-                    shadowCasts: !replayRoot.athleteShadowSuppressed
-                    shadowReceives: false
-                }
-                RowingRig {
-                    id: rowingRigMirror
-                    visible: Replay.loadState !== "error"
+                    visible: Replay.sportIndex === 0 && Replay.loadState !== "error"
                     shadowCasts: !replayRoot.athleteShadowSuppressed
                     shadowReceives: false
                 }
@@ -764,7 +748,7 @@ Item {
                     visible: Replay.loadState !== "error"
                 }
 
-                // The track bicycle (bike.rs). `walkBike` gives it its
+                // The track bicycle (bike.rs). `walkParts` gives it its
                 // materials, and `applyBike` moves its groups.
                 BikeRig {
                     id: bikeRig
@@ -824,18 +808,10 @@ Item {
                 }
                 RowingRig {
                     id: ghostRowingRig
-                    visible: Replay.hasGhost && Replay.loadState !== "error"
+                    visible: Replay.sportIndex === 0 && Replay.hasGhost
+                             && Replay.loadState !== "error"
                     shadowCasts: false
                     shadowReceives: false
-                }
-                RowingRig {
-                    id: ghostRowingRigMirror
-                    visible: Replay.hasGhost && Replay.loadState !== "error"
-                    shadowCasts: false
-                    shadowReceives: false
-                    // The mirrored winding of the left ghost blade (see
-                    // `walkRigs`).
-                    PrincipledMaterial { id: gMatPaintedMirror; baseColor: Replay.ghostPaint; metalness: 0.05; roughness: 0.35; opacity: 0.45; alphaMode: PrincipledMaterial.Blend; cullMode: Material.FrontFaceCulling }
                 }
                 SkiPole {
                     id: ghostSkiPole
@@ -1567,6 +1543,20 @@ Item {
         "stem": bikeMetal, "bar": bikeMetal, "hub": bikeMetal, "spokes": bikeMetal,
         "cog": bikeMetal, "chain": bikeMetal, "chainring": bikeMetal, "arms": bikeMetal,
     })
+    // The material of each part of the boat, by the last word of its node
+    // name.
+    property var rowingParts: ({
+        "hull": rowingPaint, "deck": rowingPaint, "blade": rowingPaint,
+        "cockpit-tub": rowingCarbon, "seat-deck": rowingCarbon, "gunwales": rowingCarbon,
+        "foot-stretcher": rowingCarbon, "fin": rowingCarbon, "shaft": rowingCarbon,
+        "riggers": rowingAlloy, "oarlocks": rowingAlloy, "slide-rails": rowingAlloy,
+        "seat-carriage": rowingAlloy, "stretcher-hardware": rowingAlloy,
+        "swivel": rowingTrim, "sleeve": rowingTrim, "seat-rollers": rowingTrim,
+        "fittings": rowingTrim,
+        "grip": bikeRubber, "seat-pad": bikeRubber, "heel-cups": bikeRubber,
+    })
+    // The parts that have the paint of the rival. Its other parts are dark.
+    readonly property var ghostPaintedParts: ["paint", "hull", "deck", "blade"]
     property var ghostByRole: ({
         "athlete-skin": ghostAthlete.skinMaterial, "athlete-fabric": ghostAthlete.fabricMaterial,
         "athlete-hair": ghostAthlete.hairMaterial, "athlete-footwear": ghostAthlete.footwearMaterial,
@@ -1788,41 +1778,30 @@ Item {
     function applySceneRules() {
         trace("rules.begin", "sport=" + traceSport())
         materialsApplied = 0; templatesPlaced = 0; leavesHidden = 0
-        seatNode = null; boatNode = null; hullNode = null
-        oarRigNode = null; oarRigMirror = null
-        bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
+        poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
         walkRigs(rigs, anchorsByTemplate, false, undefined, replacedByAuthored)
         walkRigs(rigsMirror, mirrorByTemplate, true, undefined, replacedByAuthored)
-        walkRigs(rowingRig, anchorsByTemplate, false)
-        walkRigs(rowingRigMirror, mirrorByTemplate, true)
         walkRigs(skiPole, anchorsByTemplate, false)
         walkRigs(skiPoleMirror, mirrorByTemplate, true)
-        var bike = {}, ghostBike = {}
-        walkBike(bikeRig, false, bike)
-        walkBike(ghostBikeRig, true, ghostBike)
+        var bike = {}, ghostBike = {}, rowing = {}, ghostRowing = {}
+        walkParts(bikeRig, "bike:", bikeParts, false, bike)
+        walkParts(ghostBikeRig, "bike:", bikeParts, true, ghostBike)
+        walkParts(rowingRig, "row:", rowingParts, false, rowing)
+        walkParts(ghostRowingRig, "row:", rowingParts, true, ghostRowing)
         bikeNodes = bike; ghostBikeNodes = ghostBike
+        rowingNodes = rowing; ghostRowingNodes = ghostRowing
         // The ghost walk uses the same caches. Save the player caches and
         // restore them after.
-        var savedSeat = seatNode, savedBoat = boatNode, savedHull = hullNode
-        var savedOar = oarRigNode, savedOarM = oarRigMirror
-        var savedBlade = bladeNodes, savedShaft = poleShaftNodes
+        var savedShaft = poleShaftNodes
         var savedGrip = poleGripNodes, savedBasket = poleBasketNodes
-        seatNode = null; boatNode = null; hullNode = null
-        oarRigNode = null; oarRigMirror = null
-        bladeNodes = {}; poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
+        poleShaftNodes = {}; poleGripNodes = {}; poleBasketNodes = {}
         walkRigs(ghostRigs, anchorsByTemplate, false, ghostByRole, replacedByAuthored)
         walkRigs(ghostRigsMirror, mirrorByTemplate, true, ghostByRole, replacedByAuthored)
-        walkRigs(ghostRowingRig, anchorsByTemplate, false, ghostByRole)
-        walkRigs(ghostRowingRigMirror, mirrorByTemplate, true, ghostByRole)
         walkRigs(ghostSkiPole, anchorsByTemplate, false, ghostByRole)
         walkRigs(ghostSkiPoleMirror, mirrorByTemplate, true, ghostByRole)
-        ghostSeatNode = seatNode; ghostOarRigNode = oarRigNode; ghostHullNode = hullNode
-        ghostOarRigMirror = oarRigMirror
-        ghostBladeNodes = bladeNodes; ghostPoleShaftNodes = poleShaftNodes
+        ghostPoleShaftNodes = poleShaftNodes
         ghostGripNodes = poleGripNodes; ghostBasketNodes = poleBasketNodes
-        seatNode = savedSeat; boatNode = savedBoat; hullNode = savedHull
-        oarRigNode = savedOar; oarRigMirror = savedOarM
-        bladeNodes = savedBlade; poleShaftNodes = savedShaft
+        poleShaftNodes = savedShaft
         poleGripNodes = savedGrip; poleBasketNodes = savedBasket
         console.log("replay scene rules:", materialsApplied, "materials,",
                     templatesPlaced, "templates placed,", leavesHidden, "leaves hidden")
@@ -1878,13 +1857,13 @@ Item {
         var inventory = []
         if (sportPrefix === "equipment:row:") {
             inventory = [
-                ["boat",        boatNode !== null],
+                ["boat",        !!rowingNodes["row:boat"]],
                 ["hull",        hullNode !== null],
-                ["oar-right",   oarRigNode !== null],
-                ["oar-left",    oarRigMirror !== null],
+                ["oar-right",   !!rowingNodes["row:oar-right"]],
+                ["oar-left",    !!rowingNodes["row:oar-left"]],
                 ["blade-right", !!bladeNodes["right"]],
                 ["blade-left",  !!bladeNodes["left"]],
-                ["seat",        seatNode !== null],
+                ["seat",        !!rowingNodes["row:seat"]],
             ]
         } else if (sportPrefix === "equipment:ski:") {
             inventory = [
@@ -2050,20 +2029,11 @@ Item {
         var matMap = materialMap || byRole
         var side = isMirror ? "left" : "right"
         var meta = replayRoot.meshRoles[node.objectName]
-        // The hull model has a material role, thus it uses the first branch
-        // below. Cache it here, because the wake starts at its stern.
-        if (!isMirror && node.objectName === "equipment:row:boat-assembly:hull") hullNode = node
         if (meta !== undefined) {
             if (node.materials !== undefined && matMap[meta.role] !== undefined) {
                 node.materials = [matMap[meta.role]]
                 if (!materialMap && node.objectName === "equipment:ski:ski-assembly:top-deck")
                     node.materials = [skiDeck]
-                if (!materialMap && node.objectName.indexOf("equipment:row:") === 0) {
-                    let rowing = { "equipment-painted": rowingPaint,
-                        "equipment-dark": rowingCarbon, "equipment-metal": rowingMetal,
-                        "equipment-light": rowingBlade }
-                    if (rowing[meta.role] !== undefined) node.materials = [rowing[meta.role]]
-                }
                 materialsApplied += 1
             }
             if (meta.slot !== null && meta.slot !== undefined) {
@@ -2071,14 +2041,6 @@ Item {
                 if (leafBelongs) {
                     node.visible = true
                     cacheLeaf(meta.slot, side, node)
-                    if (meta.slot === "equipment:row:blade") {
-                        // The left blade is reflected (see
-                        // `rowingPaintMirror`).
-                        let bladeScale = el.bladeLeafScales[isMirror ? 0 : 1]
-                        node.scale = Qt.vector3d(bladeScale[0], bladeScale[1], bladeScale[2])
-                        if (isMirror)
-                            node.materials = [materialMap ? gMatPaintedMirror : rowingPaintMirror]
-                    }
                 } else {
                     node.visible = false
                     leavesHidden += 1
@@ -2094,16 +2056,7 @@ Item {
             if (show && anchor) {
                 node.position = Qt.vector3d(
                     anchor.position[0], anchor.position[1], anchor.position[2])
-                node.eulerRotation.y = anchor.yaw * 180 / Math.PI
                 templatesPlaced += 1
-            }
-            // The template nodes that `applyFrame` moves.
-            if (!isMirror) {
-                if (node.objectName === "equipment:row:boat-assembly") boatNode = node
-                if (node.objectName === "equipment:row:seat-carriage") seatNode = node
-                if (node.objectName === "equipment:row:oar-rig") oarRigNode = node
-            } else {
-                if (node.objectName === "equipment:row:oar-rig") oarRigMirror = node
             }
         }
         var ch = node.children
@@ -2111,26 +2064,43 @@ Item {
             walkRigs(ch[i], anchorMap, isMirror, materialMap, replaced)
     }
 
-    // Walks the bicycle: gives each part its material and records each
-    // group in `cache`. The rival has the two ghost materials.
-    function walkBike(node, ghost, cache) {
+    // Walks an authored rig whose node names start with `prefix`: gives each
+    // part the material of `parts` and records each node in `cache`. The
+    // rival has the two ghost materials.
+    function walkParts(node, prefix, parts, ghost, cache) {
         if (!node) return
         var name = node.objectName
-        if (typeof name === "string" && name.indexOf("bike:") === 0) {
+        if (typeof name === "string" && name.indexOf(prefix) === 0) {
+            cache[name] = node
             if (node.materials !== undefined) {
                 let part = name.slice(name.lastIndexOf(":") + 1)
-                let material = ghost ? (part === "paint" ? gMatPainted : gMatDark)
-                                     : bikeParts[part]
+                let material = parts[part]
                 if (material !== undefined) {
+                    if (ghost)
+                        material = ghostPaintedParts.indexOf(part) >= 0 ? gMatPainted : gMatDark
                     node.materials = [material]
                     materialsApplied += 1
                 }
-            } else {
-                cache[name] = node
             }
         }
         var ch = node.children
-        for (let i = 0; ch && i < ch.length; ++i) walkBike(ch[i], ghost, cache)
+        for (let i = 0; ch && i < ch.length; ++i)
+            walkParts(ch[i], prefix, parts, ghost, cache)
+    }
+
+    // Moves the groups of one boat: the seat slides, each oar turns on its
+    // pin, and each blade rolls about its shaft.
+    function applyRowing(nodes, f) {
+        if (!nodes["row:seat"]) return
+        nodes["row:seat"].position = vec3FromFrame(f, fl.seatPosition)
+        let pins = el.oarInstances
+        let oars = [["left", fl.oarLeft, fl.bladeLeft], ["right", fl.oarRight, fl.bladeRight]]
+        for (let i = 0; i < 2; ++i) {
+            let oar = nodes["row:oar-" + oars[i][0]]
+            oar.position = Qt.vector3d(pins[i][0], pins[i][1], pins[i][2])
+            oar.rotation = quatFromFrame(f, oars[i][1])
+            placeLeaf7(nodes["row:blade-" + oars[i][0]], f, oars[i][2], el.bladeRollSigns[i])
+        }
     }
 
     // Moves the groups of one bicycle: the wheels and the crankset turn, and
@@ -2146,7 +2116,6 @@ Item {
 
     function cacheLeaf(slot, side, node) {
         switch (slot) {
-        case "equipment:row:blade":        bladeNodes[side] = node; break
         case "equipment:ski:pole-shaft":   poleShaftNodes[side] = node; break
         case "equipment:ski:pole-grip":    poleGripNodes[side] = node; break
         case "equipment:ski:pole-basket":  poleBasketNodes[side] = node; break
@@ -2179,15 +2148,7 @@ Item {
         }
         applyDeformation(f, correctiveTargets, shoulderHalfNodes)
 
-        if (seatNode) seatNode.position = vec3FromFrame(f, fl.seatPosition)
-
-        if (oarRigNode) oarRigNode.rotation = quatFromFrame(f, fl.oarRight)
-        if (oarRigMirror) oarRigMirror.rotation = quatFromFrame(f, fl.oarLeft)
-
-        // `placeLeaf7` adds the blade roll.
-        placeLeaf7(bladeNodes["left"],  f, fl.bladeLeft, el.bladeRollSigns[0])
-        placeLeaf7(bladeNodes["right"], f, fl.bladeRight, el.bladeRollSigns[1])
-
+        if (Replay.sportIndex === 0) applyRowing(rowingNodes, f)
         if (Replay.sportIndex === 2) applyBike(bikeNodes, f)
 
         applyPoleLeaves(f, fl.poleLeft,  fl.poleLeavesLeft,  "left")
@@ -2228,13 +2189,8 @@ Item {
         }
         applyDeformation(gf, ghostCorrectiveTargets, ghostShoulderHalfNodes)
 
-        if (ghostSeatNode) ghostSeatNode.position = vec3FromFrame(gf, fl.seatPosition)
-        if (ghostOarRigNode) ghostOarRigNode.rotation = quatFromFrame(gf, fl.oarRight)
-        if (ghostOarRigMirror) ghostOarRigMirror.rotation = quatFromFrame(gf, fl.oarLeft)
+        if (Replay.sportIndex === 0) applyRowing(ghostRowingNodes, gf)
         if (Replay.sportIndex === 2) applyBike(ghostBikeNodes, gf)
-
-        placeLeaf7(ghostBladeNodes["right"], gf, fl.bladeRight, el.bladeRollSigns[1])
-        placeLeaf7(ghostBladeNodes["left"], gf, fl.bladeLeft, el.bladeRollSigns[0])
 
         applyPoleLeaves(gf, fl.poleLeft, fl.poleLeavesLeft, "left",
                         ghostPoleShaftNodes, ghostGripNodes, ghostBasketNodes)

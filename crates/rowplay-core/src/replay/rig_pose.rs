@@ -119,6 +119,9 @@ pub struct BodyPose {
     pub torso: Attitude,
     /// Relative to the torso.
     pub girdle: Attitude,
+    /// The turn of each shoulder blade forward about its joint with the
+    /// breastbone, in radians. A negative angle draws the shoulders back.
+    pub protraction: f64,
     /// Relative to the torso.
     pub neck: Attitude,
     /// Relative to the torso.
@@ -136,6 +139,7 @@ impl BodyPose {
             pelvis: self.pelvis.finite_or(fallback.pelvis),
             torso: self.torso.finite_or(fallback.torso),
             girdle: self.girdle.finite_or(fallback.girdle),
+            protraction: finite(self.protraction, fallback.protraction),
             neck: self.neck.finite_or(fallback.neck),
             head: self.head.finite_or(fallback.head),
             feet: [
@@ -146,18 +150,38 @@ impl BodyPose {
     }
 }
 
-/// The RowErg trunk pitch at the catch.
-pub(crate) const ROW_BODY_PITCH_CATCH: f64 = 0.56;
-/// The RowErg trunk pitch at the finish.
-pub(crate) const ROW_BODY_PITCH_FINISH: f64 = -0.3;
+/// The RowErg chest pitch at the catch. The trunk, from the hips to the neck,
+/// then leans 28 degrees to the stern. Kleshnev measured 24.5 ± 4.5 degrees
+/// in the world's best rowers (`docs/hero-fit.md`).
+pub(crate) const ROW_BODY_PITCH_CATCH: f64 = 0.98;
+/// The RowErg chest pitch at the finish. The trunk then leans 30 degrees to
+/// the bow. Kleshnev measured 26.3 ± 4.4 degrees.
+pub(crate) const ROW_BODY_PITCH_FINISH: f64 = -0.33;
+/// The turn of the shoulder blades at the catch: the shoulders reach forward.
+pub(crate) const ROW_PROTRACTION_CATCH: f64 = 0.55;
+/// The turn of the shoulder blades at the finish: the shoulders are back.
+pub(crate) const ROW_PROTRACTION_FINISH: f64 = -0.45;
+/// The seat of the RowErg at the catch (m along the boat). The shins are
+/// vertical and the knees flex 134 degrees. Kleshnev measured 135 degrees in
+/// race winners (a knee angle of 45 degrees).
+pub const ROW_SEAT_CATCH: f64 = 0.357;
+/// The travel of the RowErg seat (m). The finish is at the same place as the
+/// straight legs give.
+pub const ROW_SEAT_TRAVEL: f64 = 0.535;
 /// The RowErg pelvis pitch at the catch.
 pub(crate) const ROW_PELVIS_PITCH_CATCH: f64 = 0.07;
 /// The RowErg pelvis pitch at the finish.
-pub(crate) const ROW_PELVIS_PITCH_FINISH: f64 = -0.105;
-/// The RowErg shoe pitch at the catch, toes up.
-pub(crate) const ROW_SHOE_PITCH_CATCH: f64 = -35.0 * std::f64::consts::PI / 180.0;
+pub(crate) const ROW_PELVIS_PITCH_FINISH: f64 = -0.66;
+/// The RowErg shoe pitch at the catch, toes up. The heels leave their cups,
+/// because the ankle cannot bend 42 degrees.
+pub(crate) const ROW_SHOE_PITCH_CATCH: f64 = -25.0 * std::f64::consts::PI / 180.0;
 /// The RowErg shoe pitch at the finish.
-pub(crate) const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180.0;
+pub const ROW_SHOE_PITCH_FINISH: f64 = -42.0 * std::f64::consts::PI / 180.0;
+/// The preferred oar sweep at the catch. It selects the branch of the yaw
+/// solve, and it is the sweep if there is no solver.
+const ROW_SWEEP_CATCH: f64 = 1.08;
+/// The preferred oar sweep at the finish.
+const ROW_SWEEP_FINISH: f64 = -0.74;
 /// The BikeErg spine lean.
 pub(crate) const BIKE_AERO_SPINE_LEAN: f64 = 0.8;
 /// The BikeErg head pitch that keeps the gaze forward.
@@ -176,9 +200,12 @@ fn rower_body(swing: f64, set: f64, bob: f64, legs: f64) -> BodyPose {
                 + lead,
         ),
         torso: Attitude::pitch(pitch + lead),
-        girdle: Attitude::pitch(set * 0.07),
-        neck: Attitude::pitch(-pitch * 0.08),
-        head: Attitude::pitch(-pitch * 0.32 - 0.02 + bob * 0.12),
+        girdle: Attitude::LEVEL,
+        protraction: ROW_PROTRACTION_CATCH + set * (ROW_PROTRACTION_FINISH - ROW_PROTRACTION_CATCH),
+        // The head stays nearly level while the trunk swings: the rower looks
+        // along the boat.
+        neck: Attitude::pitch(-pitch * 0.35),
+        head: Attitude::pitch(-pitch * 0.75 - 0.02 + bob * 0.12),
         feet: [Attitude::pitch(shoe); 2],
     }
 }
@@ -219,6 +246,7 @@ fn bike_body(c: BikeBodyChannels) -> BodyPose {
             yaw: c.load_shift * 0.024,
             roll: c.shoulder_counter_rotation * 0.7,
         },
+        protraction: 0.0,
         neck: Attitude::LEVEL,
         head: Attitude {
             pitch: BIKE_HEAD_GAZE_COMPENSATION - c.spine_lean * 0.78,
@@ -239,7 +267,8 @@ pub struct RowerRigPose {
     /// The height of the moving rower group above its rest, in metres.
     /// Always 0, to keep the carriage wheels on the slide rails.
     pub seat_y: f64,
-    /// The Z of the moving rower group: +0.26 at the catch, −0.44 m of travel.
+    /// The Z of the moving rower group: [`ROW_SEAT_CATCH`] at the catch, then
+    /// [`ROW_SEAT_TRAVEL`] to the bow.
     pub seat_z: f64,
     /// The handle height.
     pub handle_y: f64,
@@ -249,9 +278,8 @@ pub struct RowerRigPose {
     pub handle_rot_x: f64,
     /// The oar sweep angle. Positive is to the bow.
     pub oar_sweep: f64,
-    /// The oar pitch about its own z, in radians. [`rower_oar_roll`]
-    /// converts `blade_water · 0.28 + arm_draw · 0.04` (−0.06 at rest) for
-    /// [`crate::replay::row_equipment::OARLOCK`].
+    /// The oar pitch about its own z, in radians: [`rower_oar_roll`] of the
+    /// `blade_water` channel.
     pub oar_feather: f64,
     /// The `blade_feather` channel, 0..1.
     pub blade_feather: f64,
@@ -341,7 +369,7 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
     let arms = unit(graph.body.arm_draw.value);
     let feather = unit(graph.contacts.blade_feather.value);
 
-    // The seat starts at z +0.26 at the catch, nearest to the feet. The oar
+    // The seat is nearest to the feet at the catch. The oar
     // sweep follows `arm_draw`, not `handle_travel`: during the leg drive the
     // handle is almost stationary.
     let pelvis_travel = unit(graph.body.pelvis_travel.value);
@@ -349,9 +377,9 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
     let handle = unit(graph.body.handle_travel.value);
     let draw = unit(graph.body.arm_draw.value);
     let blade_water = unit(graph.contacts.blade_water.value);
-    let seat_z = 0.26 + pelvis_travel * -0.44;
-    let oar_sweep = 0.68 + draw * (-0.8 - 0.68);
-    let oar_feather = blade_water * 0.28 + draw * 0.04;
+    let seat_z = ROW_SEAT_CATCH - pelvis_travel * ROW_SEAT_TRAVEL;
+    let oar_sweep = ROW_SWEEP_CATCH + draw * (ROW_SWEEP_FINISH - ROW_SWEEP_CATCH);
+    let oar_feather = rower_oar_roll(blade_water);
 
     // The scene does not use the joint outputs below. It poses the athlete
     // from the body pose and the contact targets (ADR 0022).
@@ -398,7 +426,7 @@ fn solve_rower(pose: &StrokePose) -> RowerRigPose {
         handle_z: finite(handle_z, 0.58),
         handle_rot_x: finite(handle_rot_x, 0.0),
         oar_sweep: finite(oar_sweep, 0.0),
-        oar_feather: rower_oar_roll(finite(oar_feather, -0.06)),
+        oar_feather: finite(oar_feather, rower_oar_roll(0.0)),
         blade_feather: feather,
         arm_draw: draw,
     }
@@ -474,6 +502,7 @@ const ROWER_UPRIGHT: BodyPose = BodyPose {
     pelvis: Attitude::LEVEL,
     torso: Attitude::LEVEL,
     girdle: Attitude::LEVEL,
+    protraction: 0.0,
     neck: Attitude::LEVEL,
     head: Attitude::LEVEL,
     feet: [Attitude::pitch(0.5 * (ROW_SHOE_PITCH_CATCH + ROW_SHOE_PITCH_FINISH)); 2],
@@ -492,7 +521,7 @@ pub fn reduced_pose(sport: Sport) -> SportRigPose {
             handle_z: 0.58,
             handle_rot_x: 0.0,
             oar_sweep: 0.0,
-            oar_feather: rower_oar_roll(-0.06),
+            oar_feather: rower_oar_roll(0.0),
             blade_feather: 0.0,
             arm_draw: 0.0,
         }),
@@ -574,7 +603,11 @@ mod tests {
                 panic!("sport mismatch");
             };
             assert_joints_bounded(&rig.joints);
-            assert!((-0.18..=0.26).contains(&rig.seat_z), "seat {}", rig.seat_z);
+            assert!(
+                (ROW_SEAT_CATCH - ROW_SEAT_TRAVEL - 1e-9..=ROW_SEAT_CATCH).contains(&rig.seat_z),
+                "seat {}",
+                rig.seat_z
+            );
             assert!(
                 (0.57..=0.65).contains(&rig.handle_y),
                 "handle y {}",
@@ -587,18 +620,14 @@ mod tests {
             );
             assert!((0.0..=0.20).contains(&rig.handle_rot_x));
             assert!(
-                (-0.8..=0.68).contains(&rig.oar_sweep),
+                (ROW_SWEEP_FINISH..=ROW_SWEEP_CATCH).contains(&rig.oar_sweep),
                 "sweep {}",
                 rig.oar_sweep
             );
-            assert!((rower_oar_roll(0.0)..=rower_oar_roll(0.32)).contains(&rig.oar_feather));
+            assert!((rower_oar_roll(0.0)..=rower_oar_roll(1.0)).contains(&rig.oar_feather));
             assert!((0.0..=1.0).contains(&rig.blade_feather));
             let graph = sample_rower_motion_graph(&pose);
-            // The roll uses `arm_draw`, not `handle_travel`.
-            let expected_feather = rower_oar_roll(
-                unit(graph.contacts.blade_water.value) * 0.28
-                    + unit(graph.body.arm_draw.value) * 0.04,
-            );
+            let expected_feather = rower_oar_roll(graph.contacts.blade_water.value);
             assert!((rig.oar_feather - expected_feather).abs() < 1e-12);
             assert!((-0.28..=0.18).contains(&rig.joints.torso_lean));
             // The knee and hip flexion have the ratio 0.82 : 0.48.
@@ -618,9 +647,9 @@ mod tests {
         let SportRigPose::Rower(rig) = solve_rig_pose(Sport::Rower, &catch, 0.0, false) else {
             panic!("sport mismatch");
         };
-        assert!((rig.seat_z - 0.26).abs() < 1e-9, "seat {}", rig.seat_z);
+        assert!((rig.seat_z - 0.357).abs() < 1e-9, "seat {}", rig.seat_z);
         assert!(
-            (rig.oar_sweep - 0.68).abs() < 1e-9,
+            (rig.oar_sweep - 1.08).abs() < 1e-9,
             "sweep {}",
             rig.oar_sweep
         );
@@ -689,7 +718,7 @@ mod tests {
             SportRigPose::Rower(rig) => {
                 assert_eq!(rig.joints, AthleteJointPose::NEUTRAL);
                 assert_eq!((rig.seat_z, rig.handle_y, rig.handle_z), (-0.1, 0.72, 0.58));
-                assert_eq!(rig.oar_feather, rower_oar_roll(-0.06));
+                assert_eq!(rig.oar_feather, rower_oar_roll(0.0));
             }
             _ => panic!("sport mismatch"),
         }
@@ -723,30 +752,30 @@ mod tests {
     }
 
     /// Expected values:
-    /// - Catch (channels 0): neck −0.08·0.56 = −0.0448, head
-    ///   −0.32·0.56 − 0.02 = −0.1992, shoes −35°.
-    /// - Finish (channels 1): neck 0.024, head 0.096 − 0.02 + 0.12 = 0.196,
+    /// - Catch (channels 0): neck −0.35·0.98 = −0.343, head
+    ///   −0.75·0.98 − 0.02 = −0.755, shoes −25°.
+    /// - Finish (channels 1): neck 0.1155, head 0.2475 − 0.02 + 0.12 = 0.3475,
     ///   shoes −42°.
     #[test]
     fn the_rower_trunk_swings_from_the_catch_to_the_finish() {
         let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-12, "{a} against {b}");
         let catch = rower_body(0.0, 0.0, 0.0, 0.0);
         close(catch.pelvis.pitch, 0.07);
-        close(catch.torso.pitch, 0.56);
-        close(catch.girdle.pitch, 0.0);
-        close(catch.neck.pitch, -0.0448);
-        close(catch.head.pitch, -0.1992);
-        close(catch.feet[0].pitch, (-35.0f64).to_radians());
+        close(catch.torso.pitch, 0.98);
+        close(catch.protraction, 0.55);
+        close(catch.neck.pitch, -0.343);
+        close(catch.head.pitch, -0.755);
+        close(catch.feet[0].pitch, (-25.0f64).to_radians());
         let finish = rower_body(1.0, 1.0, 1.0, 1.0);
-        close(finish.pelvis.pitch, -0.105);
-        close(finish.torso.pitch, -0.3);
-        close(finish.girdle.pitch, 0.07);
-        close(finish.neck.pitch, 0.024);
-        close(finish.head.pitch, 0.196);
+        close(finish.pelvis.pitch, -0.66);
+        close(finish.torso.pitch, -0.33);
+        close(finish.protraction, -0.45);
+        close(finish.neck.pitch, 0.1155);
+        close(finish.head.pitch, 0.3475);
         close(finish.feet[1].pitch, (-42.0f64).to_radians());
         // The lead is 0.025 of `(set − swing)`.
         let leading = rower_body(0.0, 1.0, 0.0, 0.0);
-        close(leading.torso.pitch, 0.56 + 0.025);
+        close(leading.torso.pitch, 0.98 + 0.025);
         close(leading.pelvis.pitch, 0.07 + 0.025);
     }
 

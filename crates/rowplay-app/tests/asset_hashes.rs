@@ -245,6 +245,7 @@ const AUTHORED: &[&str] = &[
     "authored/rowing-dressing.glb",
     "authored/rowing-environment.blend",
     "authored/rowing-environment.glb",
+    "authored/rowing-shell.blend",
     "authored/rowing-shell.glb",
     "authored/ski-bough.png",
     "authored/ski-dressing.blend",
@@ -295,7 +296,7 @@ fn authored_assets_match_manifest_and_budgets() {
     // (`rowing_shell::validate_rowing_shell`).
     let shell = &manifest["shell"];
     assert_eq!(shell["budget"].as_u64(), Some(60_000));
-    assert!(shell["triangles"]["rendered"].as_u64().unwrap() <= 60_000);
+    assert!(shell["triangles"]["total"].as_u64().unwrap() <= 60_000);
     // The three leaves of one pole and one ski (`ski_pole::validate_ski_pole`).
     let pole = &manifest["skiPole"];
     assert_eq!(pole["budget"].as_u64(), Some(2_000));

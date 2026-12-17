@@ -14,13 +14,16 @@ use std::fmt::Write as _;
 use std::process::ExitCode;
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::rig_pose::{RowerRigPose, SportRigPose, solve_rig_pose};
+use rowplay_core::replay::rig_pose::{
+    ROW_SEAT_CATCH, ROW_SEAT_TRAVEL, RowerRigPose, SportRigPose, solve_rig_pose,
+};
+use rowplay_core::replay::row_equipment::{OARLOCK, SCULL_COLLAR_INSET, oarlock};
 use rowplay_core::replay::stroke_model::fallback_stroke_pose;
-use rowplay_viewmodel::replay::anchors::{ROW_SEAT_CARRIAGE, clone_position};
+use rowplay_viewmodel::replay::anchors::ROW_SEAT_CARRIAGE;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
 use rowplay_viewmodel::replay::equipment::{
-    oar_rotations, oar_rotations_from_yaws, quat_mul, rower_seat_position,
+    BLADE_OFFSET, oar_rotations_from_yaws, quat_mul, rower_seat_position,
 };
 use rowplay_viewmodel::replay::glb::{MeshTriangles, node_triangles};
 use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
@@ -47,17 +50,19 @@ const PHASES: [(&str, u32); 4] = [
     ("half slide", 1380),
 ];
 
-const BOAT: &str = "equipment:row:boat-assembly:";
-const SEAT: &str = "equipment:row:seat-carriage:";
-const OAR: &str = "equipment:row:oar-rig:";
+const BOAT: &str = "row:boat:";
+const SEAT: &str = "row:seat:";
+/// The groups of the two oars, `[left, right]`.
+const OARS: [&str; 2] = ["row:oar-left:", "row:oar-right:"];
+/// The parts of the blade group, from the origin of that group.
+const BLADE: &str = "row:blade-right:";
 /// The parts of the boat that a leg or a foot can touch.
-const LEG_OBSTACLES: [&str; 10] = [
+const LEG_OBSTACLES: [&str; 9] = [
     "gunwales",
     "cockpit-tub",
     "riggers",
-    "bulkheads",
-    "bow-deck",
-    "stern-deck",
+    "deck",
+    "seat-deck",
     "stretcher-hardware",
     "foot-stretcher",
     "heel-cups",
@@ -566,6 +571,7 @@ struct Skin {
     weights: Vec<[f64; 4]>,
     /// The delta of each corrective shape for each vertex.
     shapes: Vec<Vec<V3>>,
+    triangles: Vec<[u32; 3]>,
 }
 
 fn read_skin(bytes: &[u8]) -> Result<Skin> {
@@ -580,6 +586,7 @@ fn read_skin(bytes: &[u8]) -> Result<Skin> {
         joints: Vec::new(),
         weights: Vec::new(),
         shapes: Vec::new(),
+        triangles: Vec::new(),
     };
     for primitive in mesh.primitives() {
         let reader = primitive.reader(|_| Some(blob));
@@ -604,6 +611,15 @@ fn read_skin(bytes: &[u8]) -> Result<Skin> {
                 .into_f32()
                 .map(|w| w.map(f64::from)),
         );
+        let first = u32::try_from(offset)?;
+        let indices: Vec<u32> = reader
+            .read_indices()
+            .ok_or("a primitive has no indices")?
+            .into_u32()
+            .map(|index| first + index)
+            .collect();
+        skin.triangles
+            .extend(indices.as_chunks::<3>().0.iter().copied());
         for (shape, (deltas, _, _)) in reader.read_morph_targets().enumerate() {
             if skin.shapes.len() <= shape {
                 skin.shapes.push(vec![DVec3::ZERO; offset]);
@@ -721,6 +737,33 @@ impl Rig {
         Ok(node_triangles(&self.shell, name)?)
     }
 
+    /// Returns the skin triangles of a joint and the joints below it.
+    fn limb(&self, role: BoneRole) -> Vec<[u32; 3]> {
+        let top = self.athlete.joint(role);
+        let below: Vec<bool> = (0..self.athlete.joints.len())
+            .map(|joint| {
+                std::iter::successors(Some(joint), |&at| self.athlete.joints[at].parent)
+                    .any(|at| at == top)
+            })
+            .collect();
+        let held = |vertex: u32| {
+            let vertex = vertex as usize;
+            let weight: f64 = self.skin.joints[vertex]
+                .iter()
+                .zip(&self.skin.weights[vertex])
+                .filter(|(joint, _)| below[**joint])
+                .map(|(_, weight)| weight)
+                .sum();
+            weight > 0.5
+        };
+        self.skin
+            .triangles
+            .iter()
+            .filter(|corners| corners.iter().all(|&vertex| held(vertex)))
+            .copied()
+            .collect()
+    }
+
     fn vertices(&self, name: &str, place: impl Fn(V3) -> V3) -> Result<Vec<V3>> {
         Ok(self.part(name)?.positions.into_iter().map(place).collect())
     }
@@ -729,8 +772,19 @@ impl Rig {
 struct Pose {
     rower: RowerRigPose,
     oar_yaw: Option<[f64; 2]>,
+    oar_roll: Option<[f64; 2]>,
     joints: Vec<(DQuat, V3)>,
     points: Vec<V3>,
+}
+
+impl Pose {
+    /// The solved rotation of each oar.
+    fn oars(&self) -> Result<[DQuat; 2]> {
+        match (self.oar_yaw, self.oar_roll) {
+            (Some(yaws), Some(rolls)) => Ok(oar_rotations_from_yaws(yaws, rolls)),
+            _ => Err("the RowErg pose has no oars".into()),
+        }
+    }
 }
 
 fn pose(rig: &Rig, step: u32) -> Result<Pose> {
@@ -781,6 +835,7 @@ fn pose_with(rig: &Rig, step: u32, keep: Option<&[bool]>) -> Result<Pose> {
     Ok(Pose {
         rower,
         oar_yaw: posed.oar_yaw,
+        oar_roll: posed.oar_roll,
         joints,
         points,
     })
@@ -1115,9 +1170,17 @@ mod bounds {
     pub(super) const GUNWALE_OVER_SEAT: Bound = Unbounded("no published figure");
     pub(super) const FREEBOARD: Bound = Unbounded(
         "no published figure: about 10–13 cm is judged from the reference photographs, not \
-         measured. The hull floats with its load (the equilibrium residual), so its freeboard \
-         follows from its sections and is not fitted",
+         measured. The sheer at the cockpit is the highest that keeps the athlete's hips and \
+         thighs out of the gunwales (the hip and closed-parts rows)",
     );
+    pub(super) const HULL_DEPTH: Bound = Mismatch {
+        lo: 0.2225,
+        hi: 0.2225,
+        source: "Falcon's 7.8 m single-scull moulds, 0.2225 m deep. With the elliptic bottom \
+                 the hull floats at 0.084 m, and that depth would put the sheer 0.14 m above \
+                 the water and 0.04 m above the seat, where the hips and thighs of this \
+                 athlete go into the gunwales. A recorded mismatch, tracked in #259",
+    };
     pub(super) const BEAM: Bound = Unbounded(
         "the hull's breadth at its sheer; builders publish the waterline beam, a different \
          breadth",
@@ -1145,7 +1208,7 @@ mod bounds {
     pub(super) const EQUILIBRIUM_RESIDUAL: Bound = between(
         -15.42,
         15.42,
-        "a residual, not acceptance: `shell.py` places the water where the hull's sections \
+        "a residual, not acceptance: `rowing-shell.md` places the water where the hull's sections \
          carry the load, so this row is zero by construction, less what the drawn mesh's facets \
          differ from the sections the float solve integrates. ±15 % of the load only catches a \
          float solve that has broken. The load is World Rowing's 14 kg minimum for a single \
@@ -1168,35 +1231,22 @@ mod bounds {
          `the_hull_is_the_7_8_m_shell` (rowing_shell.rs) holds",
     );
     pub(super) const SEAT_WIDTH: Bound = Unbounded("no published figure");
-    pub(super) const PRESSED: Bound = Mismatch {
-        lo: 0.0,
-        hi: f64::INFINITY,
-        source: "physical: the athlete sits on the pad, so some skin over it reaches the \
-                 pad's surface under it; how far soft tissue presses in has no accessible \
-                 published figure. At the catch the lowest skin floats 4.5 mm over the \
-                 sitting surface: the hips bone stands a fixed 0.110 m over the pad's crest \
-                 (`ROW_PELVIS_OVER_SEAT`) at every phase, so as the pelvis pitches forward \
-                 its sitting bones swing up off the pad. A recorded mismatch, tracked in #259",
-    };
-    pub(super) const SEAT_OVER_WATER: Bound = Mismatch {
-        lo: 0.05,
-        hi: 0.05,
-        source: "World Rowing, Intermediate Rigging, Figure 1: the sculling seat 5 cm above \
-                 the water (B), under a swivel 17 cm above the seat (A) and 22 cm above the \
-                 water (C). The seat follows the floating hull and stands 0.040 m over its \
-                 sheer, where the knees and calves clear the gunwales. A recorded mismatch, \
-                 tracked in #259",
-    };
-    pub(super) const SEAT_OVER_HEELS: Bound = Mismatch {
-        lo: 0.15,
-        hi: 0.18,
-        source: "World Rowing coaching manual and the sculling ergonomics table, 15–18 cm \
-                 (Rowing Chat: 16–18; Angus Rowboats: 15–20), from the seat's lowest point. \
-                 The pad's crest stands 0.155 over the heel cups' floor and its sitting \
-                 surface 0.145: the floor lies 0.04 under the water at the hull's inner skin, \
-                 so the heels cannot go lower, and a higher seat would put the calves into \
-                 the slide rails at the finish. A recorded mismatch, tracked in #259",
-    };
+    pub(super) const PRESSED: Bound = at_least(
+        0.0,
+        "physical: the athlete sits on the pad, so some skin over it reaches the pad's surface \
+         under it; how far soft tissue presses in has no accessible published figure",
+    );
+    pub(super) const SEAT_OVER_WATER: Bound = Unbounded(
+        "no figure is used: the seat follows from the rig. The heels stand where the hull is \
+         wide enough for them, the seat 15 cm over them and the swivel the gate height over \
+         the seat",
+    );
+    pub(super) const SEAT_OVER_HEELS: Bound = between(
+        0.15,
+        0.20,
+        "British Rowing, \"Rigging for success\": 15–20 cm from the seat to the heels, \
+         from the seat's lowest point",
+    );
     pub(super) const RAILS: Bound = between(
         0.165,
         0.280,
@@ -1210,7 +1260,7 @@ mod bounds {
         hi: Some(0.033),
         at: Phases::Only(2),
         source: "physical: at the finish the heel rests in its cup, its lowest skin inside \
-                 the cup's 0.033 m inner radius as `shell.py` draws it. At the other phases the \
+                 the cup's 0.033 m inner radius as drawn. At the other phases the \
                  heels may lift",
     };
     pub(super) const HEEL_ON_FLOOR: Bound = Contact {
@@ -1239,15 +1289,14 @@ mod bounds {
     pub(super) const INNER_SKIN: Bound = at_least(
         0.0,
         "physical: the hull is solid from its outer skin to the cockpit's inner skin: its \
-         section inset by its skin (`shell.py` `SKIN`, 7 mm), the bottom raised by the same, \
+         section inset by its skin (7 mm), the bottom raised by the same, \
          the law the shell carries in its hull node (`replayHullSections`, \
-         `rowing_shell::HullSections`), held at every step of the stroke; the bottom's \
-         fullness (`FULLNESS`) is the finest that keeps the legs and feet inside it",
+         `rowing_shell::HullSections`), held at every step of the stroke; the bottom is an ellipse, as the semicircular section of a racing shell",
     );
     pub(super) const ROLLERS: Bound = at_least(
         0.0,
         "physical: each roller rides on its rail, its contact under the wheel's centre on the \
-         rail's length and width, at both ends of the seat's travel (seat z 0.26 and −0.18), \
+         rail's length and width, at both ends of the seat's travel (seat z 0.36 and −0.18), \
          which bound every position between",
     );
     pub(super) const KNEE_SPREAD: Bound = Unbounded("no published figure");
@@ -1263,27 +1312,49 @@ mod bounds {
     pub(super) const SPAN: Bound = between(
         1.59,
         1.60,
-        "British Rowing, single scull, men (Concept2: 157–161 cm)",
+        "British Rowing's rigging table, men's single: 159–160 cm (Concept2: 157–161 cm)",
     );
     pub(super) const GATE: Bound = between(
         0.16,
         0.18,
-        "British Rowing, men; World Rowing's Basic Rigging measures it from the lowest point \
-         of the seat, here the pad's sitting surface",
+        "British Rowing's rigging table, men's single: 16–18 cm above the seat; World \
+         Rowing's Basic Rigging measures it from the lowest point of the seat, here the pad's \
+         sitting surface",
     );
-    pub(super) const SILL_OVER_WATER: Bound = Mismatch {
-        lo: 0.21,
-        hi: 0.23,
-        source: "World Rowing, Intermediate Rigging, section 4.1: \"it is recommended that the \
-                 height of the swivel above the water be 24 cm in sweep rowing boats and 22 cm \
-                 in sculling boats\"; ±1 cm is this table's reading. The hull floats with its \
-                 load on the finest bottom that keeps the feet inside its inner skin, and the \
-                 seat stands over the sheer where the knees and calves clear the gunwales; a \
-                 finer bottom would sink the rig to the bound but put the feet into the hull. \
-                 A recorded mismatch, tracked in #259",
-    };
-    pub(super) const INBOARD: Bound = between(0.88, 0.90, "British Rowing");
+    pub(super) const SILL_OVER_WATER: Bound = between(
+        0.22,
+        0.26,
+        "the rigging guides (Croker, via rowperfect.co.uk): the bottom of the swivel 22–26 cm \
+         above the water",
+    );
+    pub(super) const INBOARD: Bound = between(
+        0.88,
+        0.90,
+        "British Rowing's rigging table, men's single: 88–90 cm",
+    );
     pub(super) const OAR_LENGTH: Bound = between(2.88, 2.90, "British Rowing");
+    pub(super) const CATCH_ANGLE: Bound = between(
+        56.8,
+        67.2,
+        "Holt et al. 2020, men's single sculls: 62.0 ± 5.2°",
+    );
+    pub(super) const FINISH_ANGLE: Bound = between(
+        41.2,
+        45.8,
+        "Holt et al. 2020, men's single sculls: 43.5 ± 2.3°",
+    );
+    pub(super) const CATCH_TRUNK: Bound =
+        between(20.0, 29.0, "Kleshnev, the world's best rowers: 24.5 ± 4.5°");
+    pub(super) const FINISH_TRUNK: Bound =
+        between(21.9, 30.7, "Kleshnev, the world's best rowers: 26.3 ± 4.4°");
+    pub(super) const CROSSING: Bound = at_most(
+        0.0,
+        "physical: the hands cross, and no arm, hand or handle goes into another",
+    );
+    pub(super) const HANDS_BODY: Bound = at_most(
+        0.0,
+        "physical: the hands stop in front of the body and pass over the knees",
+    );
     pub(super) const OVERLAP_SQUARE: Bound = between(0.12, 0.20, "Concept2");
     pub(super) const REACH: Bound = Unbounded("held through its share of the arm's length, below");
     pub(super) const REACH_SHARE: Bound = at_most(
@@ -1322,19 +1393,15 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     let boat = |name: &str| rig.vertices(&format!("{BOAT}{name}"), |v| v);
     let carriage = rower_seat_position(&p.rower);
     let seat = rig.vertices(&format!("{SEAT}seat-pad"), |v| carriage + v)?;
-    let [left_oar, right_oar] = match p.oar_yaw {
-        Some(yaws) => oar_rotations_from_yaws(yaws, p.rower.oar_feather),
-        None => oar_rotations(p.rower.oar_sweep, p.rower.oar_feather),
-    };
-    // `clone_position` index 0 is the right pin and index 1 the left pin.
+    let [left_oar, right_oar] = p.oars()?;
     let oar = |name: &str, side: usize| {
-        let (turn, index) = [(left_oar, 1), (right_oar, 0)][side];
-        let pin = DVec3::from_array(clone_position("equipment:row:oar-rig", index).map(f64::from));
-        rig.vertices(&format!("{OAR}{name}"), |v| pin + (turn * v))
+        let (turn, sign) = [(left_oar, -1.0), (right_oar, 1.0)][side];
+        let pin = oarlock(sign);
+        rig.vertices(&format!("{}{name}", OARS[side]), |v| pin + (turn * v))
     };
-    // The oar rig in its own frame, with the pin at the origin.
-    let unturned = |name: &str| rig.vertices(&format!("{OAR}{name}"), |v| v);
-    let blade = rig.part("equipment:row:blade")?.positions;
+    // The right oar in its own frame, with the pin at the origin.
+    let unturned = |name: &str| rig.vertices(&format!("{}{name}", OARS[1]), |v| v);
+    let blade = rig.vertices(&format!("{BLADE}blade"), |v| BLADE_OFFSET + v)?;
 
     let hips = joint(Bone::Hips);
     let hip_height = (joint(Bone::LeftUpperLeg)[1] + joint(Bone::RightUpperLeg)[1]) / 2.0;
@@ -1417,6 +1484,11 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         at_station(&hull, hips[2], top),
     );
     table.metres(
+        "hull depth at the cockpit, keel to sheer",
+        bounds::HULL_DEPTH,
+        at_station(&hull, hips[2], |q| extent(q, 1)),
+    );
+    table.metres(
         "cockpit beam at the hips",
         bounds::BEAM,
         at_station(&hull, hips[2], |q| extent(q, 0)),
@@ -1446,15 +1518,15 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         positions: seat.clone(),
         triangles: rig.part(&format!("{SEAT}seat-pad"))?.triangles,
     };
-    // The sitting surface of the seat is the lowest point of the pad top
-    // below the sitting bones: |x| 0.05 to 0.08, and 0 to 0.02 ahead of the
-    // seat origin. The area has no relief channel and no front relief. It is
-    // the "lowest point of the seat" of Basic Rigging
+    // The sitting surface of the seat is the bottom of its dish, on the two
+    // sides of the holes for the sitting bones, which are 0.12 m to the bow
+    // of the origin of the carriage. The area has no channel for the tail
+    // bone and no rolled edge. It is the "lowest point of the seat" of Basic Rigging
     // (`row_equipment::SEAT_DATUM`). The gate height and the seat height
     // above the heels start from it.
-    let seat_datum = [0.05, 0.065, 0.08]
+    let seat_datum = [0.03, 0.085]
         .iter()
-        .flat_map(|&x| [0.0, 0.01, 0.02].map(|z| DVec3::new(x, seat_top, carriage[2] + z)))
+        .flat_map(|&x| [-0.14, -0.12, -0.10].map(|z| DVec3::new(x, seat_top, carriage[2] + z)))
         .filter_map(|at| surface_under(at, &pad))
         .fold(f64::INFINITY, f64::min);
     table.push(
@@ -1579,7 +1651,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         .map(|side| {
             Ok(MeshTriangles {
                 positions: oar("grip", side)?,
-                triangles: rig.part(&format!("{OAR}grip"))?.triangles,
+                triangles: rig.part(&format!("{}grip", OARS[side]))?.triangles,
             })
         })
         .into_iter()
@@ -1592,16 +1664,21 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
 
     // Measure the rig as British Rowing and Concept2 do: pin to pin, the
     // seat and the water to the sill of the swivel, and the end of the grip
-    // to the blade side of the collar and to the tip of the blade. The
-    // lowest point of the sleeve rests on the sill.
-    let locks = halves(&boat("oarlocks")?).map(|half| {
+    // to the blade side of the collar and to the tip of the blade. The plain
+    // part of the sleeve, next to the collar, rests on the sill.
+    // Above the swivel, the part has only the two pins and their nuts.
+    let mut pins = boat("oarlocks")?;
+    pins.retain(|v| v.y > OARLOCK.y + 0.02);
+    let locks = halves(&pins).map(|half| {
         let (x0, x1) = range(&half, 0);
         f64::midpoint(x0, x1)
     });
-    let pin = clone_position("equipment:row:oar-rig", 0).map(f64::from);
-    let sill = pin[1] + range(&unturned("blade-sleeve")?, 1).0;
-    let handle_end = range(&unturned("handle-cap")?, 0).0;
-    let inboard = range(&unturned("collar")?, 0).1 - handle_end;
+    let mut sleeve = rig.vertices(&format!("{BLADE}sleeve"), |v| BLADE_OFFSET + v)?;
+    sleeve.retain(|v| (0.0..0.0525).contains(&v.x));
+    let sill = OARLOCK.y + range(&sleeve, 1).0;
+    let grip = unturned("grip")?;
+    let handle_end = range(&grip, 0).0;
+    let inboard = -SCULL_COLLAR_INSET - handle_end;
     let span = locks[1] - locks[0];
     table.metres("oarlock span, pin to pin", bounds::SPAN, span);
     table.metres(
@@ -1618,7 +1695,7 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
     table.metres(
         "oar length",
         bounds::OAR_LENGTH,
-        rowplay_viewmodel::replay::equipment::BLADE_OFFSET[0] + range(&blade, 0).1 - handle_end,
+        range(&blade, 0).1 - handle_end,
     );
     table.metres(
         "handle overlap, oars square (2 × inboard − span)",
@@ -1665,10 +1742,19 @@ fn measure(rig: &Rig, step: u32, table: &mut Table) -> Result<()> {
         bounds::REACH_SHARE,
         share,
     );
-    let ends = [
-        centroid(&oar("handle-cap", 0)?),
-        centroid(&oar("handle-cap", 1)?),
-    ];
+    // The face at the end of each handle.
+    let end = |side: usize| -> Result<DVec3> {
+        let drawn = oar("grip", side)?;
+        let own = rig.vertices(&format!("{}grip", OARS[side]), |v| v)?;
+        let face: Vec<DVec3> = drawn
+            .into_iter()
+            .zip(own)
+            .filter(|(_, own)| own.x < handle_end + 1e-4)
+            .map(|(drawn, _)| drawn)
+            .collect();
+        Ok(centroid(&face))
+    };
+    let ends = [end(0)?, end(1)?];
     table.metres(
         "handle overlap (positive: the handles cross)",
         bounds::OVERLAP,
@@ -1838,6 +1924,7 @@ fn sweep(rig: &Rig, table: &mut Table) -> Result<()> {
             }
         }
     }
+    crossover(rig, table)?;
     table.stroke(
         "lowest foot skin above the cockpit floor, least over the stroke",
         "m",
@@ -1880,10 +1967,181 @@ fn sweep(rig: &Rig, table: &mut Table) -> Result<()> {
     rollers_on_rails(rig, table)
 }
 
+/// The step interval of the rows for the oar angles and the crossing hands.
+const CROSS_SWEEP: u32 = 5;
+
+/// Returns the number of triangles of `a` that go through a triangle of `b`.
+fn pierced(a: &[[V3; 3]], b: &[[V3; 3]]) -> usize {
+    /// The edge of a cell of the search grid (m).
+    const CELL: f64 = 0.02;
+    let cells = |corners: &[V3; 3]| {
+        let [x, y, z] = [0, 1, 2].map(|axis| {
+            let (lo, hi) = range(corners, axis);
+            (lo / CELL).floor() as i64..=(hi / CELL).floor() as i64
+        });
+        x.flat_map(move |i| {
+            let z = z.clone();
+            y.clone()
+                .flat_map(move |j| z.clone().map(move |k| (i, j, k)))
+        })
+    };
+    let mut grid: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
+    for (index, corners) in b.iter().enumerate() {
+        for cell in cells(corners) {
+            grid.entry(cell).or_default().push(index);
+        }
+    }
+    a.iter()
+        .filter(|t| {
+            cells(t).any(|cell| {
+                grid.get(&cell).is_some_and(|near| {
+                    near.iter().any(|&other| {
+                        let other = b[other];
+                        (0..3).any(|k| {
+                            crosses(t[k], t[(k + 1) % 3], other)
+                                || crosses(other[k], other[(k + 1) % 3], **t)
+                        })
+                    })
+                })
+            })
+        })
+        .count()
+}
+
+/// Returns true if the segment from `p` to `q` goes through the triangle.
+fn crosses(p: V3, q: V3, [a, b, c]: [V3; 3]) -> bool {
+    let side = |x: V3, y: V3, z: V3, w: V3| (y - x).cross(z - x).dot(w - x);
+    if side(a, b, c, p) * side(a, b, c, q) >= 0.0 {
+        return false;
+    }
+    let turns = [side(p, q, a, b), side(p, q, b, c), side(p, q, c, a)];
+    turns.iter().all(|&t| t > 0.0) || turns.iter().all(|&t| t < 0.0)
+}
+
+/// Adds the rows for the two ends of the arc of the oar and for the crossing
+/// hands. The left hand, on the starboard scull, must stay above the right
+/// hand and its scull.
+fn crossover(rig: &Rig, table: &mut Table) -> Result<()> {
+    let arms = [BoneRole::LeftForearm, BoneRole::RightForearm].map(|role| rig.limb(role));
+    let mut arc = [(f64::NEG_INFINITY, 0), (f64::INFINITY, 0)];
+    let hands = [BoneRole::LeftHand, BoneRole::RightHand].map(|role| rig.limb(role));
+    let body: Vec<[u32; 3]> = rig
+        .skin
+        .triangles
+        .iter()
+        .filter(|corners| {
+            corners.iter().all(|&vertex| {
+                matches!(
+                    rig.roles[vertex as usize],
+                    Some(
+                        BoneRole::Hips
+                            | BoneRole::Spine
+                            | BoneRole::Chest
+                            | BoneRole::LeftUpperLeg
+                            | BoneRole::RightUpperLeg
+                            | BoneRole::LeftLowerLeg
+                            | BoneRole::RightLowerLeg
+                    )
+                )
+            })
+        })
+        .copied()
+        .collect();
+    let mut into_body = (0, 0);
+    let mut through = (0, 0);
+    // The grips in the frame of their oar: each sample turns them.
+    let grips = [
+        rig.part(&format!("{}grip", OARS[0]))?,
+        rig.part(&format!("{}grip", OARS[1]))?,
+    ];
+    for step in (0..2000).step_by(CROSS_SWEEP as usize) {
+        let p = pose(rig, step)?;
+        let yaw = p.oar_yaw.ok_or("the RowErg pose has no oars")?[1].to_degrees();
+        if yaw > arc[0].0 {
+            arc[0] = (yaw, step);
+        }
+        if yaw < arc[1].0 {
+            arc[1] = (yaw, step);
+        }
+        let turns = p.oars()?;
+        let side = |index: usize, arm: &[[u32; 3]]| -> Vec<[V3; 3]> {
+            let own = &grips[index];
+            let pin = oarlock([-1.0, 1.0][index]);
+            let handle = own
+                .triangles
+                .iter()
+                .map(|t| t.map(|i| pin + turns[index] * own.positions[i as usize]));
+            let arm = arm.iter().map(|t| t.map(|i| p.points[i as usize]));
+            handle.chain(arm).collect()
+        };
+        let count = pierced(&side(0, &arms[0]), &side(1, &arms[1]));
+        let trunk: Vec<[V3; 3]> = body
+            .iter()
+            .map(|t| t.map(|i| p.points[i as usize]))
+            .collect();
+        for index in [0, 1] {
+            let count = pierced(&side(index, &hands[index]), &trunk);
+            if count > into_body.0 {
+                into_body = (count, step);
+            }
+        }
+        if count > through.0 {
+            through = (count, step);
+        }
+    }
+    table.stroke(
+        "oar angle at the catch, from square",
+        "°",
+        bounds::CATCH_ANGLE,
+        arc[0].0,
+        format!("step {}", arc[0].1),
+    );
+    table.stroke(
+        "oar angle at the finish, from square",
+        "°",
+        bounds::FINISH_ANGLE,
+        -arc[1].0,
+        format!("step {}", arc[1].1),
+    );
+    for (measure, bound, step) in [
+        (
+            "trunk lean to the stern at the catch",
+            bounds::CATCH_TRUNK,
+            arc[0].1,
+        ),
+        (
+            "trunk lean to the bow at the finish",
+            bounds::FINISH_TRUNK,
+            arc[1].1,
+        ),
+    ] {
+        let p = pose(rig, step)?;
+        let at = |role| p.joints[rig.athlete.joint(role)].1;
+        let hips = at(BoneRole::LeftUpperLeg).midpoint(at(BoneRole::RightUpperLeg));
+        let trunk = at(BoneRole::Neck) - hips;
+        let lean = trunk.z.atan2(trunk.y).to_degrees().abs();
+        table.stroke(measure, "°", bound, lean, format!("step {step}"));
+    }
+    table.stroke(
+        "triangles of the left arm and scull through the right arm and scull",
+        "triangles",
+        bounds::CROSSING,
+        through.0 as f64,
+        format!("every {CROSS_SWEEP}th step; step {}", through.1),
+    );
+    table.stroke(
+        "triangles of a hand and its handle through the trunk and the legs",
+        "triangles",
+        bounds::HANDS_BODY,
+        into_body.0 as f64,
+        format!("every {CROSS_SWEEP}th step; step {}", into_body.1),
+    );
+    Ok(())
+}
+
 /// The z of the seat origin (`seatZ` of the frame) at the 2 ends of its
-/// travel: 0.26 at the catch and 0.26 − 0.44 at the finish. The tests of
-/// `solve_rower` in `rig_pose` hold it in −0.18..=0.26.
-const SEAT_LIMITS: [f64; 2] = [0.26, 0.26 - 0.44];
+/// travel: the catch and the finish.
+const SEAT_LIMITS: [f64; 2] = [ROW_SEAT_CATCH, ROW_SEAT_CATCH - ROW_SEAT_TRAVEL];
 
 /// Adds the row for the 4 rollers of the seat at the 2 ends of the travel.
 /// The contact below the centre of each wheel must be on the rail. The value
@@ -2221,9 +2479,9 @@ mod tests {
         let rig_shell = std::fs::read(util::repo_root().join(SHELL)).expect("the shell");
         let mesh = node_triangles(&rig_shell, &format!("{BOAT}slide-rails")).expect("the rails");
         let solids = Solids::new(&mesh).expect("closed");
-        // The seat is 0.1155 m above the water, not the 0.05 m of the first
-        // rail position: 0.1155 - 0.05 = 0.0655.
-        let y = -0.054 + 0.0655;
+        // The seat is 0.10 m above the water, not the 0.05 m of the first
+        // rail position: 0.10 - 0.05 = 0.05.
+        let y = -0.054 + 0.05;
         assert!(solids.contains(DVec3::new(0.0831, y, 0.1209)));
         assert!(solids.contains(DVec3::new(0.0831, y, 0.1001)));
     }

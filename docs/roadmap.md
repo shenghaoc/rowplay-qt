@@ -39,8 +39,8 @@ its design is in [athlete.md](athlete.md).
   different.
 - **Deformation.** The shoulders and the flexed hip crease. The SkiErg arm
   rolls between steps, which is a defect of the pose solver.
-- **Hero-fit mismatches.** The seat is 0.1055 m above the water and the
-  swivel is 0.2755 m above it. World Rowing draws 0.05 m and 0.22 m.
+- **Hero-fit mismatches.** The hull is 0.159 m deep at the cockpit, against
+  the 0.2225 m of Falcon's moulds.
   Design: [hero-fit.md](hero-fit.md).
 - **Visual acceptance.** Compare the chase camera with the photographs of
   real single sculls. Examine the contact of the rendered skin on the

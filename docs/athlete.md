@@ -148,11 +148,12 @@ set to get a count.
 The seat carriage and the pelvis move with the same group.
 
 - The carriage is at `ROW_SEAT_CARRIAGE` plus `[0, seat_y, seat_z]`. The
-  top of the seat pad is at `row_equipment::SEAT_TOP`, 0.1155 m above the
+  top of the seat pad is at `row_equipment::SEAT_TOP`, 0.10 m above the
   water at rest.
-- The hips target is 0.110 m above the top of the seat pad
+- The hips target is 0.108 m above the top of the seat pad
   (`ROW_PELVIS_OVER_SEAT`).
-- `seat_z` is 0.26 m minus 0.44 m times the pelvis travel.
+- `seat_z` is `ROW_SEAT_CATCH` (0.357 m) minus `ROW_SEAT_TRAVEL` (0.535 m)
+  times the pelvis travel.
 
 Each sole has a target: the footboard on the RowErg (`geometry::ROW_FOOT`),
 the platform on the SkiErg (`geometry::SKI_FOOT`) and the pedal on the
@@ -214,12 +215,7 @@ The module cites the source of each limit.
 
 The `current` module of the test pins each measured extreme. A value that
 is outside its range is a known defect, and the pin prevents an increase
-that no test shows. These values are outside their ranges:
-
-- RowErg wrist ulnar deviation: 54.82° on 23 steps after the finish.
-- RowErg shoulder internal rotation: 79.92° on steps 799 to 854.
-
-All other pinned angles are in their ranges.
+that no test shows. All pinned angles are in their ranges.
 
 ### Commands
 
@@ -361,8 +357,8 @@ vertex. Three parts of the design decrease the loss of volume at a joint.
   parts and the laws of their values.
 
 The key poses are SkiErg step 310 for the elbow, RowErg step 0 for the
-knee, BikeErg steps 700 (left) and 1,300 (right) for the wrist, and RowErg
-step 760 for the shoulder. At the wrist key, the hand is in the hook of the
+knee, BikeErg steps 700 (left) and 1,300 (right) for the wrist, and a
+RowErg finish on an earlier rig for the shoulder. At the wrist key, the hand is in the hook of the
 drop of the track handlebar.
 
 `tests/athlete_deformation.rs` skins the athlete on the CPU with the frame
@@ -379,8 +375,8 @@ values at the 11 phases of "Skin evidence". It measures the skin that is
 and `print_the_deformation_table` prints the measured values:
 
 - Elbow: thin 13.5 %, stretched 7.5 %, folded 6.5 %.
-- Knee: thin 14.5 %, stretched 8.0 %, folded 10.0 %.
-- Shoulder: thin 14.0 %, stretched 1.5 %, folded 3.5 %.
+- Knee: thin 18.2 %, stretched 8.0 %, folded 10.0 %.
+- Shoulder: thin 15.3 %, stretched 1.5 %, folded 8.3 %.
 - Wrist: thin 8.5 %, stretched 5.5 %, folded 3.5 %.
 
 ### Known limits of the skin
@@ -388,10 +384,12 @@ and `print_the_deformation_table` prints the measured values:
 - The narrower weights give less thin skin and more stretched skin.
 - The crease on the inner side of a flexed elbow or knee counts as folded
   skin. No part of the design removes it.
-- At the RowErg finish the shoulder shape has only 0.41 of its full
-  weight, because the shape was keyed at a different arm position.
-- The knee shape was keyed with the feet apart, but the shoes hold the
-  feet 13 cm apart. Thus the knee limit for thin skin is 14.5 %.
+- The RowErg does not use the shoulder shape, because the shape was keyed at
+  a different arm position. The SkiErg uses 0.68 of it at most.
+- The knee shape was keyed at less flexion than the 134° of the catch. Thus
+  the knee limit for thin skin is 18.2 %.
+- When one hand leads at the crossing, 7.3 % of the skin of that armpit
+  folds.
 - The hips have no corrective shape. A hip that is flexed more than 100°
   has a crease at its front.
 - The forearm has one joint. Thus the skin becomes thin where the forearm
@@ -477,8 +475,7 @@ The upper arm can get twist joints by the same design, for 16 more floats.
 ### Other items
 
 - **RowErg and BikeErg motion.** Pose the two sports from reference strokes
-  and `ArmIk`, as the SkiErg. This item includes the RowErg wrist and
-  shoulder values that are outside their ranges.
+  and `ArmIk`, as the SkiErg.
 - **Clavicle share.** The clavicle takes one third of the arm elevation in
   the SkiErg reference strokes. On the RowErg and the BikeErg it follows
   the trunk only. The same share there changes the law of ADR 0022.
@@ -490,11 +487,11 @@ The upper arm can get twist joints by the same design, for 16 more floats.
   the end digits that are off the grip at one phase.
 - **Skin limits.** Key the shoulder shape and the knee shape again, then
   decrease the knee limit to 13 %. Correct the hip crease.
-- **Pelvis height.** The hips target is a constant 0.110 m above the seat.
-  At the catch the pelvis pitches forward and the skin is 4.5 mm above the
-  seat. The pelvis law must follow the pitch.
-- **Toe joint.** The foot is one rigid segment. At the RowErg catch the
-  toe is 1.4 mm below the plane of the sole.
+- **Pelvis height.** The hips target is a constant 0.108 m above the seat.
+  The skin goes 1.5 mm to 16 mm into the pad. The pelvis law must follow the
+  pitch.
+- **Toe joint.** The foot is one rigid segment. Before the RowErg catch the
+  shoe turns on the ball of the foot and does not bend.
 - **Pole length.** A pole at the FIS limit of 83 % is 37.5 mm shorter. It
   needs new reference strokes.
 - **Final check.** Measure the drawn skin against the drawn equipment in

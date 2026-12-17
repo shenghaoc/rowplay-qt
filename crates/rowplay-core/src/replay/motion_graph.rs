@@ -504,10 +504,11 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
         drive + recovery * 0.58,
     );
     // The draw window is the one rate profile of the arm pull. Do not add
-    // easing to it.
+    // easing to it. In the recovery, the hands go away in 16 % of it, thus
+    // they leave the body before the tap-down lowers them (hero-fit).
     let arms = add2(
         &cruise_ramp(cycle, drive * 0.68, drive * 0.995),
-        &scale(&quintic_ramp(cycle, drive, drive + recovery * 0.3), -1.0),
+        &scale(&quintic_ramp(cycle, drive, drive + recovery * 0.16), -1.0),
     );
     let handle = add3(
         &scale(&legs, 0.42),
@@ -517,13 +518,13 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
     let shoulders = add2(&scale(&torso, 0.45), &scale(&arms, 0.55));
     // The blade stays in the water through the full drive and goes in again
     // late in the recovery. Thus the contact stays C2.
-    let drive_blade_water = pulse(cycle, -drive * 0.1, 0.0, drive, drive + recovery * 0.08);
-    let pre_catch_blade_water = quintic_ramp(cycle, drive + recovery * 0.82, 1.0);
+    let drive_blade_water = pulse(cycle, -drive * 0.1, 0.0, drive, drive + recovery * 0.14);
+    let pre_catch_blade_water = quintic_ramp(cycle, drive + recovery * 0.90, 1.0);
     let blade_water = add2(&drive_blade_water, &pre_catch_blade_water);
     let blade_feather = pulse(
         cycle,
-        drive + recovery * 0.025,
-        drive + recovery * 0.13,
+        drive + recovery * 0.07,
+        drive + recovery * 0.19,
         drive + recovery * 0.75,
         1.0,
     );

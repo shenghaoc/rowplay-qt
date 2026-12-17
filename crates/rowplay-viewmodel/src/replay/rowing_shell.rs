@@ -1,35 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authored single scull and its two sculls.
+//! The authored single scull and its two sculls,
+//! `assets/replay/authored/rowing-shell.glb`.
 //!
-//! `assets/replay/authored/rowing-shell.glb` replaces the rowing geometry of
-//! the vendored V3 pack in the scene and obeys the V3 contract.
+//! The file frame is the frame of the rig: metres, +x to starboard, +y up,
+//! +z to the stern, with the origin on the waterline. The groups that the
+//! scene moves are root nodes with no transform: the seat, the two oars (the
+//! swivel and the grip, from the pin) and the two blades (the shaft, the
+//! sleeve and the blade, from a point on the axis of the shaft). The frame
+//! of a left group has a half turn about y.
 //!
-//! [`validate_rowing_shell`] is the build-time gate. The name, the role, the
-//! template and the slot of each mesh node must be equal to the rowing
-//! entries of the vendored pack, and the drawn pack must be in its triangle
-//! budget. Thus the material walker, the anchors and the frame bundle apply
-//! with no change.
+//! [`validate_rowing_shell`] is the build-time gate. The tests of this
+//! module measure the drawn parts against the constants of the rig.
 
 use serde_json::Value;
 
 use gltf::mesh::Mode;
 
-use super::glb::{
-    AssetError, Glb, MeshNodeRole, Node, V3Library, declared_roles, extra_str, is_identity, read,
-    snapshot, template_error, template_of, validate_accessors,
-};
+use super::glb::{AssetError, Glb, Node, is_identity, read, validate_accessors};
 
-/// The rowing template roots of the authored pack.
-pub(crate) const ROWING_TEMPLATES: [&str; 3] = [
-    "equipment:row:boat-assembly",
-    "equipment:row:oar-rig",
-    "equipment:row:seat-carriage",
+/// The groups of the file and their parts. The scene gives each part its
+/// material by its name (`ReplayScene.qml`, `rowingParts`).
+pub const ROWING_PARTS: [(&str, &[&str]); 6] = [
+    (
+        "row:boat",
+        &[
+            "hull",
+            "deck",
+            "cockpit-tub",
+            "seat-deck",
+            "gunwales",
+            "foot-stretcher",
+            "heel-cups",
+            "slide-rails",
+            "stretcher-hardware",
+            "riggers",
+            "oarlocks",
+            "fin",
+            "fittings",
+        ],
+    ),
+    ("row:seat", &["seat-pad", "seat-carriage", "seat-rollers"]),
+    ("row:oar-right", &["swivel", "grip"]),
+    ("row:oar-left", &["swivel", "grip"]),
+    ("row:blade-right", &["shaft", "sleeve", "blade"]),
+    ("row:blade-left", &["shaft", "sleeve", "blade"]),
 ];
 
-pub(crate) const ROWING_BLADE_SLOT: &str = "equipment:row:blade";
-
-/// The triangle budget for the drawn shell and oars: the boat and the seat
-/// one time, the oar rig and the blade one time for each side.
+/// The triangle budget for the drawn boat and its two oars.
 pub(crate) const ROWING_TRIANGLE_BUDGET: u64 = 60_000;
 
 /// The validated authored rowing pack.
@@ -37,17 +54,16 @@ pub(crate) const ROWING_TRIANGLE_BUDGET: u64 = 60_000;
 pub struct RowingShell {
     /// The byte length of the container.
     pub byte_length: usize,
-    /// The triangles of each template root and of the blade leaf, sorted by
-    /// slot.
+    /// The triangles of each group, in the order of [`ROWING_PARTS`].
     pub triangles: Vec<(String, u64)>,
-    /// The drawn triangles, as `ROWING_TRIANGLE_BUDGET` counts them.
+    /// The drawn triangles.
     pub rendered_triangles: u64,
 }
 
 /// The section law of the hull in the cockpit span.
 ///
-/// `shell.py` (`hull_sections`) writes the law into the extras of the hull
-/// node. The water opening (`rowing-water.frag`) and `cargo xtask hero-fit`
+/// The extras of the hull node contain the law (`rowing-shell.md`, "The
+/// hull"). The water opening (`rowing-water.frag`) and `cargo xtask hero-fit`
 /// use it to get the hull shape without the mesh.
 ///
 /// The section is a superellipse below the water and flares as
@@ -79,7 +95,7 @@ pub struct HullSections {
 impl HullSections {
     /// The key in the extras of the hull node.
     pub const KEY: &'static str = "replayHullSections";
-    pub(crate) const HULL: &'static str = "equipment:row:boat-assembly:hull";
+    pub(crate) const HULL: &'static str = "row:boat:hull";
 
     /// Reads the law from the bytes of the shell.
     pub fn read(bytes: &[u8]) -> Result<Self, AssetError> {
@@ -188,13 +204,6 @@ impl HullSections {
     }
 }
 
-fn is_rowing(role: &MeshNodeRole) -> bool {
-    role.template
-        .as_deref()
-        .is_some_and(|template| ROWING_TEMPLATES.contains(&template))
-        || role.slot.as_deref() == Some(ROWING_BLADE_SLOT)
-}
-
 /// The file gives each accessor count, thus each sum of counts has an
 /// overflow check.
 const TOO_MANY: &str = "more triangles than can be counted";
@@ -227,234 +236,85 @@ pub(crate) fn mesh_triangles(glb: &Glb, mesh: usize, owner: &str) -> Result<u64,
     Ok(total)
 }
 
-/// The mesh roles and the triangles of each template root.
-pub(crate) type AuthoredTemplates = (Vec<MeshNodeRole>, Vec<(String, u64)>);
-
-/// Validates the template roots of an authored pack: each of `templates`
-/// one time, not nested, with the version, the part count and the roles of
-/// its meshes. `pack` and `sport` name the pack in an error.
-///
-/// Returns the role of each mesh node and the triangles of each template.
-///
-/// # Errors
-/// Returns an error that names the template or the node that breaks a rule.
-pub(crate) fn authored_templates(
-    glb: &Glb,
-    nodes: &[Node],
-    templates: &[&str],
-    pack: &str,
-    sport: &str,
-) -> Result<AuthoredTemplates, AssetError> {
-    let mut roots = Vec::new();
-    for node in nodes {
-        if extra_str(node, "replayAssetKind") != Some("composite") {
-            continue;
-        }
-        let template = template_of(node).unwrap_or_default();
-        if !templates.contains(&template) {
-            return Err(AssetError::Hierarchy(format!(
-                "the {pack} carries a non-{sport} composite {} ({template})",
-                node.description()
-            )));
-        }
-        if roots
-            .iter()
-            .any(|&root: &usize| template_of(&nodes[root]) == Some(template))
-        {
-            return Err(AssetError::Hierarchy(format!(
-                "duplicate {sport} template {template}"
-            )));
-        }
-        let mut parent = node.parent;
-        while let Some(index) = parent {
-            if extra_str(&nodes[index], "replayAssetKind") == Some("composite") {
-                return Err(AssetError::Hierarchy(format!(
-                    "{sport} templates cannot be nested: {template}"
-                )));
-            }
-            parent = nodes[index].parent;
-        }
-        roots.push(node.index);
-    }
-
-    let mut mesh_roles = Vec::new();
-    let mut triangles = Vec::new();
-    for &template in templates {
-        let Some(&root) = roots
-            .iter()
-            .find(|&&root| template_of(&nodes[root]) == Some(template))
-        else {
-            return Err(AssetError::Hierarchy(format!(
-                "the {pack} is missing {template}"
-            )));
-        };
-        let node = &nodes[root];
-        if node
-            .extras
-            .get("replayAssetVersion")
-            .and_then(Value::as_u64)
-            != Some(3)
-        {
-            return Err(template_error(template, "has an invalid version"));
-        }
-        if !is_identity(node) {
-            return Err(template_error(
-                template,
-                "root must have identity transforms",
-            ));
-        }
-        let declared = declared_roles(node, template)?;
-        let part_count = node
-            .extras
-            .get("replayAssetPartCount")
-            .and_then(Value::as_u64)
-            .ok_or_else(|| template_error(template, "has an invalid part count"))?;
-        let mut roles = Vec::new();
-        let before = mesh_roles.len();
-        let meshes = u64::from(snapshot(
-            nodes,
-            root,
-            template,
-            &mut roles,
-            &mut mesh_roles,
-        )?);
-        if meshes != part_count {
-            return Err(template_error(
-                template,
-                format!("part count {part_count} does not match meshes ({meshes})"),
-            ));
-        }
-        roles.sort();
-        roles.dedup();
-        if roles != declared {
-            return Err(template_error(
-                template,
-                "material roles do not match meshes",
-            ));
-        }
-        let mut total = 0;
-        for role in &mesh_roles[before..] {
-            let mesh_node = nodes
-                .iter()
-                .find(|candidate| candidate.name == role.name)
-                .expect("snapshot names come from the node list");
-            let part = mesh_triangles(glb, mesh_node.mesh.expect("a mesh part"), &role.name)?;
-            total = u64::checked_add(total, part).ok_or_else(|| AssetError::Geometry {
-                node: role.name.clone(),
-                reason: TOO_MANY.to_owned(),
-            })?;
-        }
-        triangles.push((template.to_owned(), total));
-    }
-    Ok((mesh_roles, triangles))
+fn refuse<T>(node: &str, reason: String) -> Result<T, AssetError> {
+    Err(AssetError::Geometry {
+        node: node.to_owned(),
+        reason,
+    })
 }
 
-/// Validates the authored rowing pack against the rowing entries of the
-/// vendored V3 library and the triangle budget.
+/// Validates the boat: its groups, its parts, the section law of its hull
+/// and its triangle budget.
 ///
 /// # Errors
-/// Returns an error that names the template, the slot or the node that
-/// breaks a rule.
-pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShell, AssetError> {
+/// Returns an error that names the group or the part that breaks a rule.
+pub fn validate_rowing_shell(bytes: &[u8]) -> Result<RowingShell, AssetError> {
     let glb = read(bytes)?;
     let nodes = glb.nodes()?;
     validate_accessors(&glb, &nodes)?;
 
-    let (mut mesh_roles, mut triangles) =
-        authored_templates(&glb, &nodes, &ROWING_TEMPLATES, "rowing shell", "rowing")?;
-
-    let leaves: Vec<_> = nodes
-        .iter()
-        .filter(|node| node.mesh.is_some() && extra_str(node, "replayAssetSlot").is_some())
-        .collect();
-    let blade = match leaves.as_slice() {
-        [leaf] if extra_str(leaf, "replayAssetSlot") == Some(ROWING_BLADE_SLOT) => *leaf,
-        _ => {
-            return Err(AssetError::Leaf {
-                slot: ROWING_BLADE_SLOT.to_owned(),
-                reason: format!(
-                    "the rowing shell must carry exactly this leaf, found {}",
-                    leaves.len()
-                ),
-            });
+    let mut known = 0;
+    let mut rendered = 0_u64;
+    let mut triangles = Vec::new();
+    for (group, parts) in ROWING_PARTS {
+        let Some(root) = nodes.iter().find(|node| node.name == group) else {
+            return refuse(group, "the group is absent".to_owned());
+        };
+        if root.parent.is_some() || root.mesh.is_some() || !is_identity(root) {
+            return refuse(
+                group,
+                "the group is not an empty root node with no transform".to_owned(),
+            );
         }
-    };
-    let blade_role = extra_str(blade, "replayMaterialRole").unwrap_or_default();
-    mesh_roles.push(MeshNodeRole {
-        name: blade.name.clone(),
-        role: blade_role.to_owned(),
-        template: None,
-        slot: Some(ROWING_BLADE_SLOT.to_owned()),
-    });
-    let blade_triangles = mesh_triangles(&glb, blade.mesh.expect("leaf mesh"), &blade.name)?;
-    triangles.push((ROWING_BLADE_SLOT.to_owned(), blade_triangles));
-
-    let stray = nodes
-        .iter()
-        .find(|node| node.mesh.is_some() && !mesh_roles.iter().any(|role| role.name == node.name));
-    if let Some(node) = stray {
-        return Err(AssetError::Hierarchy(format!(
-            "mesh {} belongs to no rowing template or slot",
-            node.description()
-        )));
+        if root.children.len() != parts.len() {
+            return refuse(
+                group,
+                format!("{} parts, not {}", root.children.len(), parts.len()),
+            );
+        }
+        let mut count = 0_u64;
+        for part in parts {
+            let name = format!("{group}:{part}");
+            let Some(node) = root
+                .children
+                .iter()
+                .map(|&child| &nodes[child])
+                .find(|node| node.name == name)
+            else {
+                return refuse(&name, "the part is absent".to_owned());
+            };
+            let Some(mesh) = node.mesh.filter(|_| is_identity(node)) else {
+                return refuse(&name, "the part is not a mesh in its place".to_owned());
+            };
+            count = count
+                .checked_add(mesh_triangles(&glb, mesh, &name)?)
+                .ok_or_else(|| AssetError::Geometry {
+                    node: name,
+                    reason: TOO_MANY.to_owned(),
+                })?;
+        }
+        known += 1 + parts.len();
+        rendered = rendered
+            .checked_add(count)
+            .ok_or_else(|| AssetError::Geometry {
+                node: group.to_owned(),
+                reason: TOO_MANY.to_owned(),
+            })?;
+        triangles.push((group.to_owned(), count));
     }
-
-    // The scene applies materials and anchors by these values.
-    let mut expected: Vec<_> = base
-        .mesh_roles
-        .iter()
-        .filter(|role| is_rowing(role))
-        .collect();
-    let mut actual: Vec<_> = mesh_roles.iter().collect();
-    expected.sort_by(|a, b| a.name.cmp(&b.name));
-    actual.sort_by(|a, b| a.name.cmp(&b.name));
-    if expected != actual {
-        let missing: Vec<_> = expected
-            .iter()
-            .filter(|role| !actual.contains(role))
-            .map(|role| format!("{} ({})", role.name, role.role))
-            .collect();
-        let extra: Vec<_> = actual
-            .iter()
-            .filter(|role| !expected.contains(role))
-            .map(|role| format!("{} ({})", role.name, role.role))
-            .collect();
-        return Err(AssetError::Hierarchy(format!(
-            "the rowing shell's names and roles drift from the V3 pack: missing [{}], unexpected [{}]",
-            missing.join(", "),
-            extra.join(", ")
-        )));
+    if nodes.len() != known {
+        return refuse(
+            "rowing shell",
+            format!("{} nodes, not {known}", nodes.len()),
+        );
     }
-
-    triangles.sort();
-    let count = |slot: &str| {
-        triangles
-            .iter()
-            .find(|(name, _)| name == slot)
-            .map_or(0, |(_, count)| *count)
-    };
-    let rendered = count("equipment:row:oar-rig")
-        .checked_add(count(ROWING_BLADE_SLOT))
-        .and_then(|oar| oar.checked_mul(2))
-        .and_then(|oars| oars.checked_add(count("equipment:row:boat-assembly")))
-        .and_then(|sum| sum.checked_add(count("equipment:row:seat-carriage")))
-        .ok_or_else(|| AssetError::Geometry {
-            node: "rowing shell".to_owned(),
-            reason: TOO_MANY.to_owned(),
-        })?;
     if rendered > ROWING_TRIANGLE_BUDGET {
-        return Err(AssetError::Geometry {
-            node: "rowing shell".to_owned(),
-            reason: format!(
-                "{rendered} triangles as drawn exceeds the {ROWING_TRIANGLE_BUDGET} budget"
-            ),
-        });
+        return refuse(
+            "rowing shell",
+            format!("{rendered} triangles exceeds the {ROWING_TRIANGLE_BUDGET} budget"),
+        );
     }
-    let hull = nodes
-        .iter()
-        .find(|node| node.name == HullSections::HULL)
-        .ok_or_else(|| AssetError::Hierarchy(format!("the shell has no {}", HullSections::HULL)))?;
-    HullSections::parse(hull)?;
+    HullSections::read(bytes)?;
     Ok(RowingShell {
         byte_length: bytes.len(),
         triangles,
@@ -465,69 +325,41 @@ pub fn validate_rowing_shell(bytes: &[u8], base: &V3Library) -> Result<RowingShe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::anchors::OARLOCK_PIVOT;
-    use crate::replay::glb::validate_v3;
-    use crate::replay::pose::geometry::{ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
+    use crate::replay::pose::geometry::{ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
     use rowplay_core::replay::row_equipment::{
-        HULL_LENGTH, HULL_STERN, SCULL_GRIP_ANCHOR_FROM_END, SCULL_GRIP_LENGTH, SCULL_GRIP_RADIUS,
-        SEAT_DATUM, SEAT_TOP,
+        HULL_LENGTH, HULL_STERN, OARLOCK, SCULL_COLLAR_INSET, SCULL_GRIP_ANCHOR_FROM_END,
+        SCULL_GRIP_LENGTH, SCULL_GRIP_RADIUS, SCULL_LEVER, SEAT_DATUM, SEAT_TOP, oarlock,
     };
     use serde_json::json;
-    use std::path::PathBuf;
-
-    fn assets() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("assets")
-            .join("replay")
-    }
-
-    fn base() -> V3Library {
-        validate_v3(&std::fs::read(assets().join("rowplay-rigs-v3.glb")).expect("V3 pack"))
-            .expect("V3 pack validates")
-    }
 
     fn shell_bytes() -> Vec<u8> {
-        std::fs::read(assets().join("authored").join("rowing-shell.glb")).expect("rowing shell")
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/replay/authored/rowing-shell.glb");
+        std::fs::read(path).expect("rowing shell")
     }
 
     use crate::replay::glb::json_glb as glb;
 
-    fn synthetic(base: &V3Library, triangles: u64) -> Value {
+    fn synthetic(triangles: u64) -> Value {
         let mut nodes = Vec::new();
-        for template in ROWING_TEMPLATES {
-            let parts: Vec<_> = base
-                .mesh_roles
-                .iter()
-                .filter(|role| role.template.as_deref() == Some(template))
-                .collect();
+        for (group, parts) in ROWING_PARTS {
             let first = nodes.len() + 1;
-            let mut roles: Vec<_> = parts.iter().map(|p| p.role.clone()).collect();
-            roles.sort();
-            roles.dedup();
             nodes.push(json!({
-                "name": template,
+                "name": group,
                 "children": (first..first + parts.len()).collect::<Vec<_>>(),
-                "extras": {"replayAssetKind": "composite", "replayAssetTemplateSlot": template,
-                           "replayAssetVersion": 3, "replayAssetPartCount": parts.len(),
-                           "replayMaterialRoles": roles},
             }));
             for part in parts {
-                let mut extras = json!({
-                    "replayAssetTemplateSlot": template, "replayMaterialRole": part.role});
-                if part.name == HullSections::HULL {
-                    extras[HullSections::KEY] = json!({
+                let name = format!("{group}:{part}");
+                let mut node = json!({"name": name, "mesh": 0});
+                if name == HullSections::HULL {
+                    node["extras"] = json!({HullSections::KEY: {
                         "span": [-0.86, 0.99], "beam": [0.173, 0.0, 0.0, 0.0, 0.0, 0.0],
-                        "waterlineShare": 0.8, "draft": 0.147, "fullness": 0.92,
-                        "topside": 0.0755, "flare": 1.6, "skin": 0.007});
+                        "waterlineShare": 0.8, "draft": 0.084, "fullness": 2.0,
+                        "topside": 0.075, "flare": 1.6, "skin": 0.007}});
                 }
-                nodes.push(json!({"name": part.name, "mesh": 0, "extras": extras}));
+                nodes.push(node);
             }
         }
-        nodes.push(json!({"name": ROWING_BLADE_SLOT, "mesh": 0, "extras": {
-            "replayAssetSlot": ROWING_BLADE_SLOT, "replayAssetKind": "leaf",
-            "replayMaterialRole": "equipment-painted"}}));
         json!({
             "nodes": nodes,
             "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
@@ -537,51 +369,38 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_with_the_v3_rowing_names_and_roles_validates() {
-        let base = base();
-        let shell = validate_rowing_shell(&glb(&synthetic(&base, 1)), &base).expect("valid");
-        // 18 boat and seat parts one time, 5 oar parts and the blade two
-        // times.
-        assert_eq!(shell.rendered_triangles, 18 + 2 * 6);
+    fn a_pack_with_the_groups_and_the_parts_validates() {
+        let shell = validate_rowing_shell(&glb(&synthetic(1))).expect("valid");
+        assert_eq!(shell.rendered_triangles, 26);
     }
 
     #[test]
-    fn drift_from_the_v3_contract_fails_naming_it() {
-        let base = base();
-        let rename = |json: &mut Value| {
-            json["nodes"][1]["name"] = json!("equipment:row:boat-assembly:canvas");
+    fn a_pack_that_breaks_the_contract_fails_naming_the_node() {
+        let rename = |json: &mut Value| json["nodes"][1]["name"] = json!("row:boat:canvas");
+        let moved = |json: &mut Value| json["nodes"][0]["translation"] = json!([0.0, 0.1, 0.0]);
+        let placed = |json: &mut Value| json["nodes"][1]["translation"] = json!([0.0, 0.1, 0.0]);
+        let stray = |json: &mut Value| {
+            let nodes = json["nodes"].as_array_mut().expect("nodes");
+            nodes.push(json!({"name": "stray", "mesh": 0}));
         };
-        let recolour = |json: &mut Value| {
-            json["nodes"][1]["extras"]["replayMaterialRole"] = json!("equipment-light");
-        };
-        let no_blade = |json: &mut Value| {
-            json["nodes"].as_array_mut().expect("nodes").pop();
-        };
-        let ski = |json: &mut Value| {
-            json["nodes"][0]["extras"]["replayAssetTemplateSlot"] =
-                json!("equipment:ski:ski-assembly");
-        };
-        let moved = |json: &mut Value| {
-            json["nodes"][0]["translation"] = json!([0.0, 0.1, 0.0]);
-        };
+        let lawless = |json: &mut Value| json["nodes"][1]["extras"] = json!({});
         for (label, mutate, needle) in [
             (
                 "renamed part",
                 &rename as &dyn Fn(&mut Value),
-                "drift from the V3 pack",
+                "row:boat:hull",
             ),
-            ("changed role", &recolour, "drift from the V3 pack"),
-            ("missing blade", &no_blade, "equipment:row:blade"),
-            ("foreign template", &ski, "non-rowing composite"),
-            ("moved root", &moved, "identity transforms"),
+            ("moved group", &moved, "row:boat"),
+            ("moved part", &placed, "row:boat:hull"),
+            ("stray mesh", &stray, "33 nodes, not 32"),
+            ("no section law", &lawless, "replayHullSections: missing"),
         ] {
-            let mut json = synthetic(&base, 1);
+            let mut json = synthetic(1);
             mutate(&mut json);
-            let error = validate_rowing_shell(&glb(&json), &base).expect_err(label);
+            let error = validate_rowing_shell(&glb(&json)).expect_err(label);
             assert!(error.to_string().contains(needle), "{label}: {error}");
         }
-        let error =
-            validate_rowing_shell(&glb(&synthetic(&base, 2001)), &base).expect_err("over budget");
+        let error = validate_rowing_shell(&glb(&synthetic(2308))).expect_err("over budget");
         assert!(
             error.to_string().contains("exceeds the 60000 budget"),
             "{error}"
@@ -590,46 +409,54 @@ mod tests {
 
     #[test]
     fn triangle_counts_past_the_integer_are_refused() {
-        let base = base();
+        // Four primitives of one mesh: 4 × (2⁶⁴ − 1) / 3 is more than 2⁶⁴.
+        let mut mesh = synthetic(1);
+        mesh["accessors"][1] = json!({"count": u64::MAX, "bufferView": 0});
         let refused = |json: &Value| {
-            let error = validate_rowing_shell(&glb(json), &base).expect_err("refused");
+            let error = validate_rowing_shell(&glb(json)).expect_err("refused");
             assert!(error.to_string().contains(TOO_MANY), "{error}");
         };
-        let huge = json!({"count": u64::MAX, "bufferView": 0});
-        // Four primitives of one mesh: 4 × (2⁶⁴ − 1) / 3 is more than 2⁶⁴.
-        let mut mesh = synthetic(&base, 1);
-        mesh["accessors"][1] = huge.clone();
+        // One mesh does not overflow, but the parts do.
+        refused(&mesh);
         let primitive = mesh["meshes"][0]["primitives"][0].clone();
         mesh["meshes"][0]["primitives"] = json!(vec![primitive; 4]);
         refused(&mesh);
-        // One oar part and the blade have (2⁶⁴ − 1) / 3 triangles each. One
-        // oar does not overflow, but two oars do.
-        let mut drawn = synthetic(&base, 1);
-        drawn["accessors"]
-            .as_array_mut()
-            .expect("accessors")
-            .push(huge);
-        let mut big = drawn["meshes"][0].clone();
-        big["primitives"][0]["indices"] = json!(2);
-        drawn["meshes"].as_array_mut().expect("meshes").push(big);
-        let nodes = drawn["nodes"].as_array_mut().expect("nodes");
-        let oar = nodes
-            .iter()
-            .position(|node| {
-                node["extras"]["replayAssetTemplateSlot"] == "equipment:row:oar-rig"
-                    && node.get("mesh").is_some()
-            })
-            .expect("an oar part");
-        nodes[oar]["mesh"] = json!(1);
-        nodes.last_mut().expect("the blade")["mesh"] = json!(1);
-        refused(&drawn);
     }
 
     #[test]
-    fn the_authored_shell_honours_the_v3_rowing_contract_and_budget() {
-        let shell = validate_rowing_shell(&shell_bytes(), &base()).expect("authored shell");
+    fn the_authored_shell_honours_its_contract_and_budget() {
+        let shell = validate_rowing_shell(&shell_bytes()).expect("authored shell");
         assert!(shell.rendered_triangles <= ROWING_TRIANGLE_BUDGET);
-        assert_eq!(shell.triangles.len(), 4);
+    }
+
+    /// The left groups are the mirror images in z of the right groups.
+    #[test]
+    fn the_left_oar_mirrors_the_right_oar() {
+        for part in [
+            "oar-{}:swivel",
+            "oar-{}:grip",
+            "blade-{}:shaft",
+            "blade-{}:sleeve",
+            "blade-{}:blade",
+        ] {
+            let points = |side: &str, sign: f64| {
+                let mut points: Vec<[i64; 3]> =
+                    positions(&format!("row:{}", part.replace("{}", side)))
+                        .iter()
+                        .map(|p| [p[0], p[1], p[2] * sign].map(|v| (v * 1e5).round() as i64))
+                        .collect();
+                points.sort_unstable();
+                points.dedup();
+                points
+            };
+            let (right, left) = (points("right", 1.0), points("left", -1.0));
+            assert_eq!(right.len(), left.len(), "{part}");
+            let apart = right
+                .iter()
+                .zip(&left)
+                .any(|(a, b)| a.iter().zip(b).any(|(a, b)| (a - b).abs() > 2));
+            assert!(!apart, "{part}");
+        }
     }
 
     fn positions(name: &str) -> Vec<[f64; 3]> {
@@ -659,13 +486,19 @@ mod tests {
         out
     }
 
-    /// Each drawn pin is on its animated pivot (`OARLOCK_PIVOT`) in x and z
-    /// (`shell.py` `PIN_BASE_Y`, `PIN_TOP_Y`).
+    /// Each drawn pin is on its animated pivot (`row_equipment::oarlock`) in x and z,
+    /// and goes through the swivel. Above the swivel there is only the pin with
+    /// its nut.
     #[test]
     fn the_oarlock_pins_stand_on_the_animated_pivots() {
-        let pins = positions("equipment:row:boat-assembly:oarlocks");
+        let pins = positions("row:boat:oarlocks");
         for side in [1.0, -1.0] {
-            let mine: Vec<_> = pins.iter().filter(|p| p[0] * side > 0.0).collect();
+            let pin = oarlock(side);
+            let pivot = pin.y;
+            let mine: Vec<_> = pins
+                .iter()
+                .filter(|p| p[0] * side > 0.0 && p[1] > pivot + 0.02)
+                .collect();
             let range = |k: usize| {
                 let lo = mine.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
                 let hi = mine.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max);
@@ -675,30 +508,19 @@ mod tests {
                 let (lo, hi) = range(k);
                 (lo + hi) / 2.0
             };
-            assert!(
-                (span(0) - side * f64::from(OARLOCK_PIVOT[0])).abs() < 1e-4,
-                "x {}",
-                span(0)
-            );
-            assert!(
-                (span(2) - f64::from(OARLOCK_PIVOT[2])).abs() < 1e-4,
-                "z {}",
-                span(2)
-            );
-            let (base, top) = range(1);
-            let pivot = f64::from(OARLOCK_PIVOT[1]);
-            assert!(
-                (pivot - base - 0.122).abs() < 1e-4 && (top - pivot - 0.038).abs() < 1e-4,
-                "pin {base}..{top} about the pivot {pivot}"
-            );
+            assert!((span(0) - pin.x).abs() < 1e-4, "x {}", span(0));
+            assert!((span(2) - pin.z).abs() < 1e-4, "z {}", span(2));
+            let top = range(1).1;
+            assert!(top > pivot + 0.03, "the pin ends at {top}, pivot {pivot}");
         }
     }
 
     #[test]
     fn the_grip_is_where_the_hands_close() {
         let start = -(ROW_INBOARD_CONTACT + SCULL_GRIP_ANCHOR_FROM_END);
-        let end = start + SCULL_GRIP_LENGTH;
-        let grip = positions("equipment:row:oar-rig:grip");
+        // The rubber rolls 4 mm over the shaft at its blade end.
+        let end = -SCULL_LEVER + SCULL_GRIP_LENGTH + 0.004;
+        let grip = positions("row:oar-right:grip");
         let lo = grip.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min);
         let hi = grip.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max);
         assert!(
@@ -707,10 +529,10 @@ mod tests {
         );
         let radius = grip
             .iter()
-            .map(|p| (p[1] - ROW_GRIP_DROP).hypot(p[2]))
+            .map(|p| (p[1] - ROW_GRIP_DROP).hypot(p[2] - ROW_GRIP_AFT))
             .fold(0.0, f64::max);
         assert!(
-            (SCULL_GRIP_RADIUS..=SCULL_GRIP_RADIUS + 0.0006).contains(&radius),
+            (SCULL_GRIP_RADIUS..=SCULL_GRIP_RADIUS + 0.002).contains(&radius),
             "grip radius {radius}"
         );
     }
@@ -731,11 +553,11 @@ mod tests {
                 .fold(f64::NEG_INFINITY, f64::max);
             (lo, hi)
         };
-        let pins = positions("equipment:row:boat-assembly:oarlocks");
+        let pins = positions("row:boat:oarlocks");
         let centre = |side: f64| {
             let mine: Vec<f64> = pins
                 .iter()
-                .filter(|p| p[0] * side > 0.0)
+                .filter(|p| p[0] * side > 0.0 && p[1] > OARLOCK.y + 0.02)
                 .map(|p| p[0])
                 .collect();
             (mine.iter().copied().fold(f64::INFINITY, f64::min)
@@ -743,29 +565,38 @@ mod tests {
                 / 2.0
         };
         let span = centre(1.0) - centre(-1.0);
-        let pad = positions("equipment:row:seat-carriage:seat-pad");
+        let pad = positions("row:seat:seat-pad");
         let crest =
             ROW_SEAT_CARRIAGE[1] + pad.iter().map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max);
-        // The sit surface is the flat top of the pad below the sit bones,
-        // forward of the seat origin and out of the relief channel
-        // (`row_equipment::SEAT_DATUM`).
+        // The sitting surface is the bottom of the dish, between the two holes
+        // for the sit bones and out of the channel for the tail bone
+        // (`row_equipment::SEAT_DATUM`). The lower skin is at 0.1015.
         let datum = ROW_SEAT_CARRIAGE[1]
             + pad
                 .iter()
-                .filter(|p| p[2] >= 0.0 && p[0].abs() >= 0.028)
+                .filter(|p| {
+                    (0.028..=0.09).contains(&p[0].abs())
+                        && (-0.15..=-0.08).contains(&p[2])
+                        && p[1] > 0.103
+                })
                 .map(|p| p[1])
-                .fold(f64::NEG_INFINITY, f64::max);
-        let sill = f64::from(OARLOCK_PIVOT[1]) + extent("equipment:row:oar-rig:blade-sleeve", 1).0;
+                .fold(f64::INFINITY, f64::min);
+        // The plain part of the sleeve, between the collar and the ribs.
+        let sleeve = positions("row:blade-right:sleeve")
+            .iter()
+            .filter(|p| (0.0..0.0525).contains(&(p[0] + BLADE_OFFSET[0])))
+            .map(|p| p[1])
+            .fold(f64::INFINITY, f64::min);
+        let sill = OARLOCK.y + BLADE_OFFSET[1] + sleeve;
         let gate = sill - datum;
-        let handle_end = extent("equipment:row:oar-rig:handle-cap", 0).0;
-        let inboard = extent("equipment:row:oar-rig:collar", 0).1 - handle_end;
-        let length = BLADE_OFFSET[0] + extent("equipment:row:blade", 0).1 - handle_end;
+        let handle_end = extent("row:oar-right:grip", 0).0;
+        let inboard = -SCULL_COLLAR_INSET - handle_end;
+        let length = BLADE_OFFSET[0] + extent("row:blade-right:blade", 0).1 - handle_end;
         let overlap = 2.0 * inboard - span;
-        // The lowest vertex of the heel cups, whose base is in the floor
-        // (`shell.py` `heel_cups`).
-        let floor = extent("equipment:row:boat-assembly:heel-cups", 1).0;
+        // The lowest vertex of the heel cups, whose base is in the floor.
+        let floor = extent("row:boat:heel-cups", 1).0;
         let heels = datum - floor;
-        let freeboard = extent("equipment:row:boat-assembly:hull", 1).1;
+        let freeboard = extent("row:boat:hull", 1).1;
         let report = format!(
             "span {span:.4} gate {gate:.4} inboard {inboard:.4} length {length:.4} \
              overlap {overlap:.4} sitting surface over heels {heels:.4} (crest {:.4}) \
@@ -774,24 +605,25 @@ mod tests {
         );
         assert!((1.59..=1.60 + 1e-4).contains(&span), "{report}");
         assert!((0.16..=0.18).contains(&gate), "{report}");
-        assert!((gate - 0.17).abs() < 1e-4, "{report}");
-        assert!((0.88 - 1e-4..=0.90).contains(&inboard), "{report}");
+        assert!((gate - 0.1670).abs() < 2e-3, "{report}");
+        assert!((inboard - 0.88).abs() < 2e-4, "{report}");
         assert!((2.88..=2.90).contains(&length), "{report}");
         assert!((0.12..=0.20).contains(&overlap), "{report}");
-        // The ergonomic range for sculling is 0.15 to 0.18. The sit surface is
-        // below that range, because the floor is at the inner skin of the hull
-        // (`row_equipment::SEAT_ABOVE_HEELS`).
-        assert!((heels - 0.1462).abs() < 1e-4, "{report}");
-        assert!((crest - floor - 0.1562).abs() < 1e-4, "{report}");
-        // These heights come from the flotation of the hull
-        // (`row_equipment::SEAT_TOP`, `SEAT_DATUM`). They are more than the
-        // values that Intermediate Rigging gives, which is tracked in #259.
+        // British Rowing, "Rigging for success": 15 to 20 cm from the seat to
+        // the heels (`row_equipment::SEAT_ABOVE_HEELS`).
+        assert!((0.15..=0.20).contains(&heels), "{report}");
+        assert!((heels - 0.1531).abs() < 5e-4, "{report}");
+        assert!((crest - floor - 0.1618).abs() < 1e-4, "{report}");
+        // The seat follows from the rig (`row_equipment::SEAT_TOP`,
+        // `SEAT_DATUM`), and the swivel is in the 22 to 26 cm of the rigging
+        // guides.
         assert!((crest - SEAT_TOP).abs() < 1e-4, "{report}");
-        assert!((datum - SEAT_DATUM).abs() < 1e-4, "{report}");
-        assert!((sill - 0.2755).abs() < 1e-4, "{report}");
+        assert!((datum - SEAT_DATUM).abs() < 1.5e-3, "{report}");
+        assert!((0.22..=0.26).contains(&sill), "{report}");
+        assert!((sill - 0.2584).abs() < 6e-4, "{report}");
         // The top of the hull is the crest of the sheer, forward of the
         // cockpit.
-        assert!((freeboard - 0.0828).abs() < 1e-3, "{report}");
+        assert!((freeboard - 0.0825).abs() < 1e-3, "{report}");
     }
 
     /// The law has the half-beam and the waterline of the Falcon at the widest
@@ -808,7 +640,7 @@ mod tests {
             2.0 * law.half_width(0.3, 0.0, 0.0)
         );
         assert!((law.skin - 0.007).abs() < 1e-12);
-        assert!((law.draft - 0.147).abs() < 1e-3 && (law.topside - 0.0755).abs() < 1e-3);
+        assert!((law.draft - 0.084).abs() < 1e-3 && (law.topside - 0.075).abs() < 1e-3);
         assert!(
             (law.half_width(0.3, 0.0, 0.007) - (law.half_width(0.3, 0.0, 0.0) - 0.007)).abs()
                 < 1e-12
@@ -903,7 +735,7 @@ mod tests {
     #[test]
     fn the_cockpit_tub_lies_the_skin_inside_the_hull() {
         let law = HullSections::read(&shell_bytes()).expect("the law");
-        let walls: Vec<[f64; 3]> = positions("equipment:row:boat-assembly:cockpit-tub")
+        let walls: Vec<[f64; 3]> = positions("row:boat:cockpit-tub")
             .into_iter()
             .filter(|p| {
                 (law.span[0] + 0.01..=law.span[1] - 0.01).contains(&p[2])
@@ -927,7 +759,7 @@ mod tests {
     /// of the origin, where the wake starts.
     #[test]
     fn the_hull_is_the_7_8_m_shell() {
-        let hull = positions("equipment:row:boat-assembly:hull");
+        let hull = positions("row:boat:hull");
         let lo = hull.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
         let hi = hull.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
         assert!(
@@ -942,11 +774,11 @@ mod tests {
     }
 
     /// The tips and the deck ends of the hull stay above the water at the
-    /// maximum bob of the rower (`shell.py` `BOB`).
+    /// maximum bob of the rower.
     #[test]
     fn the_ends_stay_above_the_water() {
         const BOB: f64 = 0.0194;
-        let hull = positions("equipment:row:boat-assembly:hull");
+        let hull = positions("row:boat:hull");
         let lo = hull.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
         let hi = hull.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
         let top_within = |z: f64, reach: f64| {

@@ -23,9 +23,6 @@ pub mod geometry {
     use glam::DVec3;
     use rowplay_core::replay::row_equipment as row;
 
-    /// RowErg: the oarlock pivot in the coordinates of the row avatar root,
-    /// as on a real rig.
-    pub(crate) const ROW_OARLOCK: DVec3 = row::OARLOCK;
     /// RowErg: the foot contact of one side (lateral, y, z), which is the
     /// position of the sole landmark (`FootConstants::sole_contact`).
     pub(crate) const ROW_FOOT: DVec3 = DVec3::new(
@@ -39,6 +36,10 @@ pub mod geometry {
     /// athlete keeps the sole on the landmark at each step of the stroke
     /// (`athlete_body.rs`, `the_soles_reach_their_targets_on_every_step`).
     pub(crate) const ROW_FOOT_ALONG: f64 = 0.733;
+    /// The distance from the sole landmark to the ball of the foot (m). The
+    /// heel leaves its cup before the catch, and the shoe then turns on the
+    /// ball of the foot, which stays on the board.
+    pub(crate) const ROW_BALL_AHEAD: f64 = 0.030;
     /// The distance between the shoe centres (m), from Postiglione and
     /// Draper for a single scull ("Practical boat rigging", World Rowing,
     /// 2020, page 7). The centre of a shoe is the centre of its heel cup.
@@ -51,13 +52,15 @@ pub mod geometry {
     /// (`cargo xtask hero-fit`).
     pub(crate) const ROW_FOOT_OVER_FLOOR: f64 = 0.1303;
     /// RowErg: the inboard distance from the pivot to the hand on the scull
-    /// grip (m). This is the inboard of a real rig, less the handle cap and
-    /// less the distance from the thumb end to the palm anchor.
-    pub(crate) const ROW_INBOARD_CONTACT: f64 =
-        row::SCULL_INBOARD - row::SCULL_HANDLE_CAP - row::SCULL_GRIP_ANCHOR_FROM_END;
+    /// grip (m). This is the lever of a real rig, less the distance from
+    /// the end of the handle, where the thumb pushes, to the palm anchor.
+    pub(crate) const ROW_INBOARD_CONTACT: f64 = row::SCULL_LEVER - row::SCULL_GRIP_ANCHOR_FROM_END;
     /// RowErg: the offset of the grip anchor from the pivot line (m). The
     /// anchor is below the line.
     pub(crate) const ROW_GRIP_DROP: f64 = -0.04;
+    /// RowErg: the offset of the grip anchor to the stern of the pivot (m),
+    /// for the two oars square to the boat.
+    pub(crate) const ROW_GRIP_AFT: f64 = row::SCULL_SHAFT_OFFSET;
     /// The hips origin (y, z) in the moving rower group, before the vertical
     /// cue of the group. The y is [`ROW_PELVIS_OVER_SEAT`] above
     /// [`row::SEAT_TOP`].
@@ -65,7 +68,7 @@ pub mod geometry {
     /// The height of the hips bone above the top of the seat pad (m). With
     /// this value the athlete sits on the pad at each step
     /// (`cargo xtask hero-fit`).
-    pub const ROW_PELVIS_OVER_SEAT: f64 = 0.110;
+    pub const ROW_PELVIS_OVER_SEAT: f64 = 0.108;
     /// SkiErg: the foot anchor of one side (lateral, y, z).
     pub(crate) const SKI_FOOT: DVec3 = DVec3::new(
         rowplay_core::replay::ski_equipment::TRACK_SPACING / 2.0,
@@ -152,23 +155,35 @@ pub fn rig_targets(pose: &SportRigPose, bike: &BikeFit) -> Option<RigTargets> {
 /// oars.
 #[must_use]
 pub(crate) fn rower_targets(rig: &RowerRigPose) -> RigTargets {
-    use geometry::{ROW_FOOT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT, ROW_OARLOCK, ROW_PELVIS};
+    use geometry::{
+        ROW_BALL_AHEAD, ROW_FOOT, ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT, ROW_PELVIS,
+    };
+    use rowplay_core::replay::rig_pose::ROW_SHOE_PITCH_FINISH;
     let hand = |side: f64| -> DVec3 {
         // The composition order is `qy(yaw) ⊗ qz(roll)`, as in `oar_rotations`.
         let yaw = axis_angle(DVec3::Y, rig.oar_sweep * side);
-        let roll = axis_angle(DVec3::Z, -rig.oar_feather * side);
+        let feather =
+            rowplay_core::replay::row_equipment::side_oar_roll(rig.oar_feather, side, 0.0);
+        let roll = axis_angle(DVec3::Z, -feather * side);
         let orientation = yaw * roll;
-        let local = DVec3::new(-side * ROW_INBOARD_CONTACT, ROW_GRIP_DROP, 0.0);
-        let pivot = DVec3::new(side * ROW_OARLOCK.x, ROW_OARLOCK.y, ROW_OARLOCK.z);
+        let local = DVec3::new(-side * ROW_INBOARD_CONTACT, ROW_GRIP_DROP, ROW_GRIP_AFT);
+        let pivot = rowplay_core::replay::row_equipment::oarlock(side);
         pivot + (orientation * local)
+    };
+    let foot = |side: f64| -> DVec3 {
+        let board = ROW_SHOE_PITCH_FINISH;
+        let pitch = rig.body.feet[0].pitch;
+        let along = |angle: f64| DVec3::new(0.0, -angle.sin(), angle.cos());
+        DVec3::new(side * ROW_FOOT.x, ROW_FOOT.y, ROW_FOOT.z)
+            + (along(board) - along(pitch)) * ROW_BALL_AHEAD
     };
     RigTargets {
         contacts: ContactTargets {
             pelvis: DVec3::new(0.0, ROW_PELVIS[0] + rig.seat_y, ROW_PELVIS[1] + rig.seat_z),
             left_hand: hand(-1.0),
             right_hand: hand(1.0),
-            left_foot: DVec3::new(-ROW_FOOT[0], ROW_FOOT[1], ROW_FOOT[2]),
-            right_foot: DVec3::new(ROW_FOOT[0], ROW_FOOT[1], ROW_FOOT[2]),
+            left_foot: foot(-1.0),
+            right_foot: foot(1.0),
         },
         oar: Some(RowerOarInputs {
             draw: rig.arm_draw,
@@ -227,12 +242,24 @@ mod tests {
         let targets = rig_targets(&rig, &fit()).expect("the RowErg's targets");
         let c = targets.contacts;
         assert!(
-            (c.left_hand[0] + c.right_hand[0]).abs() < 1e-9
-                && (c.left_hand[1] - c.right_hand[1]).abs() < 1e-9
+            (c.left_hand[0] + c.right_hand[0]).abs() < 1e-3
+                && (0.010..0.020).contains(&(c.right_hand[1] - c.left_hand[1])),
+            "the starboard hand is higher: {} {}",
+            c.left_hand,
+            c.right_hand
         );
-        assert!((c.left_foot[1] - 0.0908).abs() < 1e-12);
-        assert!((c.left_foot[0] + 0.0585).abs() < 1e-12);
-        assert!((c.left_foot[2] - 0.733).abs() < 1e-12);
+        // The shoe turns on the ball of the foot, which stays on the board.
+        let SportRigPose::Rower(rower) = &rig else {
+            panic!("the RowErg's rig");
+        };
+        let ball = |foot: DVec3, pitch: f64| {
+            foot + DVec3::new(0.0, -pitch.sin(), pitch.cos()) * geometry::ROW_BALL_AHEAD
+        };
+        let on_board = ball(
+            DVec3::new(-0.0585, 0.0703, 0.733),
+            rowplay_core::replay::rig_pose::ROW_SHOE_PITCH_FINISH,
+        );
+        assert!(ball(c.left_foot, rower.body.feet[0].pitch).distance(on_board) < 1e-12);
         // The handles overlap, thus the right hand can go across the centre
         // line by half the overlap.
         let neutral = rig_targets(
@@ -241,10 +268,18 @@ mod tests {
         )
         .expect("the RowErg's targets");
         let hand = neutral.contacts.right_hand;
-        let pivot = geometry::ROW_OARLOCK;
-        let arm = (geometry::ROW_INBOARD_CONTACT.powi(2) + geometry::ROW_GRIP_DROP.powi(2)).sqrt();
+        let pivot = rowplay_core::replay::row_equipment::oarlock(1.0);
+        let arm = DVec3::new(
+            geometry::ROW_INBOARD_CONTACT,
+            geometry::ROW_GRIP_DROP,
+            geometry::ROW_GRIP_AFT,
+        )
+        .length();
         assert!(((hand - pivot).length() - arm).abs() < 1e-9);
-        assert!((hand[2] - 0.28).abs() < 1e-9, "a z-axis roll keeps z");
+        assert!(
+            (hand[2] - 0.328).abs() < 1e-9,
+            "0.285 + 0.043: a z-axis roll keeps z"
+        );
         assert!(
             hand[0] > -0.08 && hand[0] < 0.2,
             "inboard of the oarlock: {}",
@@ -252,8 +287,12 @@ mod tests {
         );
         // The neutral pitch is that of the recovery, where the blade leaf is
         // `RECOVERY_BLADE_CLEARANCE` above the water.
-        let roll = rowplay_core::replay::row_equipment::rower_oar_roll(-0.06);
-        let lifted = geometry::ROW_OARLOCK[1]
+        let roll = rowplay_core::replay::row_equipment::side_oar_roll(
+            rowplay_core::replay::row_equipment::rower_oar_roll(0.0),
+            1.0,
+            0.0,
+        );
+        let lifted = pivot[1]
             + geometry::ROW_INBOARD_CONTACT * roll.sin()
             + geometry::ROW_GRIP_DROP * roll.cos();
         assert!((hand[1] - lifted).abs() < 1e-9, "{} {lifted}", hand[1]);

@@ -68,8 +68,8 @@ Model {
         }
 
         // The opening of the cockpit, in the hull frame: x to the right of the
-        // athlete, y up, z to the stern. It goes between the end walls (shell.py
-        // COCKPIT_BOW, COCKPIT_STERN). Its width is the hull section at the
+        // athlete, y up, z to the stern. It goes between the end walls of the
+        // cockpit. Its width is the hull section at the
         // waterline, inset by half of the 7 mm skin, thus the edge does not show.
         // build.rs generates the section law (RowingHullSections) from the hull
         // extras. The floor is 0.04 below the water.

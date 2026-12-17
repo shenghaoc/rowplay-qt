@@ -17,8 +17,7 @@ pose of the athlete and the motion of the parts use their positions
 
 import bpy
 
-from canonical import bound_attributes, canonicalize_pack
-from shell import read_pack
+from canonical import bound_attributes, canonicalize_pack, read_pack
 
 ROOT = "rowplay-bike"
 MOVING = ("bike:frame", "bike:wheel-front", "bike:wheel-rear", "bike:crankset",

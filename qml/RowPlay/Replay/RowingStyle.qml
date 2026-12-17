@@ -27,10 +27,10 @@ QtObject {
     readonly property color key: dark ? "#bbcde5" : "#f3f1ea"
     readonly property real keyBrightness: Replay.effectiveQuality < 2
         ? (dark ? 0.5 : 0.85) : (dark ? 1.4 : 1.2)
-    readonly property color hull: "#315784"
+    // The boat. The livery is in the vertex colours of the painted parts.
+    readonly property color paint: "#ffffff"
     readonly property color carbon: "#24282d"
-    readonly property color metal: "#a0a5aa"
-    readonly property color blade: "#edeee9"
+    readonly property color alloy: "#aeb3b8"
     // The mask colour of the particle sprite.
     readonly property color particleMask: "#ffffff"
     // Blue hour makes the tints cooler and darker.
