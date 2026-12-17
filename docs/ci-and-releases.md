@@ -17,7 +17,9 @@ ci` ([test runner](../CONTRIBUTING.md#test-runner)).
 `taiki-e/install-action` installs nextest, and `.config/nextest.toml` sets
 the lowest nextest version, the profiles and the time limits. nextest runs
 no doctests, and the crates have none: each code block in a doc comment is
-`text` or `sh`.
+`text` or `sh`. The Qt-free job runs the unit tests of `rowplay-core` and
+`rowplay-viewmodel` a second time with `PROPTEST_CASES=1000`
+([property tests](../CONTRIBUTING.md#property-tests)).
 
 `rust-toolchain.toml` pins the Rust toolchain, and the pin is also the
 MSRV. No job checks a lower Rust version. Change `rust-toolchain.toml`,

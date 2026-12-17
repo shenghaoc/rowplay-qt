@@ -197,6 +197,24 @@ impl MonotoneCurve {
         Some(high)
     }
 
+    /// Sets the slope at the first knot to `slope`, clamped to `[0, 2s]`
+    /// with `s` the slope of the first chord. The clamp keeps the curve
+    /// monotone and within [`DEVIATION_LIMIT`]. Returns the slope that the
+    /// curve has there. A curve with fewer than two knots does not change
+    /// and gives 0.
+    pub(crate) fn set_first_slope(&mut self, slope: f64) -> f64 {
+        let [first, second, ..] = self.knots.as_mut_slice() else {
+            return 0.0;
+        };
+        let chord = (second.value - first.value) / (second.at - first.at);
+        first.slope = if slope.is_finite() {
+            slope.clamp(0.0, 2.0 * chord)
+        } else {
+            chord
+        };
+        first.slope
+    }
+
     /// Returns the positions and the values of the samples that the curve
     /// goes through.
     pub fn samples(&self) -> impl ExactSizeIterator<Item = (f64, f64)> + '_ {

@@ -7,10 +7,13 @@
 //!
 //! There are two distances. [`Frame::d`] is on the straight line between two
 //! logged samples, for the figures (the HUD distance, the race gap and the
-//! race result). [`ReplayState::position`] is on the smooth curve through
+//! race result). [`super::travel::Travel`] is on the smooth curve through
 //! the same samples, for the scene.
+//!
+//! The two use one clock: the workout clock, which is 0 at the start of the
+//! workout. A log has no row at 0 s, thus [`logged_line`] puts an origin
+//! there.
 
-use super::monotone_curve::{CurvePoint, MonotoneCurve};
 use crate::models::Stroke;
 use glam::FloatExt as _;
 
@@ -166,20 +169,117 @@ impl ReplaySpeed {
     }
 }
 
+/// The seconds of playback after the last row: the finish glide.
+///
+/// This is a presentation choice and not a measured value. At 1× the HUD
+/// holds the final figures and the verdict for this time, which is long
+/// enough to read one line of text, and the athlete holds the rest pose
+/// while the course runs on. A RowErg boat at 4.5 m/s loses 45 % of its
+/// speed in it, thus the deceleration is visible
+/// ([`super::travel::Travel`]).
+pub const FINISH_GLIDE_SECONDS: f64 = 6.0;
+
+/// Returns the logged line on the workout clock: the rows, after an origin
+/// at 0 s and 0 m with the figures of the first row.
+///
+/// A log starts at the start of the workout, thus its first row ends after
+/// 0 s. A line that already starts at 0 s, or a row that is not finite or
+/// goes back in time or distance, gets no origin.
+#[must_use]
+pub fn logged_line(strokes: &[Stroke]) -> Vec<Stroke> {
+    let mut line = Vec::with_capacity(strokes.len() + 1);
+    if let Some(first) = strokes.first()
+        && first.t.is_finite()
+        && first.d.is_finite()
+        && first.t > 0.0
+        && first.d >= 0.0
+    {
+        line.push(Stroke {
+            t: 0.0,
+            d: 0.0,
+            raw_t: None,
+            raw_d: None,
+            ..*first
+        });
+    }
+    line.extend_from_slice(strokes);
+    line
+}
+
+/// Returns the logged line of a workout ([`logged_line`]) to the logbook
+/// time `time` (s) and distance `distance` (m).
+///
+/// A log of strokes can end before the logbook: the monitor logs a stroke
+/// when it ends, and a workout of a set time or distance ends in a stroke.
+/// The line then gets a last sample at the logbook time, with the larger of
+/// the two distances and the figures of the last row. A logbook time that is
+/// not finite or not after the last row adds nothing.
+#[must_use]
+pub fn workout_line(strokes: &[Stroke], time: f64, distance: f64) -> Vec<Stroke> {
+    let mut line = logged_line(strokes);
+    if let Some(last) = line.last().copied()
+        && time.is_finite()
+        && time > last.t
+    {
+        line.push(Stroke {
+            t: time,
+            d: if distance.is_finite() {
+                distance.max(last.d)
+            } else {
+                last.d
+            },
+            raw_t: None,
+            raw_d: None,
+            ..last
+        });
+    }
+    line
+}
+
+/// Returns the first time on `line` at which the distance is `distance`
+/// (s), by linear interpolation. A distance before the start of the line
+/// gives its first time, and one after its end gives `None`.
+///
+/// Where the line is level at `distance` (a rest), the result is the time at
+/// which it got there.
+#[must_use]
+pub fn time_at_distance(line: &[Stroke], distance: f64) -> Option<f64> {
+    let first = line.first()?;
+    if !distance.is_finite() {
+        return None;
+    }
+    if distance <= first.d {
+        return Some(first.t);
+    }
+    // The distance of a log never decreases, thus a binary search finds the
+    // first sample at or past `distance`.
+    let next = line.partition_point(|sample| sample.d < distance);
+    let (Some(lower), Some(upper)) = (line.get(next.wrapping_sub(1)), line.get(next)) else {
+        return None;
+    };
+    let rise = upper.d - lower.d;
+    if rise <= 0.0 {
+        return Some(upper.t);
+    }
+    Some(lower.t + (upper.t - lower.t) * (distance - lower.d) / rise)
+}
+
 /// The playback state machine, which external ticks move.
 ///
-/// The stored timeline keeps its timestamp origin, which can be other than
-/// zero. The playback time is relative to the first stroke.
+/// The playback time is the workout clock: 0 at the start of the workout.
+/// The rows end at [`Self::finish`], the logbook time. The playback goes on
+/// for [`FINISH_GLIDE_SECONDS`] after it, and the figures hold their final
+/// values there.
 #[derive(Debug, Clone)]
 pub struct ReplayState {
     strokes: Vec<Stroke>,
-    /// The distance over the logged time.
-    curve: MonotoneCurve,
-    /// The time of the first stroke.
-    origin_t: f64,
-    /// The duration in seconds, relative to the first stroke.
+    /// The logged line on the workout clock ([`logged_line`]).
+    line: Vec<Stroke>,
+    /// The end of the last row (s): the logbook time.
+    finish: f64,
+    /// The duration of the playback in seconds, the finish glide included.
     duration: f64,
-    /// The playback time in seconds, relative to the origin.
+    /// The playback time in seconds.
     time: f64,
     playing: bool,
     speed: ReplaySpeed,
@@ -190,27 +290,52 @@ impl ReplayState {
     /// Makes the playback state for a stroke timeline.
     #[must_use]
     pub fn new(strokes: Vec<Stroke>) -> Self {
-        let origin_t = strokes.first().map_or(0.0, |s| s.t);
-        let last_t = strokes.last().map_or(0.0, |s| s.t);
-        let duration = (last_t - origin_t).max(0.0);
-        let sampled = sample_at(&strokes, origin_t);
-        let current_frame = Self::relative_frame(sampled, 0.0, duration);
-        ReplayState {
-            curve: MonotoneCurve::new(strokes.iter().map(|s| (s.t, s.d))),
+        let line = logged_line(&strokes);
+        Self::with_line(strokes, line)
+    }
+
+    /// Makes the playback state for a workout: its strokes, to the logbook
+    /// time and distance ([`workout_line`]).
+    #[must_use]
+    pub fn for_workout(strokes: Vec<Stroke>, time: f64, distance: f64) -> Self {
+        let line = workout_line(&strokes, time, distance);
+        Self::with_line(strokes, line)
+    }
+
+    fn with_line(strokes: Vec<Stroke>, line: Vec<Stroke>) -> Self {
+        let finish = line
+            .last()
+            .map_or(0.0, |s| if s.t.is_finite() { s.t.max(0.0) } else { 0.0 });
+        let duration = if finish > 0.0 {
+            finish + FINISH_GLIDE_SECONDS
+        } else {
+            0.0
+        };
+        let mut state = ReplayState {
             strokes,
-            origin_t,
+            line,
+            finish,
             duration,
             time: 0.0,
             playing: false,
             speed: ReplaySpeed::One,
-            current_frame,
-        }
+            current_frame: Frame::zero(0.0),
+        };
+        state.emit();
+        state
     }
 
-    /// Returns the duration in seconds, relative to the first stroke.
+    /// Returns the duration of the playback in seconds, the finish glide
+    /// included.
     #[must_use]
     pub fn duration(&self) -> f64 {
         self.duration
+    }
+
+    /// Returns the end of the last row in seconds: the logbook time.
+    #[must_use]
+    pub fn finish(&self) -> f64 {
+        self.finish
     }
 
     /// Returns the stroke samples of this replay.
@@ -219,7 +344,13 @@ impl ReplayState {
         &self.strokes
     }
 
-    /// Returns the playback time in seconds.
+    /// Returns the logged line on the workout clock ([`logged_line`]).
+    #[must_use]
+    pub fn line(&self) -> &[Stroke] {
+        &self.line
+    }
+
+    /// Returns the playback time in seconds: the workout clock.
     #[must_use]
     pub fn time(&self) -> f64 {
         self.time
@@ -237,30 +368,9 @@ impl ReplayState {
         self.speed
     }
 
-    /// Returns the distance curve over the logged time.
-    #[must_use]
-    pub(crate) fn curve(&self) -> &MonotoneCurve {
-        &self.curve
-    }
-
-    /// Returns the playback time on the clock of the logged strokes (s). The
-    /// playback starts at the end of the first logged stroke.
-    #[must_use]
-    pub fn logged_time(&self) -> f64 {
-        self.origin_t + self.time
-    }
-
-    /// Returns the distance (m) and the speed (m/s) of the smooth curve at
-    /// the playback time. It is a pure function of the time.
-    ///
-    /// At the end, the speed is that of the last stroke.
-    #[must_use]
-    pub fn position(&self) -> CurvePoint {
-        let end = self.strokes.last().map_or(0.0, |s| s.t);
-        self.curve.at(self.logged_time().min(end))
-    }
-
-    /// Returns the interpolated frame at the playback time.
+    /// Returns the figures at the playback time. They are on the logged
+    /// line, and they hold their final values after the finish: the clock
+    /// stops at the logbook time.
     #[must_use]
     pub fn current_frame(&self) -> Frame {
         self.current_frame
@@ -295,7 +405,11 @@ impl ReplayState {
 
     /// Moves to a time, clamped to `[0, duration]`.
     pub fn seek(&mut self, t: f64) {
-        self.time = t.clamp(0.0, self.duration);
+        self.time = if t.is_finite() {
+            t.clamp(0.0, self.duration)
+        } else {
+            0.0
+        };
         self.emit();
     }
 
@@ -323,18 +437,15 @@ impl ReplayState {
     }
 
     fn emit(&mut self) {
-        let sampled = sample_at(&self.strokes, self.time + self.origin_t);
-        self.current_frame = Self::relative_frame(sampled, self.time, self.duration);
-    }
-
-    fn relative_frame(mut frame: Frame, playback_time: f64, duration: f64) -> Frame {
-        frame.t = playback_time;
-        frame.progress = if duration > 0.0 {
-            (playback_time / duration).clamp(0.0, 1.0)
+        let clock = self.time.min(self.finish);
+        let mut frame = sample_at(&self.line, clock);
+        frame.t = clock;
+        frame.progress = if self.finish > 0.0 {
+            (clock / self.finish).clamp(0.0, 1.0)
         } else {
             0.0
         };
-        frame
+        self.current_frame = frame;
     }
 }
 
@@ -373,51 +484,113 @@ mod tests {
     }
 
     proptest! {
-        /// A seek to `t` gives the same position as playback to `t`, and the
-        /// distance does not decrease on the way, also in the rest.
+        /// A seek to `t` gives the same figures as playback to `t`, and the
+        /// distance does not decrease on the way, also in the rest and the
+        /// finish glide.
         #[test]
-        fn a_seek_gives_the_same_position_as_playback(
+        fn a_seek_gives_the_same_figures_as_playback(
             steps in proptest::collection::vec((15..40_u32, 40..130_u32), 4..40),
-            dts in proptest::collection::vec(0.001..0.25_f64, 1..200),
+            dts in proptest::collection::vec(0.001..2.0_f64, 1..200),
         ) {
             let mut played = ReplayState::new(logged(&steps));
             played.set_speed(4.0);
             played.play();
-            let mut last = played.position().value;
+            let mut last = played.current_frame().d;
             for dt in dts {
                 played.tick(dt);
-                let here = played.position();
-                prop_assert!(here.value >= last);
-                last = here.value;
+                let here = played.current_frame();
+                prop_assert!(here.d >= last);
+                last = here.d;
                 let mut sought = ReplayState::new(logged(&steps));
                 sought.seek(played.time());
-                prop_assert_eq!(sought.position(), here);
-                prop_assert_eq!(sought.current_frame(), played.current_frame());
+                prop_assert_eq!(sought.current_frame(), here);
             }
         }
     }
 
-    /// The figures stay on the straight line and the scene has the curve.
+    /// The clock is the workout clock: the line has an origin at 0 s and 0 m
+    /// with the figures of the first row, and the first row ends after it.
     #[test]
-    fn the_position_is_smooth_and_the_frame_is_linear() {
+    fn the_clock_is_the_workout_clock() {
         let strokes = logged(&[(20, 100), (20, 80), (20, 100), (20, 100)]);
         let mut state = ReplayState::new(strokes.clone());
-        assert_eq!(state.position().value, 10.0);
+        assert_eq!(state.time(), 0.0);
+        assert_eq!(state.line()[0].t, 0.0);
+        assert_eq!(state.line()[0].d, 0.0);
+        assert_eq!(state.line()[0].pace, strokes[0].pace);
+        assert_eq!(&state.line()[1..], strokes.as_slice());
+        assert_eq!(state.current_frame().d, 0.0);
         state.seek(1.0);
-        assert_eq!(state.current_frame().d, 14.0);
-        // The slopes are 4 m/s at the first end and 0 at the rest.
-        assert!((state.position().value - 15.0).abs() < 1e-12);
-        state.seek(30.0);
+        assert!((state.current_frame().d - 5.0).abs() < 1e-12);
+        state.seek(2.0);
+        assert_eq!(state.current_frame().d, 10.0);
+        // A line that starts at 0 s gets no second origin.
+        assert_eq!(logged_line(&ladder_strokes()), ladder_strokes());
+    }
+
+    /// A log of strokes that ends before the logbook gets a last sample at
+    /// the logbook time and distance, thus the total of the HUD is the
+    /// logbook time.
+    #[test]
+    fn the_line_ends_at_the_logbook_time() {
+        let strokes = logged(&[(20, 100), (20, 80), (20, 100)]);
+        let last = *strokes.last().expect("a row");
+        let state = ReplayState::for_workout(strokes.clone(), last.t + 0.5, last.d + 4.0);
+        assert_eq!(state.finish(), last.t + 0.5);
+        assert_eq!(state.duration(), last.t + 0.5 + FINISH_GLIDE_SECONDS);
+        let end = state.line().last().expect("a sample");
         assert_eq!(
-            state.position(),
-            CurvePoint {
-                value: 18.0,
-                slope: 0.0
-            }
+            (end.t, end.d, end.pace),
+            (last.t + 0.5, last.d + 4.0, last.pace)
         );
-        state.seek(1e9);
-        assert_eq!(state.position().value, strokes[4].d);
-        assert_eq!(state.position().slope, 5.0);
+        assert_eq!((end.raw_t, end.raw_d), (None, None));
+        // A logbook at the last row, or before it, adds nothing.
+        let line = logged_line(&strokes);
+        assert_eq!(workout_line(&strokes, last.t, last.d), line);
+        assert_eq!(workout_line(&strokes, last.t - 1.0, last.d), line);
+        assert_eq!(workout_line(&strokes, f64::NAN, last.d), line);
+        // A logbook distance short of the log keeps the logged distance.
+        let short = workout_line(&strokes, last.t + 1.0, last.d - 5.0);
+        assert_eq!(short.last().expect("a sample").d, last.d);
+    }
+
+    /// The total of the HUD is the logbook time: the end of the last row.
+    /// The playback goes on for the finish glide, where the figures hold.
+    #[test]
+    fn the_figures_hold_in_the_finish_glide() {
+        let strokes = logged(&[(20, 100), (20, 80), (20, 100), (20, 100)]);
+        let logbook = strokes.last().expect("a row").t;
+        let mut state = ReplayState::new(strokes.clone());
+        assert_eq!(state.finish(), logbook);
+        assert_eq!(state.duration(), logbook + FINISH_GLIDE_SECONDS);
+        state.seek(logbook);
+        let end = state.current_frame();
+        assert_eq!(end.t, logbook);
+        assert_eq!(end.progress, 1.0);
+        for after in [0.1, 3.0, FINISH_GLIDE_SECONDS, 1e9] {
+            state.seek(logbook + after);
+            assert_eq!(state.current_frame(), end, "{after}");
+        }
+        assert_eq!(state.time(), state.duration());
+    }
+
+    #[test]
+    fn time_at_distance_is_the_first_time_there() {
+        let line = logged_line(&[
+            Stroke::new(10.0, 50.0, 100.0, 30.0, 0.0),
+            Stroke::new(20.0, 50.0, 100.0, 30.0, 0.0),
+            Stroke::new(30.0, 150.0, 100.0, 30.0, 0.0),
+        ]);
+        assert_eq!(time_at_distance(&line, -1.0), Some(0.0));
+        assert_eq!(time_at_distance(&line, 0.0), Some(0.0));
+        assert_eq!(time_at_distance(&line, 25.0), Some(5.0));
+        // The level part is a rest: the time at which it got there.
+        assert_eq!(time_at_distance(&line, 50.0), Some(10.0));
+        assert_eq!(time_at_distance(&line, 100.0), Some(25.0));
+        assert_eq!(time_at_distance(&line, 150.0), Some(30.0));
+        assert_eq!(time_at_distance(&line, 150.1), None);
+        assert_eq!(time_at_distance(&[], 1.0), None);
+        assert_eq!(time_at_distance(&line, f64::NAN), None);
     }
 
     fn ladder_strokes() -> Vec<Stroke> {
@@ -589,7 +762,8 @@ mod tests {
     #[test]
     fn replay_state_plays_seeks_and_stops_at_the_end() {
         let mut state = ReplayState::new(ladder_strokes());
-        assert_eq!(state.duration(), 20.0);
+        let end = 20.0 + FINISH_GLIDE_SECONDS;
+        assert_eq!(state.duration(), end);
         assert!(!state.playing());
         state.play();
         assert!(state.playing());
@@ -601,11 +775,11 @@ mod tests {
         state.seek(-5.0);
         assert_eq!(state.time(), 0.0);
         state.seek(1e9);
-        assert_eq!(state.time(), 20.0);
+        assert_eq!(state.time(), end);
         state.pause();
         assert!(!state.playing());
         state.tick(1.0); // paused: the time does not change
-        assert_eq!(state.time(), 20.0);
+        assert_eq!(state.time(), end);
         state.play(); // at the end: starts again
         assert_eq!(state.time(), 0.0);
         state.set_speed(4.0);
@@ -613,26 +787,29 @@ mod tests {
             state.tick(1.0);
         }
         assert!(!state.playing());
-        assert_eq!(state.time(), 20.0);
+        assert_eq!(state.time(), end);
     }
 
+    /// A log whose first row ends late starts at 0 s all the same: the
+    /// time before the first row is in the workout.
     #[test]
-    fn replay_state_handles_non_zero_origins() {
+    fn replay_state_counts_the_time_before_the_first_row() {
         let strokes: Vec<Stroke> = ladder_strokes()
             .into_iter()
             .map(|mut s| {
                 s.t += 1000.0;
+                s.d += 4000.0;
                 s
             })
             .collect();
         let mut state = ReplayState::new(strokes);
-        assert_eq!(state.duration(), 20.0);
+        assert_eq!(state.finish(), 1020.0);
         state.play();
-        state.tick(10.0);
+        state.tick(500.0);
         let frame = state.current_frame();
-        assert_eq!(frame.t, 10.0);
-        assert!((frame.d - 50.0).abs() < 1e-9);
-        assert!((frame.progress - 0.5).abs() < 1e-9);
+        assert_eq!(frame.t, 500.0);
+        assert!((frame.d - 2000.0).abs() < 1e-9);
+        assert!((frame.progress - 500.0 / 1020.0).abs() < 1e-9);
     }
 
     #[test]

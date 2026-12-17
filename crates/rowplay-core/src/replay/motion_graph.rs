@@ -5,6 +5,7 @@
 //! has a C2-continuous envelope.
 
 use crate::models::Sport;
+use crate::replay::row_equipment::rower_rest_blade_water;
 use crate::replay::stroke_model::{StrokePose, drive_fraction};
 
 const TAU: f64 = std::f64::consts::TAU;
@@ -746,6 +747,9 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
     );
     let head_bob = add2(&scale(&centered(&handle), 0.09), &scale(&vertical, 0.22));
     let effort = intensity_scale(pose);
+    let arm_draw = to_channel(&arms, timing);
+    let (blade_water, blade_feather) =
+        rest_blades(pose, to_channel(&blade_water, timing), blade_feather);
 
     let seat_travel = to_channel(&legs, timing);
     RowerMotionGraph {
@@ -757,7 +761,7 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
             torso_swing: to_channel(&torso, timing),
             spine_hinge: to_channel(&torso, timing),
             torso_reach: to_channel(&invert(&torso), timing),
-            arm_draw: to_channel(&arms, timing),
+            arm_draw,
             shoulder_set: to_channel(&shoulders, timing),
             handle_travel: to_channel(&handle, timing),
             head_bob: to_channel(&head_bob, timing),
@@ -765,7 +769,7 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
         contacts: RowerContactChannels {
             foot_pressure: to_channel(&foot_pressure, timing),
             handle_grip: to_channel(&constant(1.0), timing),
-            blade_water: to_channel(&blade_water, timing),
+            blade_water,
             blade_feather,
             oarlock_load: to_channel(&oarlock_load, timing),
         },
@@ -773,6 +777,39 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
             vertical: to_channel(&scale(&vertical, effort), timing),
         },
     }
+}
+
+/// Returns the blade channels with the rest of the pose.
+///
+/// - In the first stroke after a standing start the blades are squared and
+///   buried at the catch. The entry ramp of every stroke ends at the catch
+///   and the blade stays at full depth over the drive, thus the stroke from
+///   rest needs no channel of its own.
+/// - At rest ([`StrokePose::rest`]) the blades are feathered flat on the
+///   water: the leaf is at the surface (`row_equipment::
+///   rower_rest_blade_water`). The channels go there with the weight of the
+///   rest.
+fn rest_blades(
+    pose: &StrokePose,
+    water: MotionChannel,
+    feather: MotionChannel,
+) -> (MotionChannel, MotionChannel) {
+    let (weight, rate) = (
+        clamp(finite(pose.rest, 0.0), 0.0, 1.0),
+        finite(pose.rest_rate, 0.0),
+    );
+    if weight <= 0.0 {
+        return (water, feather);
+    }
+    let towards = |channel: MotionChannel, target: f64| MotionChannel {
+        value: channel.value + weight * (target - channel.value),
+        velocity: (1.0 - weight) * channel.velocity + rate * (target - channel.value),
+        acceleration: (1.0 - weight) * channel.acceleration,
+    };
+    (
+        towards(water, rower_rest_blade_water()),
+        towards(feather, 1.0),
+    )
 }
 
 fn sample_skier(timing: &MotionTiming) -> SkierMotionGraph {
@@ -906,6 +943,9 @@ mod tests {
             intensity,
             amplitude: 1.0,
             fatigue: 0.0,
+            rest: 0.0,
+            rest_rate: 0.0,
+            from_rest: false,
             real: true,
         }
     }

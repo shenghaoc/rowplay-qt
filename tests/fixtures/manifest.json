@@ -74,8 +74,8 @@
     },
     {
       "path": "replay-race-gap-parity.json",
-      "bytes": 3283,
-      "sha256": "e526bd38de15812967d573645f6177945a91b7f4ab048cd3378355c7b90987b8",
+      "bytes": 4830,
+      "sha256": "767b2a3da533c8ce69d33a8ee9cf410ff2e32134f89d806a46e0d6c2e9bcfb8e",
       "source": {
         "repository": "https://github.com/shenghaoc/rowplay-studio",
         "commit": "3d406a5b7677372de35fb0817c7133a2589c6564",
@@ -84,8 +84,8 @@
     },
     {
       "path": "replay-race-result-parity.json",
-      "bytes": 6401,
-      "sha256": "98558fd0dbaa9c73f1467e3e7479a23495d226734d1ed01fc38d52b9e2df5ff7",
+      "bytes": 6501,
+      "sha256": "6459bf816855b17ff74fc5227a1f16b936a3a9eefdba607e1c0dfd58b5cccd3f",
       "source": {
         "repository": "https://github.com/shenghaoc/rowplay-studio",
         "commit": "3d406a5b7677372de35fb0817c7133a2589c6564",

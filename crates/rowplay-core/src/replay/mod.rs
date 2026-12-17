@@ -15,6 +15,8 @@ pub mod joint_angles;
 pub mod monotone_curve;
 pub mod motion;
 pub mod motion_graph;
+#[cfg(test)]
+pub(crate) mod property;
 pub mod quality;
 pub mod race_gap;
 pub mod race_result;
@@ -26,6 +28,7 @@ pub mod ski_equipment;
 pub mod stroke_model;
 pub mod surge;
 pub mod theme;
+pub mod travel;
 pub mod vector;
 pub mod wrist;
 
@@ -35,8 +38,7 @@ pub use motion::{PerfGovernor, damp_factor};
 pub use motion_graph::{ReplayMotionGraph, sample_motion_graph};
 pub use quality::{QualityBudgets, RenderQuality};
 pub use race_gap::{
-    ghost_distance, ghost_elapsed_at, ghost_frame, race_gap_metres, race_gap_seconds,
-    relative_duration,
+    ghost_distance, ghost_frame, race_gap_metres, race_gap_seconds, workout_duration,
 };
 pub use race_result::{RaceOutcome, race_result};
 pub use rivals::{ParsedTrace, constant_pace_strokes, parse_rival_file};
@@ -45,3 +47,4 @@ pub use stroke_model::{
     reduced_motion, stroke_pose_at,
 };
 pub use surge::{Surge, rower_hull_pitch};
+pub use travel::Travel;
