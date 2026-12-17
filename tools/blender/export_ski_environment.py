@@ -41,6 +41,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
+from canonical import POSITION_GRID, grid
 from common import instance_table
 from export_environment import (TIERS, ContractError, _above_within, _check_ground, _check_mesh, _triangles,
                                 export, instance_entry)
@@ -157,7 +158,9 @@ def exported_grounds(glb):
         # From the mesh data: a collection of a tier can be hidden in the file.
         mesh = bpy.data.objects[name].data
         mesh.calc_loop_triangles()
-        single = [struct.unpack("<3f", struct.pack("<3f", *v.co)) for v in mesh.vertices]
+        # The canonical pack rounds each coordinate to its grid (canonical.py).
+        single = [tuple(grid(c, POSITION_GRID) for c in struct.unpack("<3f", struct.pack("<3f", *v.co)))
+                  for v in mesh.vertices]
         source = sorted(tuple(sorted(single[i] for i in t.vertices)) for t in mesh.loop_triangles)
         if sorted(tuple(sorted(t)) for t in triangles) != source:
             raise ContractError(f"the triangles of {name} in {Path(glb).name} are not the triangles of the open "
