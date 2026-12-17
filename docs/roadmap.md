@@ -136,6 +136,12 @@ its design is in [athlete.md](athlete.md).
 - **Annotation store.** There is none. When one is added, the sign-out
   must clear it.
 - **Dead field.** `DashboardSummary.challenge_distance` has no reader.
+- **Race predictor.** `performance_predictor` is Paul's Law with a personal
+  fit, but no view shows it. The view must say which rule a table uses
+  (`PredictionRow::basis`). The web and Studio still compute Riegel's power law under
+  the name of Paul's Law; the correction is to be ported back. No published
+  equivalent of Paul's Law for the SkiErg or the BikeErg was found; replace
+  the fallback when one exists.
 
 ### Live mode
 
