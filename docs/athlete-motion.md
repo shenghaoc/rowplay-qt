@@ -178,9 +178,9 @@ carries no animation. The key table of the script is the reviewed input
 - **Out of contact.** The grip follows keyed curves: 0.22, 0.40 and 0.48 m
   forward at 35, 80 and 92 % of the recovery, in the rig frame. The pole
   angle rises to that of the plant.
-- **Arm.** The hand holds the pole along its thumb. Three keys set the arm:
-  the turn of the hand about the shaft, the pivot of the pole in the hand,
-  and the swivel of the elbow. The keys are the path of least
+- **Arm.** The fist holds the pole with its thumb side up, and the thumb
+  wraps the grip. Three keys set the arm: the turn of the hand about the
+  shaft, the pivot of the pole in the hand, and the swivel of the elbow. The keys are the path of least
   `arm_ik::strain` in every range, with a change of 10° or less between
   points 8 steps apart.
 - **Script checks.** Out of contact, the elbow flexion is 20° or more and

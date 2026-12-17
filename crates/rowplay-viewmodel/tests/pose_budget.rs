@@ -100,7 +100,7 @@ fn mean(times: &[Duration]) -> Duration {
 )]
 fn posing_both_participants_takes_under_a_millisecond_a_frame() {
     let athlete = read_athlete(GLB).expect("the athlete");
-    let meshes = GripMeshes::read(SHELL, POLE, BIKE).expect("the drawn grips");
+    let meshes = GripMeshes::read(SHELL, POLE, BIKE, GLB).expect("the drawn grips");
     let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
     let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
     let mut over = Vec::new();

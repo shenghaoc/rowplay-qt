@@ -34,9 +34,9 @@ its design is in [athlete.md](athlete.md).
   them after the item above.
 - **Clavicle share.** The clavicle does not take its share of the arm
   swing.
-- **Hand grip.** The SkiErg thumb and the BikeErg thumb have no seat. On
-  each sport, the contact counts of the helpers and of the skin are
-  different.
+- **Hand grip.** The seat of the hand on the SkiErg grip puts the thenar
+  12 mm into the grip (#362). The BikeErg thumb has no seat. On each sport, the contact counts of the
+  helpers and of the skin are different.
 - **Deformation.** The shoulders and the flexed hip crease. The SkiErg arm
   rolls between steps, which is a defect of the pose solver.
 - **Hero-fit mismatches.** The hull is 0.159 m deep at the cockpit, against

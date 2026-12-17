@@ -1239,7 +1239,7 @@ impl ReplayBackend {
                 sport,
                 side,
                 solver.hand_frame(side),
-                solver.grip_surface(sport, side),
+                solver.measured_grip(sport, side),
             ) {
                 Ok(table) => table,
                 Err(error) => {

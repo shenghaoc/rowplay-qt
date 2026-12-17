@@ -688,8 +688,15 @@ impl Rig {
             &shell,
             &std::fs::read(root.join(POLE))?,
             &std::fs::read(root.join(BIKE))?,
+            &bytes,
         )?;
-        let surfaces = GripSurfaces::measure(&athlete, &meshes)?;
+        // The fit reads the RowErg only, thus a SkiErg thumb without a wrap
+        // does not stop it.
+        let (surfaces, ski_thumb_wraps) =
+            GripSurfaces::measure_ski_thumb_wraps_apart(&athlete, &meshes)?;
+        if let Err(error) = ski_thumb_wraps {
+            eprintln!("warning: {error}; the RowErg fit does not use the SkiErg thumb");
+        }
         let solver = BodySolver::new(&athlete, surfaces)?;
         let grip = |side| {
             athlete_grip_table(
@@ -697,7 +704,7 @@ impl Rig {
                 Sport::Rower,
                 side,
                 solver.hand_frame(side),
-                solver.grip_surface(Sport::Rower, side),
+                solver.measured_grip(Sport::Rower, side),
             )
         };
         let grips = [grip(Side::Left)?, grip(Side::Right)?];

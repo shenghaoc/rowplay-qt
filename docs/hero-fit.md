@@ -226,7 +226,8 @@ sports:
   [the athlete](athlete.md) does that.
 - `the_soles_reach_their_targets_on_every_step`: each sole is within
   0.5 mm of its target.
-- `the_grip_seats_the_recorded_digits` and
+- `the_grip_seats_the_recorded_digits`,
+  `the_skierg_thumb_wraps_onto_the_fingers` and
   `the_skin_carries_the_body_and_the_grip`.
 - `the_skierg_poles_stay_rigid_and_planted_baskets_stay_put`.
 - `the_skierg_pole_is_83_percent_of_stature`: the drawn tip, the top of

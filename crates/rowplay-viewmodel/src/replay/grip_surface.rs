@@ -50,17 +50,19 @@ use std::collections::HashMap;
 use glam::DVec3;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hand_grip::{
-    GripSection, GripShape, GripSurface, HandFrame, section_basis,
+    FingerFlesh, GripSection, GripShape, GripSurface, HandFrame, THUMB_FLESH_POINTS,
+    ThumbSkinPoint, ThumbWrapPose, ThumbWrapSearch, section_basis, solve_thumb_wrap,
 };
 use rowplay_core::replay::row_equipment::SCULL_GRIP_ANCHOR_FROM_END;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use super::athlete::{Athlete, Side};
+use super::athlete::{Athlete, AthleteError, AthleteSkin, Side, read_athlete_skin};
 use super::bike::BikeFit;
 use super::body::athlete_hand_frame;
 use super::glb::{AssetError, MeshTriangles, node_triangles};
-use super::grip::{HandChainError, athlete_hand_chains};
+use super::grip::{HandChainError, athlete_closure_options, athlete_hand_chains, ski_grip_top};
+use super::hand_flesh::{finger_backs, thumb_distal_skin, thumb_flesh, thumb_pad};
 use super::pose::geometry::{ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
 
 /// The mesh node of the RowErg grip, in `authored/rowing-shell.glb`.
@@ -87,6 +89,17 @@ pub enum GripSurfaceError {
     /// The hand of the athlete has no digit chains.
     #[error(transparent)]
     Chains(#[from] HandChainError),
+    /// The athlete's mesh cannot be read.
+    #[error(transparent)]
+    Athlete(#[from] AthleteError),
+    /// The SkiErg thumb finds no rest in the human range.
+    #[error("the {side:?} SkiErg thumb cannot wrap the grip: {reason}")]
+    ThumbWrap {
+        /// The hand.
+        side: Side,
+        /// The failure.
+        reason: &'static str,
+    },
     /// The mesh does not give a valid surface or seat.
     #[error("the {sport:?} grip ({node}) cannot be measured: {reason}")]
     Unmeasurable {
@@ -99,8 +112,8 @@ pub enum GripSurfaceError {
     },
 }
 
-/// The three drawn grips, each in the frame of its equipment. `build.rs`
-/// embeds them.
+/// The three drawn grips, each in the frame of its equipment, and the
+/// skinned mesh of the athlete for the hand ([`super::hand_flesh`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GripMeshes {
     /// The RowErg grip, in the frame of the oar rig template.
@@ -111,21 +124,51 @@ pub struct GripMeshes {
     pub bike: MeshTriangles,
     /// The markers of the bicycle.
     pub bike_fit: BikeFit,
+    /// The athlete in its bind pose.
+    pub athlete: AthleteSkin,
 }
 
 impl GripMeshes {
-    /// Reads the three grips from the shell, the pole and the bike.
+    /// Reads the three grips from the shell, the pole and the bike, and the
+    /// skinned mesh from the athlete.
     ///
     /// # Errors
-    /// Returns [`AssetError`] if a file or a node cannot be read.
-    pub fn read(shell_glb: &[u8], pole_glb: &[u8], bike_glb: &[u8]) -> Result<Self, AssetError> {
+    /// Returns [`GripSurfaceError`] if a file or a node cannot be read.
+    pub fn read(
+        shell_glb: &[u8],
+        pole_glb: &[u8],
+        bike_glb: &[u8],
+        athlete_glb: &[u8],
+    ) -> Result<Self, GripSurfaceError> {
         Ok(Self {
             rower: node_triangles(shell_glb, ROWER_GRIP_NODE)?,
             skierg: node_triangles(pole_glb, SKIERG_GRIP_NODE)?,
             bike: node_triangles(bike_glb, BIKE_GRIP_NODE)?,
             bike_fit: BikeFit::read(bike_glb)?,
+            athlete: read_athlete_skin(athlete_glb)?,
         })
     }
+}
+
+/// The wrapped thumb of the SkiErg on its grip, and the measures of the
+/// hand that it uses ([`super::hand_flesh`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeasuredThumbWrap {
+    /// The flesh on the back of each finger.
+    pub finger_backs: FingerFlesh,
+    /// The pad direction of the thumb in the local frame of its distal bone.
+    pub pad: DVec3,
+    /// The flesh of the thumb on the pad side
+    /// ([`ThumbWrapSearch::flesh`]).
+    pub flesh: [[f64; THUMB_FLESH_POINTS]; 3],
+    /// The skin of the distal phalanx ([`ThumbWrapSearch::distal_skin`]).
+    pub distal_skin: Vec<ThumbSkinPoint>,
+    /// The least and the most pivot of the pole in the hand (rad), which
+    /// bound the pivot in every stroke. The skin of the distal phalanx and the MCP and IP
+    /// stay below the top of the grip over this range.
+    pub pivots: [f64; 2],
+    /// The pose of the thumb ([`solve_thumb_wrap`]).
+    pub pose: ThumbWrapPose,
 }
 
 /// The measured grip of one hand.
@@ -145,6 +188,8 @@ pub struct MeasuredGrip {
     pub extent: [f64; 2],
     /// The axial extent of the full drawn mesh (m).
     pub drawn: [f64; 2],
+    /// The wrapped thumb: the SkiErg only.
+    pub thumb_wrap: Option<MeasuredThumbWrap>,
 }
 
 /// The measured grips of all sports for the two hands of one athlete.
@@ -160,25 +205,51 @@ pub struct GripSurfaces {
 
 impl GripSurfaces {
     /// Measures the closure surface of each sport and each hand of `athlete`
-    /// on the drawn grips.
+    /// on the drawn grips, and the SkiErg thumbs that wrap their grips.
     ///
     /// # Errors
     /// Returns [`GripSurfaceError`], which names the sport and the mesh, if
-    /// a surface cannot be measured or a RowErg or SkiErg grip is not round.
+    /// a surface cannot be measured, a RowErg or SkiErg grip is not round,
+    /// or a SkiErg thumb finds no wrap.
     pub fn measure(athlete: &Athlete, meshes: &GripMeshes) -> Result<Self, GripSurfaceError> {
+        let (surfaces, ski_thumb_wraps) = Self::measure_ski_thumb_wraps_apart(athlete, meshes)?;
+        ski_thumb_wraps?;
+        Ok(surfaces)
+    }
+
+    /// Measures as [`Self::measure`] does, but returns the failure of a
+    /// SkiErg thumb wrap apart from the surfaces. A SkiErg hand without a
+    /// wrap keeps the ordinary thumb closure
+    /// ([`MeasuredGrip::thumb_wrap`] is `None`). Thus a tool that reads
+    /// only another sport, such as `cargo xtask hero-fit`, does not stop on
+    /// a SkiErg pose.
+    ///
+    /// # Errors
+    /// Returns [`GripSurfaceError`] if a surface cannot be measured or a
+    /// RowErg or SkiErg grip is not round.
+    pub fn measure_ski_thumb_wraps_apart(
+        athlete: &Athlete,
+        meshes: &GripMeshes,
+    ) -> Result<(Self, Result<(), GripSurfaceError>), GripSurfaceError> {
         let measure = |sport: Sport| -> Result<[MeasuredGrip; 2], GripSurfaceError> {
             let left = measure_grip(athlete, meshes, sport, Side::Left)?;
             let right = measure_grip(athlete, meshes, sport, Side::Right)?;
             Ok([left, right])
         };
-        Ok(Self {
-            grips: [
-                measure(Sport::Rower)?,
-                measure(Sport::Skierg)?,
-                measure(Sport::Bike)?,
-            ],
+        let mut skierg = measure(Sport::Skierg)?;
+        let mut ski_thumb_wraps = Ok(());
+        for (grip, side) in skierg.iter_mut().zip([Side::Left, Side::Right]) {
+            match measure_thumb_wrap(athlete, &meshes.athlete, side, grip) {
+                Ok(wrap) => grip.thumb_wrap = Some(wrap),
+                // The first failure is the one that is reported.
+                Err(error) => ski_thumb_wraps = ski_thumb_wraps.and(Err(error)),
+            }
+        }
+        let surfaces = Self {
+            grips: [measure(Sport::Rower)?, skierg, measure(Sport::Bike)?],
             bike: meshes.bike_fit,
-        })
+        };
+        Ok((surfaces, ski_thumb_wraps))
     }
 
     /// Returns the measured grip for `sport` and `side`.
@@ -677,6 +748,7 @@ fn measure_grip(
                 radii: Some([low, high]),
                 extent,
                 drawn,
+                thumb_wrap: None,
             })
         }
         held_round => {
@@ -728,9 +800,57 @@ fn measure_grip(
                 radii: None,
                 extent: drawn,
                 drawn,
+                thumb_wrap: None,
             })
         }
     }
+}
+
+/// Measures the hand of `side` and solves its thumb that wraps the SkiErg
+/// `grip`. The top of the grip is the top of its measured extent.
+fn measure_thumb_wrap(
+    athlete: &Athlete,
+    skin: &AthleteSkin,
+    side: Side,
+    grip: &MeasuredGrip,
+) -> Result<MeasuredThumbWrap, GripSurfaceError> {
+    let fail = |reason| GripSurfaceError::ThumbWrap { side, reason };
+    let backs = finger_backs(athlete, skin, side)
+        .ok_or_else(|| fail("the back of a finger cannot be measured"))?;
+    let pad = thumb_pad(athlete, skin, side).ok_or_else(|| fail("the pad cannot be measured"))?;
+    let flesh = thumb_flesh(athlete, skin, side, pad)
+        .ok_or_else(|| fail("the flesh of the thumb cannot be measured"))?;
+    let distal_skin = thumb_distal_skin(athlete, skin, side)
+        .ok_or_else(|| fail("the skin of the thumb tip cannot be measured"))?;
+    let frame = athlete_hand_frame(athlete, side);
+    let chains = athlete_hand_chains(athlete, side)?;
+    let distal = chains
+        .iter()
+        .find(|chain| chain.digit == "thumb")
+        .and_then(|chain| chain.joints.get(2))
+        .ok_or_else(|| fail("the hand has no thumb"))?
+        .quaternion;
+    let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, grip);
+    let grip_top = ski_grip_top(athlete, side, frame, grip)?;
+    let pivots = grip_top.pivots;
+    let search = ThumbWrapSearch {
+        pad: distal * pad,
+        finger_backs: backs,
+        flesh,
+        distal_skin: distal_skin.clone(),
+        grip_top,
+    };
+    let report = solve_thumb_wrap(&chains, &options, frame, &search).ok_or_else(|| {
+        fail("no pose in the human range wraps the front of the grip clear of it")
+    })?;
+    Ok(MeasuredThumbWrap {
+        finger_backs: backs,
+        pad,
+        flesh,
+        distal_skin,
+        pivots,
+        pose: report.pose,
+    })
 }
 
 /// Returns the seat radius: the distance of the surface from the axis in
@@ -823,8 +943,58 @@ mod tests {
             &asset("authored/rowing-shell.glb"),
             &asset("authored/ski-pole.glb"),
             &asset("authored/bike.glb"),
+            &asset("authored/rowplay-athlete.glb"),
         )
         .expect("the drawn grips")
+    }
+
+    /// A SkiErg thumb without a wrap is a SkiErg failure. The strict
+    /// measure refuses it, as the app build does. The other measure returns
+    /// it apart: the RowErg and BikeErg grips are the same, and the body
+    /// solver accepts the surfaces, as `cargo xtask hero-fit` needs.
+    #[test]
+    fn a_skierg_thumb_without_a_wrap_does_not_stop_the_other_sports() {
+        use crate::replay::body::BodySolver;
+        let athlete = athlete();
+        let whole = meshes();
+        let measured = GripSurfaces::measure(&athlete, &whole).expect("the grip surfaces");
+        // Without faces, the hand cannot be measured.
+        let mut meshes = whole;
+        meshes.athlete.triangles.clear();
+        let refused = GripSurfaces::measure(&athlete, &meshes);
+        assert!(
+            matches!(
+                refused,
+                Err(GripSurfaceError::ThumbWrap {
+                    side: Side::Left,
+                    ..
+                })
+            ),
+            "{refused:?}"
+        );
+        let (surfaces, wraps) = GripSurfaces::measure_ski_thumb_wraps_apart(&athlete, &meshes)
+            .expect("the grip surfaces");
+        assert!(
+            matches!(wraps, Err(GripSurfaceError::ThumbWrap { .. })),
+            "{wraps:?}"
+        );
+        for side in Side::BOTH {
+            for sport in [Sport::Rower, Sport::Bike] {
+                assert_eq!(
+                    surfaces.grip(sport, side),
+                    measured.grip(sport, side),
+                    "{sport:?} {side:?}"
+                );
+            }
+            let ski = surfaces.grip(Sport::Skierg, side);
+            assert!(ski.thumb_wrap.is_none(), "{side:?}");
+            assert_eq!(
+                ski.surface,
+                measured.grip(Sport::Skierg, side).surface,
+                "{side:?}"
+            );
+        }
+        BodySolver::new(&athlete, surfaces).expect("the body solver");
     }
 
     /// Returns the distance from `point` to the triangle `[a, b, c]`

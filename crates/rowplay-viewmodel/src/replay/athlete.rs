@@ -761,6 +761,84 @@ fn check_finite(side: Side, what: &'static str, v: DVec3) -> Result<(), AthleteE
     })
 }
 
+/// The skinned mesh of the athlete in its bind pose, for the measurements
+/// of the hand ([`super::hand_flesh`]).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AthleteSkin {
+    /// The bind positions of the vertices (m).
+    pub positions: Vec<DVec3>,
+    /// The four joints of each vertex, in skin order.
+    pub joints: Vec<[u32; 4]>,
+    /// The four weights of each vertex.
+    pub weights: Vec<[f32; 4]>,
+    /// The triangles as indices into [`Self::positions`].
+    pub triangles: Vec<[u32; 3]>,
+}
+
+/// Reads the skinned mesh of an athlete GLB that [`read_athlete`] accepts.
+///
+/// # Errors
+/// Returns [`AthleteError`] if the mesh or an accessor cannot be read.
+pub fn read_athlete_skin(glb: &[u8]) -> Result<AthleteSkin, AthleteError> {
+    let glb = read(glb)?;
+    let mesh = glb
+        .mesh(0)
+        .ok_or_else(|| skin_error("must hold exactly one mesh"))?;
+    let mut skin = AthleteSkin::default();
+    for primitive in mesh.primitives() {
+        let attribute = |semantic: Semantic, name: &str| {
+            primitive
+                .get(&semantic)
+                .ok_or_else(|| skin_error(format!("primitive has no {name}")))
+        };
+        let offset =
+            u32::try_from(skin.positions.len()).map_err(|_| skin_error("has too many vertices"))?;
+        let (positions, _) = read_floats(
+            &glb,
+            &attribute(Semantic::Positions, "POSITION")?,
+            "positions",
+        )?;
+        let (joints, _) = read_uints(&glb, &attribute(Semantic::Joints(0), "JOINTS_0")?, "joints")?;
+        let (weights, _) = read_floats(
+            &glb,
+            &attribute(Semantic::Weights(0), "WEIGHTS_0")?,
+            "weights",
+        )?;
+        let indices = primitive
+            .indices()
+            .ok_or_else(|| skin_error("primitive has no indices"))?;
+        let (indices, _) = read_uints(&glb, &indices, "indices")?;
+        let vertices = positions.len() / 3;
+        if joints.len() != vertices * 4 || weights.len() != vertices * 4 {
+            return Err(skin_error(
+                "joints and weights are not four for each vertex",
+            ));
+        }
+        if indices.iter().any(|&index| index as usize >= vertices) {
+            return Err(skin_error("an index is past the primitive's vertices"));
+        }
+        skin.positions.extend(
+            positions
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|p| DVec3::from_array(p.map(f64::from))),
+        );
+        skin.joints
+            .extend(joints.as_chunks::<4>().0.iter().copied());
+        skin.weights
+            .extend(weights.as_chunks::<4>().0.iter().copied());
+        skin.triangles.extend(
+            indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|triangle| triangle.map(|index| index + offset)),
+        );
+    }
+    Ok(skin)
+}
+
 fn skin_error(message: impl Into<String>) -> AthleteError {
     AthleteError::Skin(message.into())
 }

@@ -73,6 +73,7 @@ equivalent.
 | `crates/rowplay-core/src/replay/ski_equipment.rs` | `skiEquipment.ts` | — | |
 | `crates/rowplay-core/src/replay/bike_equipment.rs` | — | — | The pedal angle of Kautz et al. (1991) and the grip closure of the drop. |
 | `crates/rowplay-core/src/replay/hand_grip.rs` | `handGrip.ts` | `ReplayHandClosure.swift` | |
+| `crates/rowplay-core/src/replay/hand_grip/thumb_wrap.rs` | — | — | The SkiErg thumb wrap. Napier 1956, Cooney et al. 1981, Barakat et al. 2013: [athlete.md](athlete.md#the-skierg-thumb). |
 | `crates/rowplay-core/src/replay/wrist.rs` | `handGrip.ts`, `rigV4.ts`, `renderer3dV4Motion.ts` | `ReplayAthleteContactSolver.swift` | Channel orientation, wrist budgets. |
 | `crates/rowplay-core/src/replay/arm_ik.rs` | — | — | Tolani et al. 2000, Kallmann 2008. |
 | `crates/rowplay-core/src/replay/joint_angles.rs` | — | — | ISB convention (Wu et al. 2005). The file gives the source of each range. |
@@ -125,6 +126,7 @@ equivalent.
 | `crates/rowplay-viewmodel/src/replay/body/deformation.rs` | — | — | ADR 0025. |
 | `crates/rowplay-viewmodel/src/replay/grip.rs` | `renderer3d.ts` (`gripContractFor`), the three avatar files | — | |
 | `crates/rowplay-viewmodel/src/replay/grip_surface.rs` | — | — | Measured on the drawn equipment. |
+| `crates/rowplay-viewmodel/src/replay/hand_flesh.rs` | — | — | The finger backs and the thumb pad, measured on the athlete mesh. |
 | `crates/rowplay-viewmodel/src/replay/athlete.rs` | `rowplay-athlete-v4.contract.json` (names, hierarchy) | `ReplayAthleteCatalog.swift` | ADR 0021. |
 | `crates/rowplay-viewmodel/src/replay/hud.rs` | `routes/replay/[id]/+page.svelte` | `ReplayRivalGapFormatting` | |
 | `crates/rowplay-viewmodel/src/replay/race.rs` | `comparabilityGuard.ts`, `engine.ts` | `ReplayRaceGap.swift` | |
@@ -304,7 +306,7 @@ in the Rust column shows that the port follows Studio.
 | BikeErg elbow | Elbow below the shoulder | — | The pole turns toward the drop axis until the ulnar deviation is in range (`bike_arm_pole`) | Owner decision. The fixed pole was out of range on each step. |
 | Digit flesh | 0.9 mm for all digits | — | One value for each digit and station, from the GLB (`StationFlesh`) | The web value put the skin 8 to 15 mm into the grips. |
 | Grip surfaces | Cylinders of 23, 16 and 18 mm | — | Measured on the drawn grips (`GripSurfaces::measure`) | The application draws its own grips. |
-| SkiErg thumb | Opposed 1.75 rad | — | Derived, along the pole to the grip top | The web value points the thumb to the tip. The thumb seat is open. |
+| SkiErg thumb | Opposed 1.75 rad | — | Derived, wrapped across the front of the grip (`solve_thumb_wrap`) | The web value points the thumb to the tip. The thumb rests near the index and middle backs, not seated. |
 | RowErg thumb | Opposed 0.3 rad | — | Derived, on the end face | The web value keeps the longer thumb off the end. |
 | SkiErg pole length | 1.37 m | — | 85 % of stature to the strap (`ski_equipment::POLE_LENGTH`) | FIS measure. Owner decision. |
 | SkiErg pole mesh | V3 leaves, grip 0.042 m down | Y-long fit, 0.075 m | `ski-pole.glb`, `+Z`, the web fit | The leaves stay at the pole root, not scaled. |

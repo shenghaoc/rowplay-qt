@@ -34,6 +34,7 @@ pub mod glb;
 pub mod grip;
 pub mod grip_surface;
 pub mod hall;
+pub mod hand_flesh;
 pub mod hud;
 pub mod instance_table;
 pub mod materials;

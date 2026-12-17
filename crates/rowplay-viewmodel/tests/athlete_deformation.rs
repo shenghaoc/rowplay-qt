@@ -152,7 +152,7 @@ const SPORTS: [Sport; 3] = [Sport::Rower, Sport::Skierg, Sport::Bike];
 
 fn rig(bytes: &[u8]) -> Rig {
     let athlete = read_athlete(bytes).expect("the athlete");
-    let meshes = GripMeshes::read(SHELL, POLE, BIKE).expect("the drawn grips");
+    let meshes = GripMeshes::read(SHELL, POLE, BIKE, bytes).expect("the drawn grips");
     let surfaces = GripSurfaces::measure(&athlete, &meshes).expect("the grip surfaces");
     let solver = BodySolver::new(&athlete, surfaces).expect("the body solver");
     let grips = SPORTS.map(|sport| {
@@ -162,7 +162,7 @@ fn rig(bytes: &[u8]) -> Rig {
                 sport,
                 side,
                 solver.hand_frame(side),
-                solver.grip_surface(sport, side),
+                solver.measured_grip(sport, side),
             )
             .expect("the grip")
         })
@@ -815,6 +815,191 @@ fn the_shoulder_shapes_move_the_upper_sleeves_and_no_role() {
             } else {
                 assert_eq!(*shoulder, 0, "{material}: {moved:?}");
             }
+        }
+    }
+}
+
+/// Returns the point of triangle `[a, b, c]` nearest to `p` (Ericson,
+/// "Real-Time Collision Detection", 5.1.5).
+fn nearest_on_triangle(p: V3, [a, b, c]: [V3; 3]) -> V3 {
+    let (ab, ac, ap) = (b - a, c - a, p - a);
+    let (d1, d2) = (ab.dot(ap), ac.dot(ap));
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return a;
+    }
+    let bp = p - b;
+    let (d3, d4) = (ab.dot(bp), ac.dot(bp));
+    if d3 >= 0.0 && d4 <= d3 {
+        return b;
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return a + ab * (d1 / (d1 - d3));
+    }
+    let cp = p - c;
+    let (d5, d6) = (ab.dot(cp), ac.dot(cp));
+    if d6 >= 0.0 && d5 <= d6 {
+        return c;
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return a + ac * (d2 / (d2 - d6));
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
+        return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+    }
+    let denominator = 1.0 / (va + vb + vc);
+    a + ab * (vb * denominator) + ac * (vc * denominator)
+}
+
+/// Returns the signed distance of `p` from the nearest of `triangles`:
+/// negative behind its face, which is inside the skin.
+fn signed_skin_distance(p: V3, triangles: &[[V3; 3]]) -> f64 {
+    // Nearer than the half thickness of a finger, the side of the nearest
+    // face tells inside from outside. Farther, the point is outside.
+    let mut best = (f64::INFINITY, 1.0);
+    for &triangle in triangles {
+        let near = nearest_on_triangle(p, triangle);
+        let distance = p.distance(near);
+        if distance < best.0 {
+            let normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
+            best = (distance, (p - near).dot(normal).signum());
+        }
+    }
+    if best.0 > 0.01 {
+        best.0
+    } else {
+        best.0 * best.1
+    }
+}
+
+/// The SkiErg thumb on the drawn skin, both hands, at the five SkiErg
+/// phases, with the pole at the pivot of the phase. The thumb wraps the
+/// front of the grip and rests near the index and middle fingers:
+///
+/// - the skin of the distal phalanx, the pad included, is below the top of
+///   the grip;
+/// - no vertex of the two phalanges is deeper than 2 mm in the skin of a
+///   finger or in the grip;
+/// - no thumb vertex is deeper than 2 mm in the skin of a finger.
+///
+/// The test prints the gap of the pad to the backs of the fingers and the
+/// depth in the grip of the skin weighted to the metacarpal. It does not
+/// bound them: the pad is not seated, and the metacarpal skin is the
+/// thenar, which the seat of the hand on the grip places.
+#[test]
+fn the_skierg_thumb_wraps_the_grip_on_the_skin() {
+    use rowplay_viewmodel::replay::athlete::Digit;
+    let rig = rig(GLB);
+    let athlete = &rig.athlete;
+    let skin = &rig.skin;
+    let weighted = |vertex: usize, helpers: &[usize]| -> f64 {
+        skin.joints[vertex]
+            .iter()
+            .zip(skin.weights[vertex])
+            .filter(|(joint, _)| helpers.contains(joint))
+            .map(|(_, weight)| weight)
+            .sum()
+    };
+    for (name, sport, step) in PHASES {
+        if sport != Sport::Skierg {
+            continue;
+        }
+        let at = f64::from(step);
+        let stroke = fallback_stroke_pose(sport, at / 2000.0 * std::f64::consts::TAU, 30.0);
+        let stroked = rig
+            .solver
+            .pose_stroke(&solve_rig_pose(sport, &stroke, at * 3.0, false));
+        let drawn = draw(&rig, sport, &stroked.posed);
+        for side in Side::BOTH {
+            let helpers = |digit: Digit| -> Vec<usize> {
+                [Segment::Proximal, Segment::Intermediate, Segment::Distal]
+                    .map(|segment| {
+                        athlete
+                            .helper(side, Some(digit), segment)
+                            .expect("a helper")
+                    })
+                    .to_vec()
+            };
+            let thumb = helpers(Digit::Thumb);
+            let fingers: Vec<usize> = [Digit::Index, Digit::Middle, Digit::Ring, Digit::Pinky]
+                .into_iter()
+                .flat_map(helpers)
+                .collect();
+            let backs: Vec<usize> = [Digit::Index, Digit::Middle]
+                .into_iter()
+                .flat_map(helpers)
+                .collect();
+            let hand = drawn.joints[athlete.joint(BoneRole::sided(side, Limb::Hand))].inverse();
+            let local = |vertex: usize| hand.transform_point3(drawn.posed[vertex]);
+            let triangles_of = |set: &[usize]| -> Vec<[V3; 3]> {
+                skin.triangles
+                    .iter()
+                    .filter(|triangle| triangle.iter().all(|&v| weighted(v, set) > 0.5))
+                    .map(|triangle| triangle.map(local))
+                    .collect()
+            };
+            let finger_skin = triangles_of(&fingers);
+            let back_skin = triangles_of(&backs);
+            let pivot = rig.solver.pole_pivot(side);
+            let turn = stroked.pivots[usize::from(side == Side::Right)];
+            let (centre, axis) = (pivot.grip(turn), pivot.axis(turn));
+            let grip = rig.solver.measured_grip(sport, side);
+            let basis = rowplay_core::replay::hand_grip::section_basis(centre, axis);
+            let clearance = |p: V3| {
+                let d = p - centre;
+                grip.surface
+                    .clearance_at(d.dot(axis), [d.dot(basis[0]), d.dot(basis[1])])
+            };
+            let top = grip.extent[1];
+            let mut highest = f64::NEG_INFINITY;
+            let mut pad = f64::INFINITY;
+            // The depth in a finger and in the grip of the metacarpal skin
+            // and of the phalanx skin.
+            let mut depth = [[0.0_f64; 2]; 2];
+            for vertex in 0..skin.rest.len() {
+                if weighted(vertex, &thumb) <= 0.5 {
+                    continue;
+                }
+                let p = local(vertex);
+                let phalanx = weighted(vertex, &thumb[1..]) > weighted(vertex, &thumb[..1]);
+                let row = &mut depth[usize::from(phalanx)];
+                row[0] = row[0].max(-signed_skin_distance(p, &finger_skin));
+                row[1] = row[1].max(-clearance(p));
+                if weighted(vertex, &thumb[2..]) > 0.5 {
+                    highest = highest.max((p - centre).dot(axis));
+                    pad = pad.min(signed_skin_distance(p, &back_skin));
+                }
+            }
+            eprintln!(
+                "{name} {side:?}, pivot {:.2}°: tip {:.4} mm below the top, pad {:.2} mm off \
+                 the backs; metacarpal {:.2} mm in a finger, {:.2} mm in the grip; phalanges \
+                 {:.2} mm in a finger, {:.2} mm in the grip",
+                turn.to_degrees(),
+                (top - highest) * 1e3,
+                pad * 1e3,
+                depth[0][0] * 1e3,
+                depth[0][1] * 1e3,
+                depth[1][0] * 1e3,
+                depth[1][1] * 1e3,
+            );
+            // The search holds the skin of the distal phalanx at the top or
+            // below it. The drawn skin is stored in f32, 0.1 µm at these
+            // coordinates, and adds the corrective shapes.
+            assert!(
+                highest <= top + 1e-6,
+                "{name} {side:?}: the tip is {} µm over the top",
+                (highest - top) * 1e6
+            );
+            assert!(
+                depth[0][0].max(depth[1][0]) <= 0.002,
+                "{name} {side:?}: the thumb is in a finger"
+            );
+            assert!(
+                depth[1][1] <= 0.002,
+                "{name} {side:?}: a phalanx is in the grip"
+            );
         }
     }
 }

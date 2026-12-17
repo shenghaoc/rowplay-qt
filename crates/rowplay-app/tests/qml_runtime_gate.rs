@@ -1961,9 +1961,11 @@ fn shell_walk_produces_no_qml_runtime_errors() {
     // The expected count is the closure of the athlete on the grip surfaces
     // of the drawn equipment (`the_grip_seats_the_recorded_digits` in
     // `athlete_body.rs`). The RowErg seats all five digits of each hand. The
-    // SkiErg and BikeErg seat the four fingers and no thumb, which is open
-    // work ("Thumbs" and "Open work" in docs/athlete.md). A count does not
-    // prove contact of the deformed skin.
+    // SkiErg and BikeErg seat the four fingers and no thumb. The SkiErg
+    // thumb wraps the front of the grip and rests near the backs of the
+    // index and middle fingers, 20 mm off them on the skin: not seated. The
+    // BikeErg thumb does not touch the drop ("Thumbs" and "Open work" in
+    // docs/athlete.md). A count does not prove contact of the deformed skin.
     let expected_for = |sport: &str| if sport == "row" { "10/10" } else { "8/10" };
     for sport in sports {
         let grip_needle = format!("replay grip {sport}:");

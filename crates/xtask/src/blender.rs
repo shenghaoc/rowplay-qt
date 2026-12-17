@@ -145,7 +145,7 @@ fn athlete(sha: &str) -> Result<ExitCode> {
 /// pivots of the reference strokes and the joint ranges.
 fn check_athlete(athlete: &[u8], shell: &[u8], pole: &[u8], bike: &[u8]) -> Result<()> {
     let read = read_athlete(athlete)?;
-    let meshes = GripMeshes::read(shell, pole, bike)?;
+    let meshes = GripMeshes::read(shell, pole, bike, athlete)?;
     let grips = GripSurfaces::measure(&read, &meshes)?;
     BodySolver::new(&read, grips)?;
     Ok(())
