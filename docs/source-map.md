@@ -264,7 +264,7 @@ in the Rust column shows that the port follows Studio.
 | Area | Web | Studio | Rust | Reason |
 | --- | --- | --- | --- | --- |
 | `warp_stroke_phase` | Piecewise linear, C0 | The same | C1 and periodic, a cubic Hermite for each half | The C0 seam gave speed jumps on the SkiErg. The contract is the same. |
-| Stroke pose | Restrained amplitude, entry-end progress | Livelier, time progress | Web | The application uses the web pipeline only. |
+| Stroke pose | Restrained amplitude, entry-end progress | Livelier, time progress | Web timing and intensity, without the amplitude and the fatigue | The application uses the web pipeline only. Nothing read the amplitude or the fatigue. |
 | SkiErg drive share | 0.34 from rate, power and duration | The same | `SKIERG_POLING_SHARE`, 26.61875 % | Owner decision. Holmberg et al. 2005 and Zhu et al. 2024. The web value has no source. |
 | Playback clock | `requestAnimationFrame` loop | Tick-driven state | Studio. The clock runs only while the replay plays. | A `FrameAnimation` renders at display rate. A change while paused renders its own frame. |
 | Ghost clock | Sampled at the player's frame time | Elapsed from the ghost's first stroke | Web (`race_gap::ghost_elapsed_at`) | The two agree only for equal start times. |
