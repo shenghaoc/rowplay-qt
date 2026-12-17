@@ -930,3 +930,47 @@ fn search_roll() {
         println!("found {found}");
     }
 }
+
+/// The rig's thumb metacarpal rest orientation relative to the third metacarpal (bind pose).
+#[test]
+fn thumb_rest_vs_cooney() {
+    let athlete = read_athlete(GLB).unwrap();
+    for side in Side::BOTH {
+        let world = |name: &str| athlete.joints[athlete.joint_index(name).unwrap()].inverse_bind.inverse();
+        let p = |name: &str| world(name).w_axis.truncate();
+        let ax = |name: &str, k: usize| { let m = world(name); [m.x_axis, m.y_axis, m.z_axis][k].truncate().normalize() };
+        let n = |s: &str| format!("athlete{side:?}{s}");
+        let long = (p(&n("MiddleProximal")) - p(&n("Hand"))).normalize();
+        let radial0 = p(&n("IndexProximal")) - p(&n("PinkyProximal"));
+        let radial = (radial0 - long * radial0.dot(long)).normalize();
+        let mut palmar = long.cross(radial);
+        if palmar.dot(-ax(&n("MiddleProximal"), 2)) < 0.0 { palmar = -palmar; }
+        let dorsal = -palmar;
+        let t = ax(&n("ThumbProximal"), 1);
+        let tdorsal = ax(&n("ThumbProximal"), 2);
+        let in_plane = t - palmar * t.dot(palmar);
+        let div = in_plane.dot(radial).atan2(in_plane.dot(long)).to_degrees();
+        let abd = t.dot(palmar).asin().to_degrees();
+        // transport the hand dorsal to the thumb axis by the minimal rotation from long to t
+        let q = DQuat::from_rotation_arc(long, t);
+        let d0 = q * dorsal;
+        let pron = d0.cross(tdorsal).dot(t).atan2(d0.dot(tdorsal)).to_degrees();
+        // Euler: flex about the dorsal-palmar axis, then abduction about the moved radio-ulnar axis, then twist.
+        for sf in [1.0, -1.0] {
+            let qf = DQuat::from_axis_angle(palmar, sf * div.to_radians());
+            let l1 = qf * long;
+            let r1 = qf * radial;
+            let abd2 = l1.cross(t).dot(r1).atan2(l1.dot(t));
+            let qa = DQuat::from_axis_angle(r1, abd2);
+            let tt = qa * l1;
+            let d2 = qa * (qf * dorsal);
+            let pron2 = d2.cross(tdorsal).dot(t).atan2(d2.dot(tdorsal)).to_degrees();
+            println!("   euler sf {sf}: flex {div:.1} abd {:.1} twist {pron2:.1} (axis err {:.4})", abd2.to_degrees(), (tt - t).length());
+        }
+        // nail direction in the hand frame
+        println!("{side:?}: thumb axis (radial {:.2}, distal {:.2}, palmar {:.2}); toward radial {div:.1}° in palm plane, palmar abduction {abd:.1}°, axial rotation of nail vs hand dorsum {pron:.1}° (nail dir radial {:.2} distal {:.2} palmar {:.2})",
+            t.dot(radial), t.dot(long), t.dot(palmar), tdorsal.dot(radial), tdorsal.dot(long), tdorsal.dot(palmar));
+        let cmc = p(&n("ThumbProximal")) - p(&n("Hand"));
+        println!("   cmc offset from hand head (radial {:.1} distal {:.1} palmar {:.1}) mm", cmc.dot(radial)*1e3, cmc.dot(long)*1e3, cmc.dot(palmar)*1e3);
+    }
+}
