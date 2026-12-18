@@ -546,7 +546,10 @@ mod tests {
             let scene = |race: &Race| {
                 let player = race.player();
                 let pose = player.stroke_pose();
-                let cues = AccentCues::from_graph(&sample_motion_graph(race.sport(), &pose));
+                let cues = AccentCues::from_graph(
+                    &sample_motion_graph(race.sport(), &pose),
+                    player.position().slope,
+                );
                 let accents = player.accents(cues, race.course(), Lane::Live, false);
                 (player.position(), pose, player.surge(), accents)
             };

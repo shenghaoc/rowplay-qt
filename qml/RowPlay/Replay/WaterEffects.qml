@@ -288,9 +288,11 @@ Node {
         emitter.side = at.x < 0 ? -1 : 1
     }
 
-    // Returns the start of the wake in the lane frame: the stern of the hull,
-    // at the wake height. The stern is the maximum +z of the hull bounds
-    // (`row_equipment::HULL_STERN`), mapped through the hull node. The
+    // Returns the start of the wake in the lane frame: below the stern of the
+    // hull, at the wake height over the water. The wake is on the water: the
+    // heave and the pitch of the hull do not move it up or down. The stern is
+    // the maximum +z of the hull bounds (`row_equipment::HULL_STERN`), mapped
+    // through the hull node. The
     // function removes the stroke surge (the z of the rig), which bunches the
     // stamps. Without a hull, the trail starts at
     // `emitterZ`. If the rower has no hull bounds, the function logs one
@@ -311,7 +313,7 @@ Node {
         }
         var stern = Qt.vector3d(0, 0, b.maximum.z)
         var at = lane.mapPositionFromScene(hull.mapPositionToScene(stern))
-        return Qt.vector3d(at.x, at.y + wl.wakeHeight, at.z - rig.position.z)
+        return Qt.vector3d(at.x, wl.wakeHeight, at.z - rig.position.z)
     }
 
     // Sets the two halves of the wake at the stern `at`. The port half is one

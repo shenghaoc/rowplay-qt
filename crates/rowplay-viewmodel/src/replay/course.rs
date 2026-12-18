@@ -22,8 +22,8 @@
 
 use noise::{NoiseFn, Perlin};
 use rowplay_core::models::Sport;
+use rowplay_core::replay::hull_float::rower_hull_float;
 use rowplay_core::replay::motion_graph::ReplayMotionGraph;
-use rowplay_core::replay::surge::rower_hull_pitch;
 
 use glam::DVec3;
 
@@ -413,7 +413,7 @@ const ROLL_SIZE: f64 = 0.0301;
 /// published.
 const ROLL_CELLS: f64 = 2.0;
 
-/// The motion-graph channel values that make the accents.
+/// The values of one moment that make the accents.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct AccentCues {
     /// The vertical offset in metres.
@@ -426,21 +426,26 @@ pub struct AccentCues {
 }
 
 impl AccentCues {
-    /// Returns the cues of one sampled motion graph. The amplitudes of the
-    /// vertical movement are authored.
+    /// Returns the cues of one sampled motion graph, with the mean speed of
+    /// the athlete `speed` (m/s).
+    ///
+    /// The hull of the rower floats on the water
+    /// ([`rowplay_core::replay::hull_float`]): its heave and its pitch are
+    /// the answer to the weights and to the movement of the rower. The
+    /// skis are on the snow and the bike is on the track: they have no
+    /// vertical movement.
     #[must_use]
-    pub fn from_graph(graph: &ReplayMotionGraph) -> Self {
+    pub fn from_graph(graph: &ReplayMotionGraph, speed: f64) -> Self {
         match graph {
-            ReplayMotionGraph::Rower(graph) => Self {
-                bob: graph.accents.vertical.value * 0.13,
-                pitch: rower_hull_pitch(graph),
-                roll_share: 1.0 - BURIED_BLADE_ROLL_DAMPING * graph.contacts.blade_water.value,
-            },
-            ReplayMotionGraph::Skierg(graph) => Self {
-                bob: graph.accents.rebound.value * 0.08,
-                ..Self::default()
-            },
-            ReplayMotionGraph::Bike(_) => Self::default(),
+            ReplayMotionGraph::Rower(graph) => {
+                let float = rower_hull_float(graph, speed);
+                Self {
+                    bob: float.heave,
+                    pitch: float.pitch,
+                    roll_share: 1.0 - BURIED_BLADE_ROLL_DAMPING * graph.contacts.blade_water.value,
+                }
+            }
+            ReplayMotionGraph::Skierg(_) | ReplayMotionGraph::Bike(_) => Self::default(),
         }
     }
 }
@@ -666,7 +671,7 @@ mod tests {
 
     fn rower_cues(cycle: f64) -> AccentCues {
         let pose = fallback_stroke_pose(Sport::Rower, cycle * 2.0 * PI, 30.0);
-        AccentCues::from_graph(&sample_motion_graph(Sport::Rower, &pose))
+        AccentCues::from_graph(&sample_motion_graph(Sport::Rower, &pose), 4.3)
     }
 
     #[test]
