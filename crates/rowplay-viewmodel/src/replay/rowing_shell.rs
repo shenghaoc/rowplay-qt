@@ -675,8 +675,8 @@ mod tests {
     }
 
     /// The drawn hull agrees with the law in 0.5 mm, and in 0.25 mm at the
-    /// waterline. The samples are at heights of ±45 mm, the range of the bob
-    /// and the roll. The difference is from the chords of the mesh.
+    /// waterline. The samples are at heights of ±45 mm, more than the range
+    /// of the heave and the roll. The difference is from the chords of the mesh.
     #[test]
     fn the_section_law_is_the_drawn_hull() {
         let law = HullSections::read(&shell_bytes()).expect("the law");
@@ -777,11 +777,12 @@ mod tests {
         );
     }
 
-    /// The tips and the deck ends of the hull stay above the water at the
-    /// maximum bob of the rower.
+    /// The tips and the deck ends of the hull stay above the water through
+    /// the stroke, with the heave and the pitch of the float
+    /// (`rowplay_core::replay::hull_float`): at 16 to 44 spm and from rest
+    /// to 6.5 m/s. The fastest 2,000 m of a single is a mean of 5.1 m/s.
     #[test]
     fn the_ends_stay_above_the_water() {
-        const BOB: f64 = 0.0194;
         let hull = positions("row:boat:hull");
         let lo = hull.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
         let hi = hull.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
@@ -798,23 +799,29 @@ mod tests {
             "tips: bow {bow_tip:.4} stern {stern_tip:.4}; \
              deck at 3 m: bow {bow_deck:.4} stern {stern_deck:.4}"
         );
-        for top in [bow_tip, stern_tip] {
-            assert!(top > BOB, "{report}");
-        }
-        // The bob and the pitch together, over the stroke.
+        let mut lowest = [f64::INFINITY; 4];
         for step in 0..200 {
             let phase = f64::from(step) / 200.0 * std::f64::consts::TAU;
-            for rate in [20.0, 30.0, 40.0] {
-                let pose = fallback_stroke_pose(Sport::Rower, phase, rate);
-                let cues = AccentCues::from_graph(&sample_motion_graph(Sport::Rower, &pose));
-                for (z, top) in [(lo, bow_tip), (hi, stern_tip)] {
-                    let height = top + cues.bob - z * cues.pitch;
-                    assert!(height > 0.0, "{step} at {rate} spm: {height:.4}; {report}");
+            for rate in [16.0, 20.0, 30.0, 40.0, 44.0] {
+                for speed in [0.0, 3.0, 5.0, 6.5] {
+                    let pose = fallback_stroke_pose(Sport::Rower, phase, rate);
+                    let cues =
+                        AccentCues::from_graph(&sample_motion_graph(Sport::Rower, &pose), speed);
+                    let ends = [
+                        (lo, bow_tip),
+                        (hi, stern_tip),
+                        (-3.0, bow_deck),
+                        (3.0, stern_deck),
+                    ];
+                    for (low, (z, top)) in lowest.iter_mut().zip(ends) {
+                        *low = low.min(top + cues.bob - z * cues.pitch);
+                    }
                 }
             }
         }
-        for top in [bow_deck, stern_deck] {
-            assert!(top - BOB > 0.04, "{report}");
-        }
+        println!("lowest: {lowest:.4?}; {report}");
+        let [bow, stern, bow_end, stern_end] = lowest;
+        assert!(bow > 0.0 && stern > 0.0, "{lowest:?}; {report}");
+        assert!(bow_end > 0.04 && stern_end > 0.04, "{lowest:?}; {report}");
     }
 }

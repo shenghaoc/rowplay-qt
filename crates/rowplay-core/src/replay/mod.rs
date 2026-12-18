@@ -11,6 +11,7 @@ pub mod bike_equipment;
 pub mod comparability;
 pub mod engine;
 pub mod hand_grip;
+pub mod hull_float;
 pub mod joint_angles;
 pub mod monotone_curve;
 pub mod motion;
@@ -37,6 +38,7 @@ pub mod vector;
 pub mod wrist;
 
 pub use engine::{Frame, ReplaySpeed, ReplayState, sample_at};
+pub use hull_float::{HullFloat, rower_hull_float};
 pub use monotone_curve::{CurvePoint, MonotoneCurve};
 pub use motion::{PerfGovernor, damp_factor};
 pub use motion_graph::{ReplayMotionGraph, sample_motion_graph};
@@ -51,5 +53,5 @@ pub use stroke_model::{
     StrokePose, StrokeTimeline, build_stroke_timeline, catch_transitions, fallback_stroke_pose,
     reduced_motion, stroke_pose_at,
 };
-pub use surge::{Surge, rower_hull_pitch};
+pub use surge::Surge;
 pub use travel::Travel;

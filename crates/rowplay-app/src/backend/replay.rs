@@ -1469,7 +1469,10 @@ impl ReplayBackend {
         let live_poles = posed.and_then(|posed| posed.poles);
 
         let placement = race.course().place(distance, Lane::Live);
-        let cues = AccentCues::from_graph(&sample_motion_graph(sport, &stroke));
+        let cues = AccentCues::from_graph(
+            &sample_motion_graph(sport, &stroke),
+            player.position().slope,
+        );
         let accent = player.accents(cues, race.course(), Lane::Live, self.reduce_motion);
 
         let course_moved = distance != self.last_distance;
@@ -1661,7 +1664,10 @@ impl ReplayBackend {
             let ghost_poles = g_posed.and_then(|posed| posed.poles);
 
             let g_placement = race.course().place(g_distance, Lane::Ghost);
-            let g_cues = AccentCues::from_graph(&sample_motion_graph(sport, &g_stroke));
+            let g_cues = AccentCues::from_graph(
+                &sample_motion_graph(sport, &g_stroke),
+                ghost.position().slope,
+            );
             let g_accent = ghost.accents(g_cues, race.course(), Lane::Ghost, self.reduce_motion);
 
             let gf = &mut self.ghost_frame;
