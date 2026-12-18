@@ -38,7 +38,15 @@ pub fn rig(sport: Sport) -> ChaseRig {
         // The RowErg rig is not the web's. This is the shot of a race
         // broadcast: a long lens on the stern quarter, low over the water.
         // The lens brings the bank and the lines of buoys near to the boat,
-        // and the boat fills the picture. `ROWER_PAIR_RIG` frames the pair.
+        // and the boat fills the picture. The pair has the same rig and
+        // lens: on the straight 2,000 m line (ADR 0030) the comparison
+        // pullback puts the camera 21 m to 64 m behind the midpoint of the
+        // pair on a viewport of aspect 1.25 to 2.4, within the engage and
+        // release gaps. The camera stays over the water that the boats use
+        // (`CameraInput::water_behind`): where the pullback needs more
+        // room than the water has, as on a portrait viewport at the start
+        // line, the camera stops at the end of the water and the lens
+        // opens until the pair is in the picture.
         Sport::Rower => ChaseRig {
             back: 10.4,
             height: 1.5,
@@ -68,19 +76,6 @@ pub fn rig(sport: Sport) -> ChaseRig {
     }
 }
 
-/// The RowErg rig for the pair of boats, which is the web's. The long lens of
-/// the solo rig would put the camera 40 m behind the pair, and on the
-/// loop that is on the bank.
-pub(crate) const ROWER_PAIR_RIG: ChaseRig = ChaseRig {
-    back: 4.05,
-    height: 1.78,
-    ahead: 0.88,
-    lateral: 2.16,
-    aim_y: 0.84,
-};
-/// The vertical field of view of [`ROWER_PAIR_RIG`] in degrees.
-pub(crate) const ROWER_PAIR_FOV: f64 = 40.0;
-
 /// Returns the base vertical field of view of a sport in degrees.
 #[must_use]
 pub(crate) fn base_fov(sport: Sport) -> f64 {
@@ -92,8 +87,6 @@ pub(crate) fn base_fov(sport: Sport) -> f64 {
 
 /// Added field of view at full speed in degrees.
 pub(crate) const SPEED_CAMERA_FOV_GAIN: f64 = 2.0;
-/// The desktop back distance of the RowErg pair.
-pub(crate) const ROWER_DESKTOP_BACK: f64 = 5.4;
 /// A viewport with a smaller aspect is narrow.
 pub(crate) const NARROW_ASPECT: f64 = 1.25;
 /// Added back distance with a ghost.
@@ -137,6 +130,11 @@ pub const ROWER_GHOST_FRAME_ENGAGE: f64 = 12.0;
 /// drawn along the course, in metres.
 pub const ROWER_GHOST_FRAME_RELEASE: f64 = 18.0;
 
+/// The least room that the bound of the water leaves the camera, in metres:
+/// the back distance of the RowErg rig. A course gives more than this at
+/// each place; the floor keeps the lens finite for an input that does not.
+const WATER_ROOM_MIN: f64 = 10.4;
+
 /// The camera inputs of one frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CameraInput {
@@ -148,6 +146,13 @@ pub struct CameraInput {
     pub tangent_x: f64,
     /// See `tangent_x`.
     pub tangent_z: f64,
+    /// Unit normal of the course at the focus on the ground plane: the side
+    /// of a positive lane offset ([`super::course::Placement::nx`]). The
+    /// camera stands on this side (on the inside on the velodrome), away
+    /// from the ghost lane, and stays there when an open course turns back.
+    pub normal_x: f64,
+    /// See `normal_x`.
+    pub normal_z: f64,
     /// Metres that the live athlete moved after the previous frame. A seek
     /// gives a negative or very large value.
     pub advanced: f64,
@@ -168,6 +173,10 @@ pub struct CameraInput {
     /// course as drawn, the shorter way around the lap, in metres. Infinity
     /// without a ghost. The SkiErg camera does not read it.
     pub ghost_gap: f64,
+    /// The water behind the live focus, along the tangent, in metres
+    /// ([`super::course::Course::water_behind`]). The camera stands no
+    /// farther back. Infinity where the course has no such end.
+    pub water_behind: f64,
 }
 
 /// The camera state. Pass the state of the previous frame.
@@ -227,12 +236,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         })
     });
     let rower = sport == Sport::Rower;
-    let rower_pair = rower && ghost.is_some();
-    let base = if rower_pair {
-        ROWER_PAIR_FOV
-    } else {
-        base_fov(sport)
-    };
+    let base = base_fov(sport);
     let narrow = input.aspect < NARROW_ASPECT;
     let layout_mode =
         u8::from(narrow) | (u8::from(input.reduce_motion) << 1) | (u8::from(ghost.is_some()) << 2);
@@ -249,6 +253,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     let mut smoothed = prev.smoothed_speed;
     let mut fov = prev.fov;
     let mut lens = base;
+    let mut blend = 1.0;
     if input.reduce_motion {
         smoothed = 0.0;
         fov = base;
@@ -263,21 +268,15 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         }
         lens = base + ((smoothed - 3.0) / 6.0).clamp(0.0, 1.0) * SPEED_CAMERA_FOV_GAIN;
         // A paused scene snaps the position on a change of layout, and the lens with it.
-        let blend = if prev.initialised && (input.playing || !layout_changed) {
-            damp_factor(2.5, dt)
-        } else {
-            1.0
-        };
+        if prev.initialised && (input.playing || !layout_changed) {
+            blend = damp_factor(2.5, dt);
+        }
         fov += (lens - fov) * blend;
     }
 
     // A narrow stage and a ghost move the camera back. With a ghost, the
     // focus is the midpoint of the pair.
-    let rig = if rower_pair {
-        ROWER_PAIR_RIG
-    } else {
-        rig(sport)
-    };
+    let rig = rig(sport);
     let ghost_pullback = if ghost.is_some() { GHOST_PULLBACK } else { 0.0 };
     let narrow_scale = if rower {
         if ghost.is_some() {
@@ -291,11 +290,9 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         1.2
     };
     let base_back = if input.reduce_motion {
-        (if rower_pair { 6.2 } else { rig.back + 0.8 }) + ghost_pullback
+        rig.back + 0.8 + ghost_pullback
     } else if narrow {
         (rig.back + ghost_pullback) * narrow_scale
-    } else if rower_pair {
-        ROWER_DESKTOP_BACK + ghost_pullback
     } else {
         rig.back + ghost_pullback
     };
@@ -323,10 +320,9 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     };
     // With a ghost, the back increases until the pair and its margin fill
     // `COMPARISON_FILL` of the horizontal half-tangent. This is correct up
-    // to the largest chord of the 1 km loop. On the velodrome and on the
-    // water the gate above holds the chord to the release gap. The distance
-    // is that of the lens at the end of its change, because the RowErg has a
-    // wider lens for the pair.
+    // to the largest chord of the SkiErg loop. On the velodrome and on the
+    // water the gate above holds the gap along the course to the release
+    // gap. The distance is that of the lens at the end of its change.
     let vertical_half_fov = lens.to_radians() * 0.5;
     let horizontal_half_fov = (vertical_half_fov.tan() * input.aspect.max(0.01)).atan();
     let comparison_margin = if rower {
@@ -347,14 +343,32 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
 
     let tangent_len = input.tangent_x.hypot(input.tangent_z).max(1e-6);
     let (tx, tz) = (input.tangent_x / tangent_len, input.tangent_z / tangent_len);
-    // The outside of the course: the radial direction of the loop, and the
-    // right of the direction of travel on the velodrome, which is not a
-    // circle.
-    let (rx, rz) = if sport == Sport::Bike {
-        (-tz, tx)
+    // The camera stays over the water. `room` is the water behind the
+    // framed point. Where the fit above needs more, the camera stands at
+    // the end of the water and the lens opens until the pair is in the
+    // same part of the picture.
+    let room = if input.water_behind.is_nan() {
+        f64::INFINITY
     } else {
-        let focus_radius = focus_x.hypot(focus_z).max(1e-6);
-        (focus_x / focus_radius, focus_z / focus_radius)
+        (input.water_behind + (focus_x - fx) * tx + (focus_z - fz) * tz).max(WATER_ROOM_MIN)
+    };
+    let (back, lens) = if back > room {
+        let half = (comparison_span * 0.5 + comparison_margin) / (room * COMPARISON_FILL);
+        let open = 2.0 * (half / input.aspect.max(0.01)).atan().to_degrees();
+        fov += (open.max(lens) - lens) * blend;
+        (room, open.max(lens))
+    } else {
+        (back, lens)
+    };
+    // The outside of the course is the normal of its route: the radial
+    // direction of the loop, the outside of the velodrome and, on the
+    // rowing line, the side away from the ghost lane, on the way out and on
+    // the way back.
+    let normal_len = input.normal_x.hypot(input.normal_z);
+    let (rx, rz) = if normal_len > 1e-6 {
+        (input.normal_x / normal_len, input.normal_z / normal_len)
+    } else {
+        (-tz, tx)
     };
     let eye = |distance: f64| {
         DVec3::new(
@@ -415,6 +429,12 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         next.fov = lens;
     } else if prev.aim.distance_squared(look_at) > 1.0 {
         next.aim = look_at;
+    }
+    // The lag of the camera does not take it past the end of the water.
+    let behind = (focus_x - next.position.x) * tx + (focus_z - next.position.z) * tz;
+    if behind > room {
+        next.position.x += tx * (behind - room);
+        next.position.z += tz * (behind - room);
     }
     for value in [&mut next.position, &mut next.aim] {
         *value = DVec3::select(value.is_finite_mask(), *value, DVec3::ZERO);
@@ -576,6 +596,8 @@ mod tests {
             focus_z: 30.0,
             tangent_x: 1.0,
             tangent_z: 0.0,
+            normal_x: 0.0,
+            normal_z: 1.0,
             advanced,
             dt,
             playing,
@@ -583,6 +605,7 @@ mod tests {
             reduce_motion: false,
             ghost_placement: None,
             ghost_gap: f64::INFINITY,
+            water_behind: f64::INFINITY,
         }
     }
 
@@ -610,7 +633,7 @@ mod tests {
     }
 
     #[test]
-    fn the_rower_alone_has_the_long_lens_and_the_pair_the_web_rig() {
+    fn the_rower_and_the_pair_have_the_long_lens() {
         let state = chase(
             Sport::Rower,
             input(true, 0.016, 0.0),
@@ -628,35 +651,55 @@ mod tests {
             assert!((end.dot(right) / end.dot(forward)).abs() < half, "x {x}");
         }
 
-        // A paused seek to a near ghost snaps the position and the lens.
+        // The pair on the exported 2,000 m line, side by side at 1,000 m:
+        // the same long lens, and both shells in the picture from stern to
+        // bow. The camera stays on the side away from the ghost lane.
+        let course = super::super::course::Course::for_sport(Sport::Rower);
+        let live = course.place(1000.0, super::super::course::Lane::Live);
+        let ghost = course.place(1000.0, super::super::course::Lane::Ghost);
         let mut pair = input(false, 0.0, 20.0);
-        pair.ghost_placement = Some((0.0, 29.0));
+        pair.focus_x = live.x;
+        pair.focus_z = live.z;
+        pair.tangent_x = live.tx;
+        pair.tangent_z = live.tz;
+        pair.normal_x = live.nx;
+        pair.normal_z = live.nz;
+        pair.ghost_placement = Some((ghost.x, ghost.z));
         pair.ghost_gap = 0.0;
-        let framed = chase(Sport::Rower, pair, state);
-        assert!((framed.position[0] + ROWER_DESKTOP_BACK + GHOST_PULLBACK).abs() < 1e-9);
-        assert!(
-            (framed.position[1] - (ROWER_PAIR_RIG.height + COMPARISON_HEIGHT_RATE)).abs() < 1e-9
-        );
-        assert_eq!(framed.fov, ROWER_PAIR_FOV);
+        for aspect in [1.0, 1.5, 16.0 / 9.0, 2.4] {
+            pair.aspect = aspect;
+            let framed = chase(Sport::Rower, pair, state);
+            assert!(framed.framing_ghost);
+            assert_eq!(framed.fov, 20.0);
+            assert!(framed.position[0] <= live.x - (solo.back + GHOST_PULLBACK));
+            assert!(
+                framed.position[2] > f64::midpoint(live.z, ghost.z),
+                "{}",
+                framed.position[2]
+            );
+            let pair_half = (framed.fov.to_radians() * 0.5).tan() * aspect;
+            let pair_forward = (framed.aim - framed.position).normalize();
+            let pair_right = pair_forward.cross(DVec3::Y).normalize();
+            for boat in [live, ghost] {
+                for x in [-3.9, 3.9] {
+                    let end = DVec3::new(boat.x + x, 0.1, boat.z) - framed.position;
+                    assert!(
+                        (end.dot(pair_right) / end.dot(pair_forward)).abs() < pair_half,
+                        "aspect {aspect}, x {x}"
+                    );
+                }
+            }
+        }
 
-        // Paused in the change of lens, a seek that keeps the pair snaps the
-        // lens with the position: the fit is that of the pair's lens.
-        let mut playing = input(true, 0.016, 0.016);
-        playing.ghost_placement = Some((0.0, 29.0));
-        playing.ghost_gap = 0.0;
+        // The lens of the pair is the lens of the rower alone: playing into
+        // the pair does not change it.
+        let mut playing = pair;
+        playing.playing = true;
+        playing.dt = 0.016;
+        playing.advanced = 0.016;
+        playing.aspect = 1.5;
         let changing = chase(Sport::Rower, playing, state);
-        assert!(
-            changing.fov > 20.0 && changing.fov < 25.0,
-            "{}",
-            changing.fov
-        );
-        let mut seek = playing;
-        seek.playing = false;
-        seek.dt = 0.0;
-        seek.advanced = 250.0;
-        let sought = chase(Sport::Rower, seek, changing);
-        assert_eq!(sought.layout_mode, changing.layout_mode);
-        assert_eq!(sought.fov, ROWER_PAIR_FOV);
+        assert_eq!(changing.fov, 20.0);
 
         let mut narrow = input(true, 0.016, 0.0);
         narrow.aspect = 1.0;
@@ -728,7 +771,8 @@ mod tests {
             CameraState::new(Sport::Skierg),
         );
         // Play one frame with the focus ahead, to make a lag.
-        let rig_x = |focus_x: f64| focus_x - 3.15 + focus_x / focus_x.hypot(30.0) * 1.86;
+        // The course normal stays +z: the lateral offset adds nothing to x.
+        let rig_x = |focus_x: f64| focus_x - 3.15;
         let mut ahead = input(true, 0.016, 0.1);
         ahead.focus_x = 0.5;
         state = chase(Sport::Skierg, ahead, state);
@@ -844,7 +888,8 @@ mod tests {
         let row = chase(Sport::Rower, inp, CameraState::new(Sport::Rower));
         // A ghost with zero span adds GHOST_PULLBACK but no
         // comparisonPullback.
-        let expected_row_back = (ROWER_PAIR_RIG.back + GHOST_PULLBACK) * ROWER_NARROW_GHOST_SCALE;
+        let expected_row_back =
+            (rig(Sport::Rower).back + GHOST_PULLBACK) * ROWER_NARROW_GHOST_SCALE;
         assert!(
             (row.position[0] + expected_row_back).abs() < 1e-9,
             "{} vs {expected_row_back}",
@@ -952,7 +997,9 @@ mod tests {
 
     #[test]
     fn the_velodrome_pair_keeps_both_riders_in_the_picture() {
-        use super::super::course::{Lane, place};
+        use super::super::course::{Course, Lane};
+        let course = Course::for_sport(Sport::Bike);
+        let place = |_: Sport, metres: f64, lane: Lane| course.place(metres, lane);
         // Asserts that every corner of the two rigs is in the picture, and
         // returns the lowest corner in normalised device coordinates.
         let lowest = |aspect: f64, lap: f64, gap: f64| {
@@ -963,6 +1010,8 @@ mod tests {
             inp.focus_z = live.z;
             inp.tangent_x = live.tx;
             inp.tangent_z = live.tz;
+            inp.normal_x = live.nx;
+            inp.normal_z = live.nz;
             inp.aspect = aspect;
             inp.ghost_placement = Some((ghost.x, ghost.z));
             inp.ghost_gap = f64::abs(gap);
@@ -1021,7 +1070,7 @@ mod tests {
         );
         let mut inp = input(true, 0.016, 0.0);
         inp.ghost_placement = Some((0.0, -26.0));
-        inp.ghost_gap = super::super::course::loop_gap(0.0, 500.0);
+        inp.ghost_gap = super::super::course::Course::for_sport(Sport::Rower).gap(0.0, 500.0);
         let far = chase(Sport::Rower, inp, CameraState::new(Sport::Rower));
         assert!(!far.framing_ghost);
         assert_eq!((far.position, far.aim), (alone.position, alone.aim));
@@ -1058,6 +1107,102 @@ mod tests {
 
     const CHASE_POSITION: DVec3 = DVec3::new(3.0, 2.4, 31.0);
     const CHASE_AIM: DVec3 = DVec3::new(-1.0, 0.6, 26.0);
+
+    /// The camera of the pair stays over the water that the boats use, at
+    /// each end of the course and on each viewport, and both shells stay in
+    /// the picture. On a portrait viewport at the start line the fit needs
+    /// more water than the 100 m behind the line: the lens opens.
+    #[test]
+    fn the_rowing_camera_stays_over_the_water() {
+        use super::super::course::{Course, Lane, ROWING_WATER};
+        let course = Course::for_sport(Sport::Rower);
+        let start = course.place(0.0, Lane::Live);
+        let length = course.route().length();
+        let mut widest: f64 = 0.0;
+        let mut opened = false;
+        for aspect in [0.45, 0.6, 0.8, 1.0, 1.5, 16.0 / 9.0, 2.4] {
+            for metres in [0.0, 3.0, 20.0, 80.0, 1000.0, 1990.0, 2000.0, 2003.0, 2100.0] {
+                for gap in [-18.0, -12.0, 0.0, 12.0, 18.0_f64] {
+                    let rival = metres + gap;
+                    if rival < 0.0 || (metres <= length) != (rival <= length) {
+                        continue;
+                    }
+                    let live = course.place(metres, Lane::Live);
+                    let ghost = course.place(rival, Lane::Ghost);
+                    let mut pair = input(false, 0.0, 0.0);
+                    pair.aspect = aspect;
+                    pair.focus_x = live.x;
+                    pair.focus_z = live.z;
+                    pair.tangent_x = live.tx;
+                    pair.tangent_z = live.tz;
+                    pair.normal_x = live.nx;
+                    pair.normal_z = live.nz;
+                    pair.ghost_placement = Some((ghost.x, ghost.z));
+                    pair.ghost_gap = course.gap(metres, rival);
+                    pair.water_behind = course.water_behind(metres);
+                    let mut framing = CameraState::new(Sport::Rower);
+                    framing.framing_ghost = true;
+                    let framed = chase(Sport::Rower, pair, framing);
+                    assert!(framed.framing_ghost);
+                    // The place of the camera along the course, in metres
+                    // after the start line.
+                    let along = (framed.position.x - start.x) * start.tx
+                        + (framed.position.z - start.z) * start.tz;
+                    assert!(
+                        along >= -ROWING_WATER.0 - 1e-9 && along <= length + ROWING_WATER.1 + 1e-9,
+                        "aspect {aspect}, {metres} m, gap {gap}: camera at {along:.1} m"
+                    );
+                    opened |= framed.fov > 20.0 + 1e-9;
+                    widest = widest.max(framed.fov);
+                    let half = (framed.fov.to_radians() * 0.5).tan() * aspect;
+                    let forward = (framed.aim - framed.position).normalize();
+                    let right = forward.cross(DVec3::Y).normalize();
+                    for boat in [live, ghost] {
+                        for end in [-3.9, 3.9] {
+                            let to =
+                                DVec3::new(boat.x + boat.tx * end, 0.1, boat.z + boat.tz * end)
+                                    - framed.position;
+                            assert!(
+                                (to.dot(right) / to.dot(forward)).abs() < half,
+                                "aspect {aspect}, {metres} m, gap {gap}, end {end}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert!(opened, "no viewport needs the wider lens");
+        // The widest lens is 31.8°, on a viewport of aspect 0.45 with the
+        // ghost 18 m ahead at the start line: less than the 42° of the
+        // other sports.
+        assert!(widest < base_fov(Sport::Bike), "{widest}");
+
+        // The lag of a playing camera does not take it past the water: a
+        // boat that leaves the start line at 5 m/s, on a portrait viewport.
+        let mut state = CameraState::new(Sport::Rower);
+        state.framing_ghost = true;
+        let mut metres = 0.0;
+        for _ in 0..600 {
+            let live = course.place(metres, Lane::Live);
+            let ghost = course.place(metres, Lane::Ghost);
+            let mut pair = input(true, 1.0 / 60.0, 5.0 / 60.0);
+            pair.aspect = 0.45;
+            pair.focus_x = live.x;
+            pair.focus_z = live.z;
+            pair.tangent_x = live.tx;
+            pair.tangent_z = live.tz;
+            pair.normal_x = live.nx;
+            pair.normal_z = live.nz;
+            pair.ghost_placement = Some((ghost.x, ghost.z));
+            pair.ghost_gap = 0.0;
+            pair.water_behind = course.water_behind(metres);
+            state = chase(Sport::Rower, pair, state);
+            let along =
+                (state.position.x - start.x) * start.tx + (state.position.z - start.z) * start.tz;
+            assert!(along >= -ROWING_WATER.0 - 1e-9, "{metres} m: {along}");
+            metres += 5.0 / 60.0;
+        }
+    }
 
     /// The mirror pose is the camera pose with a negative height.
     #[test]

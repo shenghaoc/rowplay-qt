@@ -286,18 +286,6 @@ fn edges(lap: f64) -> ([f64; 3], [f64; 3]) {
     (lerp(a.inner, b.inner, t), lerp(a.outer, b.outer, t))
 }
 
-/// The distance between two lap coordinates along the lap, the shorter way
-/// around: at most half of [`LAP`]. A non-finite coordinate gives infinity.
-#[must_use]
-pub fn lap_gap(a: f64, b: f64) -> f64 {
-    let difference = a - b;
-    if !difference.is_finite() {
-        return f64::INFINITY;
-    }
-    let forward = difference.rem_euclid(LAP);
-    forward.min(LAP - forward)
-}
-
 /// The point of the surface at `lap` metres along the measuring line and
 /// `ruling` metres from the inner edge of the track. A non-finite lap gives
 /// the start.
@@ -422,20 +410,6 @@ mod tests {
             length(MEASURING_LINE)
         );
         assert!(length(STAYERS_LINE) > length(SPRINTERS_LINE));
-    }
-
-    #[test]
-    fn the_lap_gap_takes_the_shorter_way_around() {
-        assert_eq!(lap_gap(10.0, 40.0), 30.0);
-        assert_eq!(lap_gap(40.0, 10.0), 30.0);
-        // 230 m apart in workout metres is 20 m around the lap.
-        assert_eq!(lap_gap(240.0, 10.0), 20.0);
-        // Whole laps apart is together.
-        assert_eq!(lap_gap(3.0 * LAP + 5.0, 5.0), 0.0);
-        // The far side of the lap is half of it.
-        assert_eq!(lap_gap(0.0, LAP / 2.0), LAP / 2.0);
-        assert_eq!(lap_gap(f64::NAN, 5.0), f64::INFINITY);
-        assert_eq!(lap_gap(f64::INFINITY, 5.0), f64::INFINITY);
     }
 
     #[test]

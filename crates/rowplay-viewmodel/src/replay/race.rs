@@ -16,6 +16,8 @@ use rowplay_core::replay::engine::ReplayState;
 use rowplay_core::replay::race_gap::ghost_elapsed_at;
 use rowplay_core::replay::stroke_model::{StrokeTimeline, build_stroke_timeline};
 
+use super::course::Course;
+
 /// The playback of one participant: its replay state and the stroke timeline
 /// that gives its pose. Only a [`Race`] builds a playback.
 #[derive(Debug, Clone)]
@@ -59,10 +61,11 @@ pub struct OtherSport {
     pub rival: Sport,
 }
 
-/// The race in the replay: one sport, the player and an optional rival.
+/// The race in the replay: one sport and its course, the player and an
+/// optional rival.
 #[derive(Debug, Clone)]
 pub struct Race {
-    sport: Sport,
+    course: Course,
     player: Playback,
     rival: Option<Playback>,
 }
@@ -72,7 +75,7 @@ impl Race {
     #[must_use]
     pub fn new(workout: &WorkoutDetail) -> Self {
         Race {
-            sport: workout.workout.sport,
+            course: Course::for_sport(workout.workout.sport),
             player: Playback::new(workout),
             rival: None,
         }
@@ -83,10 +86,10 @@ impl Race {
     /// only if the sport is the same.
     pub fn set_workout(&mut self, workout: &WorkoutDetail) {
         let sport = workout.workout.sport;
-        if sport != self.sport {
+        if sport != self.sport() {
             self.rival = None;
+            self.course = Course::for_sport(sport);
         }
-        self.sport = sport;
         self.player = Playback::new(workout);
         self.sync_rival();
     }
@@ -99,9 +102,9 @@ impl Race {
     /// The race does not change, and the current rival stays.
     pub fn set_rival(&mut self, workout: &WorkoutDetail) -> Result<(), OtherSport> {
         let rival = workout.workout.sport;
-        if rival != self.sport {
+        if rival != self.sport() {
             return Err(OtherSport {
-                race: self.sport,
+                race: self.sport(),
                 rival,
             });
         }
@@ -118,7 +121,13 @@ impl Race {
     /// Returns the sport of the race.
     #[must_use]
     pub fn sport(&self) -> Sport {
-        self.sport
+        self.course.sport()
+    }
+
+    /// Returns the course of the race.
+    #[must_use]
+    pub fn course(&self) -> &Course {
+        &self.course
     }
 
     /// Returns the playback of the player.

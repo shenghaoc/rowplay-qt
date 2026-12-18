@@ -120,8 +120,10 @@ particle of the tier.
 
 ### Wake rate and life span
 
-- Scene speed = replay speed x playback rate x 2π x radius / 1000. The
-  radius of the live loop is 30 m. The radius of the ghost loop is 26 m.
+- Scene speed = replay speed x playback rate x the scale of the lane
+  (`Course::lane_scale`, ADR 0030). On the rowing course the scale is 1
+  for both lanes; on the SkiErg loop it is 0.188 for the live lane and
+  0.163 for the ghost lane.
 - Rate = scene speed / 0.18. This gives one particle for each 0.18 m of
   travel in the scene.
 - Life span = budget / rate. Thus the number of live particles is
@@ -137,7 +139,7 @@ quantity longer or shorter.
 
 `WaterEffects.qml` holds one `ParticleSystem3D` in a `Loader3D`. The
 emitters are children of the lane nodes. A lane node carries only the
-position on the loop and the yaw. Thus the velocities are in the frame of
+position on the course and the yaw. Thus the velocities are in the frame of
 the lane, and the particles stay level. The particles are in world space: a
 wake particle stays where the emitter put it.
 
@@ -206,7 +208,8 @@ pause.
 - **Play.** The scene makes a new system. On its second frame, the system
   puts down the trail of each lane: one positioned burst for each position
   in `wakeTrail`. An older stamp gets a shorter life, a larger scale and a
-  larger offset to its side. Thus a boat that moves always has a wake.
+  larger offset to its side. Thus a boat that moves always has a wake. The
+  trail stops at the start line.
 - **Pause.** The emitters stop. The particles continue for 1 s, which is
   sufficient for the spray in the air to land. Then the loader unloads the
   system. A paused replay shows no wake and no spray.
