@@ -465,7 +465,9 @@ def check_on_line(structures, instances, problems):
 def write_line(path, rows):
     """Writes the centreline, the lanes and the boards, in glTF axes. `lanes`
     has the offsets of the two boats and `laneOffsets` those of all lanes.
-    An offset is in metres to the right of the direction of travel."""
+    An offset is in metres to the right of the direction of travel.
+    `circuit` has the return lane and the two turns of a boat that rows on
+    after the finish (`rowing_course.RETURN`)."""
     length = sum(math.dist(a, b) for (_, a), (_, b) in zip(rows, rows[1:]))
     record = {
         "course": rowing_course.COURSE,
@@ -475,6 +477,8 @@ def write_line(path, rows):
         "laneWidth": rowing_course.LANE_WIDTH,
         "laneOffsets": [rowing_course.lane(n) for n in range(1, rowing_course.LANE_COUNT + 1)],
         "boards": list(rowing_course.BOARDS),
+        "circuit": {"returnOffset": rowing_course.RETURN, "turnAfter": rowing_course.TURN_AFTER,
+                    "turnBefore": rowing_course.TURN_BEFORE},
         "points": [{"course": round(d, 3), "position": _gltf(p)} for d, p in rows],
     }
     path.write_text(json.dumps(record, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")

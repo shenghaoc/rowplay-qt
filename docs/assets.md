@@ -288,7 +288,7 @@ athletes and the equipment. They have no file.
 | `velodrome.blend` | The source of the BikeErg velodrome |
 | `velodrome-line.json` | The edges of the track at each column of its mesh, for the route (`export_velodrome.py`) |
 | `rowing-dressing.blend` | The source of the course dressing |
-| `rowing-course-line.json` | The centreline of the 2,000 m rowing course at its true scale, the offset of each lane and the distances of the boards (`export_dressing.py`). The replay does not read it yet |
+| `rowing-course-line.json` | The centreline of the 2,000 m rowing course at its true scale, the offset of each lane, the distances of the boards, and the return lane with the two turns of a boat that rows on after the finish (`export_dressing.py`). The replay does not read it yet |
 | `ski-dressing.blend` | The source of the SkiErg dressing |
 | `rowplay-athlete.blend` | The source of the athlete: geometry, UVs, materials, rig and weights |
 | `sources/rowplay-human-base-male-v1.4.1.blend` | The CC0 base of the athlete, kept as approved (ADR 0021) |

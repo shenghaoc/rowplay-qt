@@ -44,6 +44,25 @@ CUTS = (-80.0, COURSE + 145.0)
 # The course distance of the front of the fingers of the start bridge: the
 # stern of a single of 8.1 m is under the front (`rowing_venue_steps/05_start.py`).
 START_TIP = -7.75
+# The line of buoys of the traffic water, in metres from lane 6
+# (`rowing_venue_steps/09_furniture.py`).
+TRAFFIC_BUOYS = 2.5
+# The return lane of a boat that rows on after the finish: the middle of the
+# traffic water, between its line of buoys and the bank. It is also the
+# middle between the finish flag (5.5 m outside the lanes) and the open
+# water of `export_dressing.py`.
+RETURN = LANE_COUNT * LANE_WIDTH / 2 + (TRAFFIC_BUOYS + TRAFFIC) / 2
+# The two turns of that boat. A turn is a half circle between a race lane
+# and the return lane, thus its radius is half of their separation.
+# TURN_AFTER is the course distance of the centre of the turn after the
+# finish. No rule gives it. The turning buoys are 25 m after the line and
+# 20 m from the centreline; a scull is 2.81 m from the hull to the tip of
+# its blade and a turning buoy has a radius of 0.55 m. Lane 2 clears the
+# left buoy with a centre before 2,012.9 m, and lane 1 clears it with a
+# centre after 2,002.7 m. TURN_BEFORE is the course distance that the turn
+# to the race lane reaches: the start line, because the fingers of the
+# start bridge are behind it.
+TURN_AFTER, TURN_BEFORE = COURSE + 8.0, 0.0
 # The buoys of the lanes (R4, FM): the spacing in the start zone and after
 # it, and the length of the start zone and of the finish zone.
 START_SPACING, SPACING = 5.0, 10.0
