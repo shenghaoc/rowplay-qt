@@ -22,7 +22,7 @@ use rowplay_core::replay::stroke_model::{StrokePose, catch_transitions, reduced_
 use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
-use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase, mirror_view};
+use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase_on, mirror_view};
 use rowplay_viewmodel::replay::course::{AccentCues, Lane, Placement};
 use rowplay_viewmodel::replay::equipment::{
     accent_rotation, crank_rotation, layout_json as equipment_layout_json, pole_rotation,
@@ -1473,15 +1473,17 @@ impl ReplayBackend {
         // Read the course position of the ghost before the camera frames the
         // pair. A paused replay renders no subsequent pass to correct it.
         let ghost_distance = race.rival().map(|ghost| ghost.position().value);
-        let ghost_placement = ghost_distance.and_then(|d| {
-            let at = race.course().place(d, Lane::Ghost);
-            (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
-        });
+        let ghost_at = ghost_distance
+            .map(|d| race.course().place(d, Lane::Ghost))
+            .filter(|at| at.x.is_finite() && at.z.is_finite());
+        let ghost_placement = ghost_at.map(|at| (at.x, at.z));
         // The camera frames the pair only while the ghost is close along the
         // course (`camera::GHOST_FRAME_ENGAGE`). The SkiErg camera frames it
         // at any distance.
         let ghost_gap = ghost_distance.map_or(f64::INFINITY, |d| race.course().gap(distance, d));
-        self.camera = chase(
+        // The lag of the camera is along the lane of the live athlete
+        // (`camera::chase_on`), thus the camera follows a bend.
+        self.camera = chase_on(
             sport,
             CameraInput {
                 focus_x: placement.x,
@@ -1500,8 +1502,12 @@ impl ReplayBackend {
                 ghost_placement,
                 ghost_gap,
                 water_behind: race.course().water_behind(distance),
+                along: distance,
+                metre: race.course().lane_scale(distance, Lane::Live),
+                ghost_tangent: ghost_at.map_or((0.0, 0.0), |at| (at.tx, at.tz)),
             },
             self.camera,
+            race.course().lane_about(distance),
         );
 
         let unit = AppState::get().prefs().preferred_distance_unit;
