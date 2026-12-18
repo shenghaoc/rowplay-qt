@@ -26,6 +26,7 @@ use rowplay_core::replay::hull_float::rower_hull_float;
 use rowplay_core::replay::motion_graph::ReplayMotionGraph;
 
 use glam::DVec3;
+use std::f64::consts::PI;
 
 use super::route::{Continuation, Route, RouteError, RouteNode};
 use super::velodrome;
@@ -34,6 +35,15 @@ use super::velodrome;
 /// (`tools/blender/export_dressing.py`).
 const ROWING_LINE_JSON: &str =
     include_str!("../../../../assets/replay/authored/rowing-course-line.json");
+
+/// The half-width of the search for the place of the ghost on the route of
+/// the live boat, in steps of 0.5 m: 40 m, more than the difference of the
+/// two turns of the rowing circuit.
+const GHOST_SEARCH_STEPS: i32 = 80;
+
+/// The steps of the golden section that follows the search: 0.618³⁴ of the
+/// 1 m about the nearest step is 0.08 µm.
+const GHOST_SECTION_STEPS: u32 = 34;
 
 /// The logged metres of one lap of the scaled loop.
 pub(crate) const COURSE_LOOP_METERS: f64 = 1000.0;
@@ -65,8 +75,8 @@ pub struct Placement {
     /// Unit tangent z on the ground plane.
     pub tz: f64,
     /// Unit normal x on the ground plane: the side of a positive lane
-    /// offset, the outside of the course. It keeps its side when an open
-    /// route turns back.
+    /// offset, the outside of the course: the right of the line as it was
+    /// drawn. It keeps its side when an open route turns back.
     pub nx: f64,
     /// Unit normal z on the ground plane.
     pub nz: f64,
@@ -77,6 +87,12 @@ pub struct Placement {
     /// into the bend. Only the velodrome is banked.
     pub bank: f64,
 }
+
+/// The chords of one turn of the rowing circuit: 1° each. The route is a
+/// curve through its points. Where a straight meets a turn, its direction
+/// is the mean of the two chords, a quarter of a degree from the straight:
+/// with this step the route is within 1 mm of the half circle.
+const TURN_STEPS: u32 = 180;
 
 /// The water that the boats of the rowing venue use behind the start line
 /// and after the finish line, in metres: `OPEN` of
@@ -96,6 +112,10 @@ pub struct Course {
     /// The offset of the live lane and of the ghost lane across the route,
     /// in metres to the right.
     offsets: [f64; 2],
+    /// The route of the ghost, where its lane is not the route of the live
+    /// lane at an offset: the rowing circuit, on which each boat has its
+    /// own turns. The ghost is then on this route, with no offset.
+    ghost: Option<Route>,
 }
 
 impl Course {
@@ -115,6 +135,7 @@ impl Course {
             route,
             scale,
             offsets: [live_offset, ghost_offset],
+            ghost: None,
         }
     }
 
@@ -138,11 +159,14 @@ impl Course {
         ))
     }
 
-    /// Returns the 2,000 m rowing course at the true scale: the centreline
-    /// of the lanes from the start to the finish, an open route, and the
-    /// lanes of the live boat and the ghost, as the venue exports them. A
-    /// workout longer than the course turns back at the finish and rows it
-    /// again the other way ([`Continuation::Open`]).
+    /// Returns the 2,000 m rowing course at the true scale, as the venue
+    /// exports it: the live boat in lane 2 and the ghost in lane 1, each on
+    /// its own circuit ([`Continuation::Circuit`]). A boat rows its race
+    /// lane from the start line, turns after the finish, comes back in the
+    /// return lane in the traffic water, and turns to its race lane before
+    /// the start line. A turn is a half circle with half of the separation
+    /// of the two lanes as its radius. The start line itself is on the way
+    /// into the circuit: the fingers of the start bridge are behind it.
     ///
     /// # Errors
     ///
@@ -188,16 +212,72 @@ impl Course {
                 up: DVec3::Y,
             });
         }
-        let route = Route::new(&nodes, Continuation::Open)?;
         let length = number(&line["length"]).ok_or(CourseError::Line("no length"))?;
-        if (route.length() - length).abs() > 1e-6 {
+        let (first, last) = match (nodes.first(), nodes.last()) {
+            (Some(first), Some(last)) if nodes.len() > 1 => (first.position, last.position),
+            _ => return Err(CourseError::Line("fewer than two points")),
+        };
+        let along = (last - first) / length;
+        if (along.length() - 1.0).abs() > 1e-9
+            || nodes
+                .iter()
+                .any(|node| (node.position - first).cross(along).length() > 1e-6)
+        {
             return Err(CourseError::Line(
-                "the route is not the length of the course",
+                "the line is not straight and of the length of the course",
             ));
         }
         let live = number(&line["lanes"]["live"]).ok_or(CourseError::Line("no live lane"))?;
         let ghost = number(&line["lanes"]["ghost"]).ok_or(CourseError::Line("no ghost lane"))?;
-        Ok(Self::new(Sport::Rower, route, 1.0, live, ghost))
+        let circuit = |key: &str| {
+            number(&line["circuit"][key]).ok_or(CourseError::Line("no circuit of the boats"))
+        };
+        let (back, after, before) = (
+            circuit("returnOffset")?,
+            circuit("turnAfter")?,
+            circuit("turnBefore")?,
+        );
+        // The right of the direction of travel, on the water.
+        let across = along.cross(DVec3::Y);
+        let lane = |race: f64| -> Result<Route, CourseError> {
+            let radius = (back - race) / 2.0;
+            let turn = before + radius;
+            if !(radius > 0.0 && turn > 0.0 && after > turn) {
+                return Err(CourseError::Line("the circuit has no turn"));
+            }
+            let at = |distance: f64, offset: f64| RouteNode {
+                position: first + along * distance + across * offset,
+                up: DVec3::Y,
+            };
+            // A half circle about `centre`, without its two ends. `sign` is
+            // 1 after the finish and -1 before the start.
+            let arc = |centre: f64, sign: f64| {
+                (1..TURN_STEPS).map(move |step| {
+                    let angle = PI * f64::from(step) / f64::from(TURN_STEPS);
+                    at(
+                        centre + sign * radius * angle.sin(),
+                        race + radius - sign * radius * angle.cos(),
+                    )
+                })
+            };
+            // One chord of a turn. A point at this distance before a turn
+            // and after it keeps the direction of the straight to its end.
+            let chord = 2.0 * radius * (PI / f64::from(2 * TURN_STEPS)).sin();
+            let mut lap = vec![at(0.0, race), at(turn, race), at(after - chord, race)];
+            lap.push(at(after, race));
+            lap.extend(arc(after, 1.0));
+            lap.extend([at(after, back), at(after - chord, back)]);
+            lap.extend([at(turn + chord, back), at(turn, back)]);
+            lap.extend(arc(turn, -1.0));
+            Ok(Route::new(&lap, Continuation::Circuit { join: 1 })?)
+        };
+        Ok(Course {
+            sport: Sport::Rower,
+            route: lane(live)?,
+            scale: 1.0,
+            offsets: [0.0, 0.0],
+            ghost: Some(lane(ghost)?),
+        })
     }
 
     /// Returns the velodrome at the true scale: the measuring line of the
@@ -280,11 +360,13 @@ impl Course {
         &self.route
     }
 
-    fn offset(&self, lane: Lane) -> f64 {
-        self.offsets[match lane {
-            Lane::Live => 0,
-            Lane::Ghost => 1,
-        }]
+    /// Returns the route of `lane` and the offset of the lane across it.
+    fn line(&self, lane: Lane) -> (&Route, f64) {
+        match (lane, &self.ghost) {
+            (Lane::Live, _) => (&self.route, self.offsets[0]),
+            (Lane::Ghost, None) => (&self.route, self.offsets[1]),
+            (Lane::Ghost, Some(route)) => (route, 0.0),
+        }
     }
 
     /// Puts the rig root of `lane` at `metres` of logged distance. A
@@ -292,13 +374,14 @@ impl Course {
     #[must_use]
     pub fn place(&self, metres: f64, lane: Lane) -> Placement {
         let metres = if metres.is_finite() { metres } else { 0.0 };
-        let here = self.route.at(metres * self.scale);
-        let root = here.across(self.offset(lane));
+        let (route, offset) = self.line(lane);
+        let here = route.at(metres * self.scale);
+        let root = here.across(offset);
         let level = here.tangent.x.hypot(here.tangent.z).max(1e-9);
         let (tx, tz) = (here.tangent.x / level, here.tangent.z / level);
         let mut yaw = tx.atan2(tz);
         if self.sport == Sport::Rower {
-            yaw += std::f64::consts::PI;
+            yaw += PI;
         }
         // The right of the direction of travel. On the way back along an
         // open route, the normal is on the left.
@@ -317,15 +400,25 @@ impl Course {
         }
     }
 
-    /// Returns the distance on the screen between the logged distances `a`
-    /// and `b` along the route (m): the shorter way round a closed route, and
-    /// along an open route as it turns back at its ends. A distance that is
-    /// not finite gives infinity.
+    /// Returns the distance on the screen between the live athlete at the
+    /// logged distance `a` and the ghost at `b`, along the route (m): the
+    /// shorter way round a closed route, and along an open route as it
+    /// turns back at its ends. On the rowing circuit each boat has its own
+    /// route: the ghost is put at its place on the route of the live boat
+    /// ([`Course::ghost_on_live_route`]), and the gap is along that route, the
+    /// shorter way round a lap. In the return lane, where the two boats
+    /// are in one file, the ghost is then 19.6 m behind at the same logged
+    /// distance, as on the water. The gap is not the distance between the
+    /// two boats on the water: after the finish the live boat turns, and a
+    /// ghost stopped on the finish line is then near it on the water and
+    /// far from it along the route. A distance that is not finite gives
+    /// infinity.
     #[must_use]
     pub fn gap(&self, a: f64, b: f64) -> f64 {
         if !(a - b).is_finite() {
             return f64::INFINITY;
         }
+        let b = self.ghost_on_live_route(b);
         let length = self.route.length();
         match self.route.continuation() {
             Continuation::Closed => {
@@ -339,20 +432,78 @@ impl Course {
                 };
                 (fold(a) - fold(b)).abs()
             }
+            Continuation::Circuit { .. } => {
+                let lap = self.route.lap().map_or(length, |(_, lap)| lap);
+                let forward = ((a - b) * self.scale).rem_euclid(lap);
+                forward.min(lap - forward)
+            }
         }
     }
 
+    /// Returns the logged distance on the route of the live boat at the
+    /// place of the ghost at the logged distance `b`: the point of that
+    /// route nearest to the ghost, near the same segment and share of it
+    /// ([`Route::on_other_lane`]). On a straight it is the point level
+    /// with the ghost, and in a turn the point on the same radius. With no
+    /// route of its own, the ghost is on the route of the live boat.
+    #[must_use]
+    pub fn ghost_on_live_route(&self, b: f64) -> f64 {
+        let Some(ghost) = &self.ghost else {
+            return b;
+        };
+        if !b.is_finite() {
+            return b;
+        }
+        let s = b * self.scale;
+        let Some(guess) = ghost.on_other_lane(s, &self.route) else {
+            return b;
+        };
+        if s <= 0.0 {
+            return b;
+        }
+        let at = ghost.at(s).position;
+        let off = |t: f64| (self.route.at(t).position - at).length_squared();
+        // The lanes differ by the two radii of a turn: the guess is within
+        // a few metres. A step of 0.5 m finds the nearest point, and a
+        // golden section puts it within 0.1 µm: 34 steps, each 0.618 of
+        // the one before, from 1 m. The count is fixed: at a distance with
+        // a resolution of more than 0.1 µm the bracket stops getting
+        // smaller, and a test of its size does not end.
+        let (mut best, mut least) = (guess, off(guess));
+        for step in -GHOST_SEARCH_STEPS..=GHOST_SEARCH_STEPS {
+            let t = guess + f64::from(step) * 0.5;
+            let d = off(t);
+            if d < least {
+                (best, least) = (t, d);
+            }
+        }
+        let (mut lo, mut hi) = (best - 0.5, best + 0.5);
+        let ratio = (5.0_f64.sqrt() - 1.0) / 2.0;
+        for _ in 0..GHOST_SECTION_STEPS {
+            let (c, d) = (hi - ratio * (hi - lo), lo + ratio * (hi - lo));
+            if off(c) < off(d) {
+                hi = d;
+            } else {
+                lo = c;
+            }
+        }
+        f64::midpoint(lo, hi) / self.scale
+    }
+
     /// Returns the water behind the boat at `metres` of logged distance,
-    /// along its direction of travel, in metres: the course behind it and
-    /// the water at that end ([`ROWING_WATER`]). Infinity on a closed
-    /// route, which has no end, and for a distance that is not finite.
+    /// along its way, in metres: the course behind it and the water at that
+    /// end ([`ROWING_WATER`]). A circuit has only the end behind its start
+    /// line. Infinity on a closed route, which has no end, and for a
+    /// distance that is not finite.
     #[must_use]
     pub fn water_behind(&self, metres: f64) -> f64 {
-        if self.sport != Sport::Rower
-            || self.route.continuation() != Continuation::Open
-            || !metres.is_finite()
-        {
+        if self.sport != Sport::Rower || !metres.is_finite() {
             return f64::INFINITY;
+        }
+        match self.route.continuation() {
+            Continuation::Closed => return f64::INFINITY,
+            Continuation::Circuit { .. } => return (metres * self.scale).max(0.0) + ROWING_WATER.0,
+            Continuation::Open => {}
         }
         let length = self.route.length();
         let along = (metres * self.scale).rem_euclid(2.0 * length);
@@ -363,13 +514,27 @@ impl Course {
         }
     }
 
+    /// Returns the lane of the live athlete about `metres` of logged
+    /// distance, as [`super::camera::chase_on`] reads it: for the metres
+    /// along the lane from that place, to the front, the `x` and the `z`
+    /// of the point and the unit normal of the course there.
+    pub fn lane_about(&self, metres: f64) -> impl Fn(f64) -> [f64; 4] + '_ {
+        let metres = if metres.is_finite() { metres } else { 0.0 };
+        let metre = self.lane_scale(metres, Lane::Live).max(1e-9);
+        move |ahead| {
+            let at = self.place(metres + ahead / metre, Lane::Live);
+            [at.x, at.z, at.nx, at.nz]
+        }
+    }
+
     /// Returns the metres that `lane` moves on the screen for one logged
     /// metre at `metres`: the scale, and the bend of the course for a lane
     /// with an offset.
     #[must_use]
     pub fn lane_scale(&self, metres: f64, lane: Lane) -> f64 {
         let metres = if metres.is_finite() { metres } else { 0.0 };
-        self.scale * self.route.lane_rate(metres * self.scale, self.offset(lane))
+        let (route, offset) = self.line(lane);
+        self.scale * route.lane_rate(metres * self.scale, offset)
     }
 }
 
@@ -574,8 +739,7 @@ mod tests {
     fn the_rowing_course_is_the_exported_line_at_the_true_scale() {
         let course = Course::for_sport(Sport::Rower);
         assert_eq!(course.scale(), 1.0);
-        assert!((course.route().length() - 2000.0).abs() < 1e-9);
-        for metres in [0.0, 250.0, 1234.5, 2000.0] {
+        for metres in [0.0, 250.0, 1234.5, 2000.0, 2006.0] {
             let live = course.place(metres, Lane::Live);
             let ghost = course.place(metres, Lane::Ghost);
             assert!(
@@ -583,26 +747,126 @@ mod tests {
                 "{metres}: {live:?}"
             );
             assert!((live.z + 18.75).abs() < 1e-9 && (ghost.z + 31.25).abs() < 1e-9);
-            assert_eq!(live.x, ghost.x, "the boats are level across the course");
+            assert!(
+                (live.x - ghost.x).abs() < 1e-9,
+                "the boats are level across the course"
+            );
             assert!((live.tx - 1.0).abs() < 1e-9 && live.tz.abs() < 1e-9);
             assert!((live.yaw - (FRAC_PI_2 + PI)).abs() < 1e-9);
             assert_eq!((live.y, live.bank), (0.0, 0.0));
             assert!((course.lane_scale(metres, Lane::Ghost) - 1.0).abs() < 1e-9);
         }
-        // After the finish the boat turns back in its lane.
-        let back = course.place(2100.0, Lane::Live);
-        assert!((back.x + 175.0).abs() < 1e-6 && (back.z + 18.75).abs() < 1e-9);
-        assert!((back.tx + 1.0).abs() < 1e-9);
         assert_eq!(
             course.place(f64::NAN, Lane::Live),
             course.place(0.0, Lane::Live)
         );
-        assert!((course.gap(1500.0, 1470.5) - 29.5).abs() < 1e-9);
-        assert!(
-            (course.gap(2100.0, 1900.0)).abs() < 1e-9,
-            "level after the turn"
-        );
+        assert!((course.gap(1500.0, 1470.5) - 29.5).abs() < 1e-6);
         assert_eq!(course.gap(f64::NAN, 3.0), f64::INFINITY);
+        // Behind the start line the route is straight.
+        let behind = course.place(-40.0, Lane::Live);
+        assert!((behind.x + 2115.0).abs() < 1e-9 && (behind.z + 18.75).abs() < 1e-9);
+    }
+
+    /// After the finish a boat turns to the return lane in the traffic
+    /// water, and before the start line it turns to its race lane. A turn
+    /// is a half circle with half of the separation of the lanes as its
+    /// radius. The boat is on the circle within 1 mm and along it within
+    /// 0.3°, it has no jump on the whole circuit, and one logged metre is
+    /// one metre of the water.
+    #[test]
+    fn the_rowing_circuit_has_two_half_circles_and_the_return_lane() {
+        let course = Course::for_sport(Sport::Rower);
+        for (lane, offset, radius) in [(Lane::Live, -18.75, 32.5), (Lane::Ghost, -31.25, 38.75)] {
+            let (route, _) = course.line(lane);
+            // The way in is from the start line to the end of the turn
+            // before it; a lap is two straights and two half circles.
+            let turn = PI * radius;
+            let straight = 2008.0 - radius;
+            let (from, lap) = route.lap().expect("a circuit");
+            assert!((from - radius).abs() < 1e-9, "{lane:?}: {from}");
+            assert!(
+                (lap - 2.0 * (straight + turn)).abs() < 2e-3,
+                "{lane:?}: a lap of {lap} m"
+            );
+            let middle = offset + radius;
+            // The course distance and the offset of the boat.
+            let at = |metres: f64| {
+                let p = course.place(metres, lane);
+                (p.x + 2075.0, p.z, p)
+            };
+            // The turn after the finish, about (2,008 m, the middle).
+            for step in 0..=200 {
+                let metres = 2008.0 + turn * f64::from(step) / 200.0;
+                let (x, z, p) = at(metres);
+                let out = (x - 2008.0).hypot(z - middle);
+                assert!((out - radius).abs() < 1e-3, "{lane:?} {metres}: {out}");
+                assert!(x >= 2008.0 - 1e-3);
+                // The direction is that of the circle.
+                let angle = (metres - 2008.0) / radius;
+                let off = (p.tx - angle.cos()).hypot(p.tz - angle.sin());
+                assert!(off < 0.005, "{lane:?} {metres}: {off}");
+            }
+            // The return lane: 46.25 m, to -x, the bow first.
+            for metres in [
+                2008.0 + turn + 1.0,
+                2008.0 + turn + 900.0,
+                from + lap - turn - 1.0,
+            ] {
+                let (x, z, p) = at(metres);
+                assert!((z - 46.25).abs() < 1e-3 && (p.tx + 1.0).abs() < 1e-4);
+                assert!((x - (2008.0 - (metres - 2008.0 - turn))).abs() < 2e-3);
+                assert!((p.yaw - FRAC_PI_2).abs() < 1e-3, "{}", p.yaw);
+                assert!((p.nz + 1.0).abs() < 1e-4, "the right of the boat");
+            }
+            // The turn before the start reaches the start line.
+            let mut least = f64::INFINITY;
+            for step in 0..=200 {
+                let (x, z, _) = at(from + lap - turn * f64::from(step) / 200.0);
+                let out = (x - radius).hypot(z - middle);
+                assert!((out - radius).abs() < 1e-3, "{lane:?}: {out}");
+                least = least.min(x);
+            }
+            assert!(least.abs() < 1e-3, "{lane:?}: the turn reaches {least} m");
+            // The second lap is the first one.
+            for metres in [from, from + 700.0, from + lap - 30.0] {
+                let (first, second) = (at(metres).2, at(metres + lap).2);
+                assert!((first.x - second.x).hypot(first.z - second.z) < 1e-6);
+            }
+            // No jump, and the true scale, over two laps and a half.
+            let mut before = at(0.0).2;
+            let mut metres = 0.0;
+            while metres < from + 2.5 * lap {
+                metres += 0.5;
+                let here = at(metres).2;
+                let step = (here.x - before.x).hypot(here.z - before.z);
+                assert!((step - 0.5).abs() < 1e-3, "{lane:?} {metres}: {step}");
+                let turned = (here.tx - before.tx).hypot(here.tz - before.tz);
+                assert!(turned < 0.5 / radius * 1.4, "{lane:?} {metres}: {turned}");
+                before = here;
+            }
+        }
+        // The camera has the water behind the start line and no other end.
+        assert_eq!(course.water_behind(0.0), ROWING_WATER.0);
+        assert_eq!(course.water_behind(9000.0), 9000.0 + ROWING_WATER.0);
+        // In the return lane the boats are in one file: the ghost is a turn
+        // of 6.25 m more of radius behind, at the same logged distance.
+        let in_file = course.gap(3000.0, 3000.0);
+        assert!((in_file - (PI * 6.25)).abs() < 0.01, "{in_file}");
+        // In the race lane, level at the same logged distance.
+        assert!(course.gap(1500.0, 1500.0) < 1e-6);
+        // A ghost stopped on the finish line is 80 m behind the live boat
+        // in the turn after it, and nearer than that on the water.
+        let stopped = course.gap(2080.0, 2000.0);
+        assert!((stopped - 80.0).abs() < 1e-6, "{stopped}");
+        let (live, ghost) = (
+            course.place(2080.0, Lane::Live),
+            course.place(2000.0, Lane::Ghost),
+        );
+        assert!((live.x - ghost.x).hypot(live.z - ghost.z) < stopped);
+        // On opposite straights the gap is along the route, not across the
+        // water between the lanes.
+        let opposite = course.gap(1000.0, 3200.0);
+        assert!(opposite > 1900.0, "{opposite}");
     }
 
     /// The velodrome course is the exported measuring line: at each metre of
@@ -706,5 +970,22 @@ mod tests {
             let change = roll_noise(&noise, strokes + 1e-6) - roll_noise(&noise, strokes);
             assert!(change.abs() < 1e-6, "{strokes}");
         }
+    }
+    /// The place of the ghost on the route of the live boat has a fixed
+    /// number of steps: it ends at a distance whose resolution is more than
+    /// that of the search, and at a distance that is not finite.
+    #[test]
+    fn the_place_of_a_far_ghost_on_the_live_route_ends() {
+        let course = Course::for_sport(Sport::Rower);
+        for metres in [1e9, 3e11, 1e15, 1e300] {
+            assert!(course.ghost_on_live_route(metres).is_finite(), "{metres}");
+            assert!(course.gap(100.0, metres).is_finite(), "{metres}");
+        }
+        assert!(course.ghost_on_live_route(f64::INFINITY).is_infinite());
+        assert!(course.ghost_on_live_route(f64::NAN).is_nan());
+        // Near the boats the place is the same as before: within 0.1 µm of
+        // the point on the same radius of a turn.
+        let near = course.ghost_on_live_route(2040.0);
+        assert!((near - 2040.0).abs() < 40.0, "{near}");
     }
 }

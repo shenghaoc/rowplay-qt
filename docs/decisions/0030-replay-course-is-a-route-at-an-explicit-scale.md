@@ -38,8 +38,9 @@ velodrome, a ski loop) has no place in that calculation.
 - The RowErg rows the line that the rowing venue exports
   (`assets/replay/authored/rowing-course-line.json`): the 2,000 m
   centreline, with the live boat in lane 2 (−18.75 m) and the ghost in
-  lane 1 (−31.25 m). The scale is 1. A workout longer than 2,000 m starts
-  at the start line and turns back at the finish.
+  lane 1 (−31.25 m). The scale is 1. A workout longer than 2,000 m rows a
+  circuit: after the finish the boats turn into a return lane and come
+  back to the start (ADR 0038).
 - The BikeErg rides the measuring line of the modelled velodrome
   (`velodrome::point`, ADR 0029), one node for each metre, with the up
   direction of the banking. The ghost is on the stayers' line. The scale
@@ -51,10 +52,11 @@ velodrome, a ski loop) has no place in that calculation.
 - A venue changes to the true scale when it exports its line. Only
   `Course::for_sport` changes.
 - `Course::gap` is the one distance between the athletes along the course
-  as drawn: the shorter way round a closed route, and folded at the ends
-  of an open one. The camera gates and the BikeErg gate step read it.
-- The direction of travel on an open route reverses at one point. A sport
-  that uses an open route must decide how the boat turns.
+  as drawn: the shorter way round a closed route or a circuit, and folded
+  at the ends of an open one. The camera gates and the BikeErg gate step
+  read it.
+- The direction of travel on an open route reverses at one point. No sport
+  uses an open route: the rowing course is a circuit (ADR 0038).
 - The scene reads the x, the z and the yaw of a placement. A venue with
   banking or height must also draw `Placement::y` and `Placement::bank`.
 - The chase camera takes its lateral direction from the normal of the route
