@@ -125,6 +125,15 @@ pub struct StrokePose {
     pub fatigue: f64,
     /// True if the pose comes from real strokes.
     pub real: bool,
+    /// The weight of the rest pose, 0..1: 0 in a stroke, 1 at rest. The
+    /// motion graph blends the RowErg blades to the rest pose with it
+    /// (`motion_graph::sample_motion_graph`).
+    pub rest: f64,
+    /// The rate of [`Self::rest`] (1/s).
+    pub rest_rate: f64,
+    /// True in the first stroke after a standing start. The RowErg blades
+    /// stay buried until the stroke puts them in at full depth.
+    pub from_rest: bool,
 }
 
 fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
@@ -474,6 +483,9 @@ fn make_pose(
         amplitude: amplitude(clamp(intensity, 0.0, 1.0)),
         fatigue: clamp(fatigue, 0.0, 1.0),
         real,
+        rest: 0.0,
+        rest_rate: 0.0,
+        from_rest: false,
     }
 }
 
@@ -586,19 +598,22 @@ fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
     // radians: at a whole cycle it is 0, the catch of the cycle `whole`.
     let cycle_frac = cycle.max(0.0) - whole;
     let stroke_meters = cycle_meters(timeline, whole);
-    make_pose(
-        whole as usize,
-        cycle_frac,
-        seconds_from_rate(rate, sport),
-        stroke_meters,
-        cycle_meters(timeline, whole + 1.0),
-        rate,
-        watts,
-        clamp(intensity_raw, 0.0, 1.0),
-        0.0,
-        drive_fraction(sport, cycle_rate(timeline, whole)),
-        false,
-    )
+    StrokePose {
+        from_rest: entry.is_some() && cycle < 1.0,
+        ..make_pose(
+            whole as usize,
+            cycle_frac,
+            seconds_from_rate(rate, sport),
+            stroke_meters,
+            cycle_meters(timeline, whole + 1.0),
+            rate,
+            watts,
+            clamp(intensity_raw, 0.0, 1.0),
+            0.0,
+            drive_fraction(sport, cycle_rate(timeline, whole)),
+            false,
+        )
+    }
 }
 
 /// Samples the pose at replay time `t`.
@@ -616,7 +631,8 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
     let meters = (entry.end_d - entry.start_d).max(0.0);
     let now = t.max(0.0);
     let phase = timeline.phase.at(now);
-    let cycle_frac = clamp(phase.value - entry.start_cycle, 0.0, 0.999_999);
+    let cycle = phase.value;
+    let cycle_frac = clamp(cycle - entry.start_cycle, 0.0, 0.999_999);
     let (intensity, fatigue) = intensity_and_fatigue(
         entry.watts,
         meters,
@@ -643,7 +659,7 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
 
     // The times of the stroke on the replay clock: the phase is a curve,
     // and it does not run at one speed from a catch to the next one.
-    let moment = |cycle: f64| timeline.phase.position_of(entry.start_cycle + cycle);
+    let moment = |part: f64| timeline.phase.position_of(entry.start_cycle + part);
     let clock = moment(blade_release(timeline.sport, drive_frac))
         .zip(moment(1.0))
         .map(|(release, catch)| StrokeClock {
@@ -654,6 +670,7 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
         });
     StrokePose {
         clock,
+        from_rest: cycle < 1.0,
         ..make_pose(
             entry.index,
             cycle_frac,
@@ -667,6 +684,50 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
             drive_frac,
             true,
         )
+    }
+}
+
+/// Returns the pose after the last row of `timeline`, at the cycle position
+/// `cycle` (in strokes from the start, as [`StrokeTimeline::phase`]) and
+/// the weight `rest` of the rest pose with its rate (1/s).
+///
+/// The figures are those of the last row. [`super::travel::Travel::pose`]
+/// gives the cycle and the weight.
+#[must_use]
+pub(crate) fn pose_after_finish(
+    timeline: &StrokeTimeline,
+    cycle: f64,
+    rest: f64,
+    rest_rate: f64,
+) -> StrokePose {
+    let Some(last) = timeline.entries.last() else {
+        return fallback_stroke_pose(timeline.sport, 0.0, 0.0);
+    };
+    let end = timeline.phase.at(last.end_t).value;
+    let pose = stroke_pose_at(timeline, last.end_t);
+    let whole = cycle.floor();
+    let frac = clamp(cycle - whole, 0.0, 0.999_999);
+    // A stroke that starts after the last row has the next index. The catch
+    // at the end of the last row has none: the athlete does not take it.
+    let index = pose.index + (whole - end.floor()).max(0.0) as usize;
+    let rebuilt = make_pose(
+        index,
+        frac,
+        pose.stroke_seconds,
+        pose.stroke_meters,
+        pose.stroke_meters,
+        pose.rate,
+        pose.watts,
+        pose.intensity,
+        pose.fatigue,
+        pose.drive_frac,
+        pose.real,
+    );
+    StrokePose {
+        rest: clamp(rest, 0.0, 1.0),
+        rest_rate: finite(rest_rate, 0.0),
+        from_rest: false,
+        ..rebuilt
     }
 }
 

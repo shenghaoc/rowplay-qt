@@ -3,12 +3,13 @@
 //!
 //! The position is `d(t) = d̄(t) + A(t) · g(φ(t))`:
 //!
-//! - `d̄` is the distance curve ([`super::engine::ReplayState::position`]).
+//! - `d̄` is the mean distance curve ([`super::travel::Travel::mean`]).
 //! - `φ` is the smooth phase of the timeline, in strokes.
 //! - `g` is the periodic solution of the equation of motion for the stroke
 //!   rate and the mean speed (m). It is 0 at the catch, thus the curve goes
 //!   through each logged sample. Its drive fraction is that of the rate.
-//! - `A` goes from 0 to 1. It is 0 where the mean speed is 0.
+//! - `A` goes from 0 to 1. It is 0 where the mean speed is 0. It is 1 at the
+//!   end of the standing start, where [`super::travel`] gives way to it.
 //!
 //! RowErg, with the hull speed `v` and the mean of the system `v_cm`:
 //!
@@ -26,7 +27,6 @@
 //! fixed-point iteration on one cycle is shorter than a shooting method on
 //! top of such a crate.
 
-use super::engine::ReplayState;
 use super::monotone_curve::{CurvePoint, MonotoneCurve};
 use super::motion_graph::RowerMotionGraph;
 use super::rower_centre::rower_centre;
@@ -34,17 +34,20 @@ use super::stroke_model::{StrokeTimeline, drive_fraction};
 use crate::models::Sport;
 use std::sync::OnceLock;
 
-/// The mass of the rower (kg): Busta et al. 2023, heavyweight men, scaled to
-/// the stature of the athlete (`row_equipment::SEAT_TOP`).
-const ROWER_MASS: f64 = 88.8;
+/// The mass of the athlete (kg), one reference body for the three sports:
+/// 91 kg at 1.899 m, the heavyweight men of Busta et al. 2023 (*Front.
+/// Sports Act. Living* 5:1115336), scaled to the stature of the athlete
+/// ([`super::ski_equipment::ATHLETE_STATURE`]) at their body-mass index: 91 × (1.876 / 1.899)² = 88.8.
+/// It is an estimate. The hull floats with this load (`docs/hero-fit.md`).
+pub(crate) const ATHLETE_MASS: f64 = 88.8;
 /// The mass of the boat and the two sculls (kg). Boat: the minimum of 14 kg
 /// (World Rowing, Rule Book 2026, Appendix R3). Scull: 1.4 kg each
 /// (Kleshnev, *Rowing Biomechanics Newsletter* (RBN) 2002/04).
-const BOAT_MASS: f64 = 14.0 + 2.0 * 1.4;
+pub(crate) const BOAT_MASS: f64 = 14.0 + 2.0 * 1.4;
 /// The drag factor of a men's single (N·s²/m²), air included: 3.19 ± 0.27
 /// (Kleshnev, "Propulsive efficiency of rowing", ISBS, Table 2). RBN 2003/12
 /// gives 3.22.
-const ROWING_DRAG: f64 = 3.19;
+pub(crate) const ROWING_DRAG: f64 = 3.19;
 
 /// The exponents of the blade force `x^a · (1 − x)^b` over the drive.
 ///
@@ -52,24 +55,24 @@ const ROWING_DRAG: f64 = 3.19;
 /// the two numbers of Holt et al. 2020 (doi:10.3389/fspor.2020.589013, Table
 /// 1, men's singles, 34.7 spm): the peak is 1.90 times the mean, and it is
 /// 0.43 s after the catch, which is 0.48 of the drive.
-const BLADE_FORCE: (f64, f64) = (1.94, 2.06);
+pub(crate) const BLADE_FORCE: (f64, f64) = (1.94, 2.06);
 
-/// The mass of the skier (kg), Stöggl and Holmberg 2016, with skis, boots and
-/// poles of 2.44 kg (Lundin and Stoner, ISBS, Table 1).
-const SKIER_MASS: f64 = 75.3 + 2.44;
+/// The mass of the skier (kg): the athlete with skis, boots and poles of
+/// 2.44 kg (Lundin and Stoner, ISBS, Table 1).
+pub(crate) const SKIER_MASS: f64 = ATHLETE_MASS + 2.44;
 /// Glide friction at −4 °C (Tjørstad et al. 2022, arXiv:2212.08524, Table 2).
-const GLIDE_FRICTION: f64 = 0.0241;
+pub(crate) const GLIDE_FRICTION: f64 = 0.0241;
 /// Drag area in double poling at 7 m/s (m²): 0.44 ± 0.21 (Ainegren and
 /// Jonsson 2018, *Proceedings* 2(6):313).
-const SKIER_DRAG_AREA: f64 = 0.44;
+pub(crate) const SKIER_DRAG_AREA: f64 = 0.44;
 /// Dry air at −4 °C and 101,325 Pa (kg/m³): `p / (287.05 · T)`.
-const COLD_AIR: f64 = 101_325.0 / (287.05 * 269.15);
+pub(crate) const COLD_AIR: f64 = 101_325.0 / (287.05 * 269.15);
 /// Standard gravity (m/s²).
-const GRAVITY: f64 = 9.806_65;
+pub(crate) const GRAVITY: f64 = 9.806_65;
 /// The exponents of the pole force over the poling time, as
 /// [`BLADE_FORCE`]. The peak is at 0.37 of the poling time, and 0.40 of the
 /// impulse is before it (Horvath et al. 2026, *Sports Eng.* 29:27).
-const POLE_FORCE: (f64, f64) = (0.37, 0.63);
+pub(crate) const POLE_FORCE: (f64, f64) = (0.37, 0.63);
 
 /// The mean pitch range of a single in a stroke (rad): 0.4°, the middle of
 /// the 0.3–0.5° of Loschner et al. (ISBS, "The effect of boat orientation on
@@ -152,17 +155,27 @@ fn periodic(
         .collect()
 }
 
+/// `x^a · (1 − x)^b` at the part `cycle` of a cycle, with `x = cycle /
+/// share` over the first `share` of the cycle and 0 after it.
+pub(crate) fn pulse_at((a, b): (f64, f64), share: f64, cycle: f64) -> f64 {
+    let x = cycle / share;
+    if (0.0..1.0).contains(&x) {
+        x.powf(a) * (1.0 - x).powf(b)
+    } else {
+        0.0
+    }
+}
+
+/// The centre of mass of the rower toward the bow (m, [`rower_centre`]) at
+/// the part `cycle` of a stroke at `rate` (spm).
+pub(crate) fn rower_centre_at(cycle: f64, rate: f64) -> f64 {
+    rower_centre(cycle, drive_fraction(Sport::Rower, rate))[0]
+}
+
 /// `x^a · (1 − x)^b` over the first `share` of the cycle.
-fn pulse_shape((a, b): (f64, f64), share: f64) -> Vec<f64> {
+fn pulse_shape(force: (f64, f64), share: f64) -> Vec<f64> {
     (0..POINTS)
-        .map(|i| {
-            let x = i as f64 / POINTS as f64 / share;
-            if x < 1.0 {
-                x.powf(a) * (1.0 - x).powf(b)
-            } else {
-                0.0
-            }
-        })
+        .map(|i| pulse_at(force, share, i as f64 / POINTS as f64))
         .collect()
 }
 
@@ -192,11 +205,11 @@ fn solve(sport: Sport, rate: f64, speed: f64) -> Cycle {
     let centre: Vec<f64> = (0..POINTS)
         .map(|i| rower_centre(i as f64 / POINTS as f64, share)[0])
         .collect();
-    let mass = ROWER_MASS + BOAT_MASS;
+    let mass = ATHLETE_MASS + BOAT_MASS;
     let relative: Vec<f64> = (0..POINTS)
         .map(|i| {
             let ahead = centre[(i + 1) % POINTS] - centre[(i + POINTS - 1) % POINTS];
-            -ROWER_MASS / mass * ahead / (2.0 * period / POINTS as f64)
+            -ATHLETE_MASS / mass * ahead / (2.0 * period / POINTS as f64)
         })
         .collect();
     periodic(
@@ -328,62 +341,100 @@ pub struct Surge {
 /// check is at points, thus some distance is necessary.
 const FORWARD_MARGIN: f64 = 0.9;
 impl Surge {
-    /// Prepares the surge. Returns `None` for the BikeErg and for a workout
-    /// with no strokes: the speed ripple of a crank turn is less than 1 %.
+    /// Prepares the surge from `from` (s) to the end of the timeline, about
+    /// the mean distance `mean`. Returns `None` for the BikeErg and for a
+    /// workout with no strokes: the speed ripple of a crank turn is less than
+    /// 1 %.
+    ///
+    /// `from` is the end of the standing start ([`super::travel`]). The
+    /// nodes are there and at the start of each later row. `A` is 1 at
+    /// `from`, because the start ends at a speed. [`Self::keep_forward`] is
+    /// not applied.
     #[must_use]
-    pub fn new(timeline: &StrokeTimeline, state: &ReplayState) -> Option<Self> {
-        if timeline.sport == Sport::Bike || timeline.entries.is_empty() {
+    pub(crate) fn new(timeline: &StrokeTimeline, mean: &MonotoneCurve, from: f64) -> Option<Self> {
+        let last = timeline.entries.last()?;
+        if timeline.sport == Sport::Bike || from.is_nan() || from >= last.end_t {
             return None;
         }
-        let distance = state.curve();
-        let rows: Vec<(f64, f64)> = timeline
-            .entries
-            .iter()
-            .map(|entry| {
-                let seconds = entry.end_t - entry.start_t;
+        let edges: Vec<f64> = std::iter::once(from)
+            .chain(
+                timeline
+                    .entries
+                    .iter()
+                    .map(|entry| entry.start_t)
+                    .filter(|at| *at > from),
+            )
+            .chain(std::iter::once(last.end_t))
+            .fold(Vec::new(), |mut edges, at| {
+                // A row of no time, from a log at 0.1 s resolution, is no
+                // edge.
+                if edges.last().is_none_or(|edge: &f64| at > *edge + 1e-9) {
+                    edges.push(at);
+                }
+                edges
+            });
+        // The stroke rate (spm) and the mean speed (m/s) between two edges.
+        let rows: Vec<(f64, f64)> = edges
+            .windows(2)
+            .map(|pair| {
+                let seconds = pair[1] - pair[0];
                 (
-                    60.0 * (entry.end_cycle - entry.start_cycle) / seconds,
-                    (distance.at(entry.end_t).value - distance.at(entry.start_t).value) / seconds,
+                    60.0 * (timeline.phase.at(pair[1]).value - timeline.phase.at(pair[0]).value)
+                        / seconds,
+                    (mean.at(pair[1]).value - mean.at(pair[0]).value) / seconds,
                 )
             })
             .collect();
-        let edges = timeline
-            .entries
-            .iter()
-            .map(|entry| entry.start_t)
-            .chain(timeline.entries.last().map(|entry| entry.end_t));
         let nodes = edges
+            .iter()
             .enumerate()
             .map(|(i, at)| {
                 let after = rows[i.min(rows.len() - 1)];
                 let before = rows[i.saturating_sub(1)];
                 // `A` is 0 at the edge of a rest, where the speed is 0.
                 let fastest = before.1.max(after.1);
-                let amplitude = if fastest > 0.0 {
-                    (2.0 * distance.at(at).slope / fastest).clamp(0.0, 1.0)
+                let amplitude = if i == 0 {
+                    1.0
+                } else if fastest > 0.0 {
+                    (2.0 * mean.at(*at).slope / fastest).clamp(0.0, 1.0)
                 } else {
                     0.0
                 };
                 Node {
-                    at,
+                    at: *at,
                     rate: f64::midpoint(before.0, after.0),
                     speed: f64::midpoint(before.1, after.1),
                     amplitude,
                 }
             })
             .collect();
-        let mut surge = Surge {
+        Some(Surge {
             table: Table::of(timeline.sport),
             nodes,
             phase: timeline.phase.clone(),
-        };
-        surge.keep_forward(distance);
-        Some(surge)
+        })
+    }
+
+    /// Returns the time of each node (s).
+    #[cfg(test)]
+    pub(crate) fn node_times(&self) -> Vec<f64> {
+        self.nodes.iter().map(|node| node.at).collect()
+    }
+
+    /// Returns the amplitude `A` at each node.
+    #[cfg(test)]
+    pub(crate) fn amplitudes(&self) -> Vec<f64> {
+        self.nodes.iter().map(|node| node.amplitude).collect()
     }
 
     /// Makes `A` smaller where the surge is faster than the mean speed, thus
     /// the athlete never goes back. The check is at each point of a solution.
-    fn keep_forward(&mut self, distance: &MonotoneCurve) {
+    ///
+    /// This is a guard: no demo, fixture or real log needs it
+    /// (`the_guard_never_acts_on_a_log`). Returns true if it made `A`
+    /// smaller.
+    pub(crate) fn keep_forward(&mut self, distance: &MonotoneCurve) -> bool {
+        let mut acted = false;
         // A smaller `A` at one edge changes the two rows there, thus these rows
         // get a new check. After some passes the check sets `A` to 0, which is
         // sure to end.
@@ -394,6 +445,7 @@ impl Surge {
             for row in (0..rows).filter(|row| open[*row]) {
                 let share = self.forward_share(row, distance);
                 if share < 1.0 {
+                    acted = true;
                     let share = if pass < 12 { share } else { 0.0 };
                     self.nodes[row].amplitude *= share;
                     self.nodes[row + 1].amplitude *= share;
@@ -405,6 +457,7 @@ impl Surge {
             }
             open = next;
         }
+        acted
     }
 
     /// Returns the part of `A` that keeps a row forward, from 0 to 1.
@@ -426,18 +479,17 @@ impl Surge {
     }
 
     /// Returns the displacement from the mean distance (m) and its speed
-    /// (m/s) at the logged time `t`. It is a pure function of `t`.
+    /// (m/s) at the time `t` of the workout clock. It is a pure function of
+    /// `t`. Before the first node and after the last one it is 0; at the
+    /// last node it is the limit from the left.
     #[must_use]
     pub fn at(&self, t: f64) -> CurvePoint {
+        let rows = self.nodes.len() - 1;
         let next = self.nodes.partition_point(|node| node.at <= t);
-        let last = self.nodes.len() - 1;
-        // At the end of the workout the speed is that of the last row, as
-        // the speed of the distance curve is.
-        let at_the_end = next > last && self.nodes[last].at == t;
-        if next == 0 || (next > last && !at_the_end) || last == 0 {
+        if next == 0 || t > self.nodes[rows].at || t.is_nan() {
             return CurvePoint::default();
         }
-        self.in_row((next - 1).min(last - 1), t)
+        self.in_row((next - 1).min(rows - 1), t)
     }
 
     fn in_row(&self, row: usize, t: f64) -> CurvePoint {
@@ -466,12 +518,11 @@ impl Surge {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::concept2::{RawStroke, map_strokes};
-    use crate::demo::demo_details;
     use crate::models::Stroke;
+    use crate::replay::engine::logged_line;
     use crate::replay::motion_graph::sample_rower_motion_graph;
-    use crate::replay::stroke_model::{build_stroke_timeline, fallback_stroke_pose};
-    use proptest::prelude::*;
+    use crate::replay::stroke_model::build_stroke_timeline;
+    use crate::replay::stroke_model::fallback_stroke_pose;
     use std::f64::consts::TAU;
 
     fn speeds(sport: Sport, rate: f64, speed: f64) -> Vec<f64> {
@@ -680,150 +731,25 @@ mod tests {
         assert!((high - low - 0.4).abs() < 0.03, "{low} {high}");
     }
 
-    fn prepared(strokes: &[Stroke], sport: Sport, real: bool) -> (ReplayState, Surge, f64) {
-        let state = ReplayState::new(strokes.to_vec());
+    /// The surge of a log from the end of its first row, about the curve
+    /// through its samples.
+    fn prepared(strokes: &[Stroke], sport: Sport) -> Option<Surge> {
+        Some(prepared_as(strokes, sport, true)?.1)
+    }
+
+    /// The curve through the samples of a log, its surge and its duration.
+    fn prepared_as(
+        strokes: &[Stroke],
+        sport: Sport,
+        real: bool,
+    ) -> Option<(MonotoneCurve, Surge, f64)> {
         let timeline = build_stroke_timeline(strokes, sport, real);
-        let surge = Surge::new(&timeline, &state).expect("a surge");
-        (state, surge, timeline.duration)
+        let line = logged_line(strokes);
+        let mean = MonotoneCurve::new(line.iter().map(|sample| (sample.t, sample.d)));
+        let surge = Surge::new(&timeline, &mean, timeline.entries.first()?.end_t)?;
+        Some((mean, surge, timeline.duration))
     }
 
-    /// Checks a workout: the distance never decreases, the speed is the
-    /// derivative and has no jump, and each logged sample is on the curve.
-    fn check(strokes: &[Stroke], sport: Sport, real: bool) -> (f64, f64) {
-        let (state, surge, duration) = prepared(strokes, sport, real);
-        let position = |t: f64| state.curve().at(t).value + surge.at(t).value;
-        let steps = (duration * 40.0) as usize;
-        let mut last = position(0.0);
-        let mut found = (0.0_f64, 0.0_f64);
-        for step in 1..=steps {
-            let t = duration * step as f64 / steps as f64;
-            let here = position(t);
-            assert!(here >= last - 1e-9, "{sport:?} {t}: {last} to {here}");
-            last = here;
-            let at = surge.at(t).value;
-            found = (found.0.min(at), found.1.max(at));
-        }
-        for node in &surge.nodes {
-            if real {
-                assert!(surge.at(node.at).value.abs() < 1e-9, "{}", node.at);
-            }
-            if node.at > 1e-6 && node.at < duration - 1e-6 {
-                let (before, after) = (surge.at(node.at - 1e-7), surge.at(node.at + 1e-7));
-                assert!((before.slope - after.slope).abs() < 1e-3, "{}", node.at);
-            }
-        }
-        found
-    }
-
-    /// The demo workouts with strokes, without their last row. That row is
-    /// not a full stroke.
-    fn demo_rows() -> Vec<(String, Sport, bool, Vec<Stroke>)> {
-        demo_details()
-            .into_iter()
-            .filter(|detail| detail.workout.sport != Sport::Bike && !detail.strokes.is_empty())
-            .map(|mut detail| {
-                detail.strokes.pop();
-                let real = detail.workout.has_stroke_data;
-                let name = format!("demo {}", detail.id());
-                (name, detail.workout.sport, real, detail.strokes)
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_demo_workouts_never_go_back() {
-        for (name, sport, real, strokes) in demo_rows() {
-            let found = check(&strokes, sport, real);
-            println!("{name} {sport:?}: {:.3} to {:.3} m", found.0, found.1);
-            assert!(found.0 > -1.0 && found.1 < 0.5);
-        }
-    }
-
-    /// The distance between the drawn athlete and the HUD, which stays on the
-    /// logged line. It is the distance of the curve from the line, plus the
-    /// surge. The RowErg and the BikeErg are at one metre on the screen for
-    /// each logged metre (ADR 0030), thus this is also the distance on the
-    /// screen. Measured: RowErg 0.66 m to 0.76 m (the surge of the 0.535 m
-    /// seat travel is most of it), SkiErg 0.08 m to 0.09 m in logged metres.
-    #[test]
-    fn the_scene_stays_near_the_figures() {
-        #[derive(serde::Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Fixture {
-            raw_strokes: Vec<RawStroke>,
-        }
-        let logs = [
-            ("rower-steady", Sport::Rower),
-            ("rower-interval", Sport::Rower),
-            ("ski-steady", Sport::Skierg),
-        ]
-        .map(|(name, sport)| {
-            let file = format!("Concept2/{name}.fixture.json");
-            let fixture: Fixture = rowplay_fixtures::load_json(&file).expect("a fixture");
-            let strokes = map_strokes(&fixture.raw_strokes, sport);
-            (name.to_owned(), sport, true, strokes)
-        });
-        for (name, sport, real, strokes) in logs.into_iter().chain(demo_rows()) {
-            check(&strokes, sport, real);
-            let (mut state, surge, _) = prepared(&strokes, sport, real);
-            let (mut largest, mut place) = (0.0_f64, String::new());
-            for step in 0..=20_000 {
-                state.seek(state.duration() * f64::from(step) / 20_000.0);
-                let curve = state.position().value - state.current_frame().d;
-                let shift = surge.at(state.logged_time()).value;
-                if (curve + shift).abs() > largest {
-                    largest = (curve + shift).abs();
-                    place = format!("{:.1} s: {curve:.3} and {shift:.3}", state.logged_time());
-                }
-            }
-            println!("{name} {sport:?}: {largest:.3} m at {place}");
-            let limit = if sport == Sport::Rower { 0.8 } else { 0.3 };
-            assert!(largest < limit, "{name}: {largest} at {place}");
-        }
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig::with_cases(60))]
-
-        /// Logbook resolution, repeated times and distances, paddling and
-        /// rests of up to five minutes.
-        #[test]
-        fn the_athlete_never_goes_back(
-            rows in proptest::collection::vec(
-                prop_oneof![
-                    8 => (14..40_u32, 40..130_u32),
-                    2 => (20..60_u32, 0..30_u32),
-                    1 => (300..3_000_u32, 0..20_u32),
-                    1 => (0..2_u32, 0..2_u32),
-                ],
-                2..40,
-            ),
-            ski in any::<bool>(),
-        ) {
-            let (mut t, mut d) = (0, 0);
-            let strokes: Vec<Stroke> = rows
-                .iter()
-                .map(|(dt, dd)| {
-                    t += dt;
-                    d += dd;
-                    Stroke::new(f64::from(t) / 10.0, f64::from(d) / 10.0, 120.0, 30.0, 180.0)
-                })
-                .collect();
-            let sport = if ski { Sport::Skierg } else { Sport::Rower };
-            check(&strokes, sport, true);
-        }
-    }
-
-    /// Two slow rows between two fast ones. A check at 24 points for each
-    /// stroke did not find the place where this athlete goes back.
-    #[test]
-    fn two_slow_rows_do_not_go_back() {
-        let strokes = [(1.4, 4.0), (4.0, 4.3), (8.0, 4.7), (9.7, 11.9)]
-            .map(|(t, d)| Stroke::new(t, d, 120.0, 30.0, 180.0));
-        check(&strokes, Sport::Rower, true);
-    }
-
-    /// A rest has no surge, and the surge comes back after it.
     /// The surge is 0 at each row that the distance curve keeps: the
     /// athlete is on the logged distance there. Two rows are at 2 s, and
     /// the timeline keeps the last one, as the curve does.
@@ -842,16 +768,17 @@ mod tests {
             .map(|(t, d, spm)| Stroke::new(*t, *d, 125.0, *spm, 150.0))
             .collect();
         for real in [true, false] {
-            let (state, surge, _) = prepared(&strokes, Sport::Skierg, real);
-            let kept: Vec<(f64, f64)> = state.curve().samples().collect();
-            assert_eq!(kept.len(), 5);
+            let (mean, surge, _) = prepared_as(&strokes, Sport::Skierg, real).expect("a surge");
+            let kept: Vec<(f64, f64)> = mean.samples().collect();
+            // The start line and five rows.
+            assert_eq!(kept.len(), 6);
             for (t, d) in kept {
                 assert!(
                     surge.at(t).value.abs() < 1e-12,
                     "{real} {t}: {:?}",
                     surge.at(t)
                 );
-                assert!((state.curve().at(t).value - d).abs() < 1e-12);
+                assert!((mean.at(t).value - d).abs() < 1e-12);
             }
             let moved = range((0..1200).map(|i| surge.at(f64::from(i) * 0.01).value));
             assert!(moved.1 - moved.0 > 0.02, "{moved:?}");
@@ -866,7 +793,7 @@ mod tests {
             Stroke::new(2.0, 8.0, 125.0, 30.0, 150.0),
             Stroke::new(4.0, 16.0, 125.0, 30.0, 150.0),
         ];
-        let (_, surge, duration) = prepared(&strokes, Sport::Skierg, true);
+        let (_, surge, duration) = prepared_as(&strokes, Sport::Skierg, true).expect("a surge");
         let (end, before) = (surge.at(duration), surge.at(duration - 1e-7));
         assert_eq!(end.value, 0.0);
         assert!(end.slope.abs() > 0.01, "{end:?}");
@@ -878,6 +805,7 @@ mod tests {
         assert_eq!(surge.at(-1.0), CurvePoint::default());
     }
 
+    /// A rest has no surge, and the surge comes back after it.
     #[test]
     fn a_rest_has_no_surge() {
         let mut strokes: Vec<Stroke> = (1..=20)
@@ -893,7 +821,7 @@ mod tests {
                 250.0,
             )
         }));
-        let (_, surge, _) = prepared(&strokes, Sport::Rower, true);
+        let surge = prepared(&strokes, Sport::Rower).expect("a surge");
         for t in [40.0, 41.0, 70.0, 99.9, 100.0] {
             assert_eq!(surge.at(t).value, 0.0, "{t}");
         }
@@ -903,8 +831,26 @@ mod tests {
 
     #[test]
     fn the_bike_has_no_surge() {
-        let strokes = [Stroke::new(1.0, 9.0, 60.0, 80.0, 200.0)];
-        let timeline = build_stroke_timeline(&strokes, Sport::Bike, true);
-        assert!(Surge::new(&timeline, &ReplayState::new(strokes.to_vec())).is_none());
+        let strokes = [1.0, 2.0, 3.0].map(|t| Stroke::new(t, t * 9.0, 60.0, 80.0, 200.0));
+        assert!(prepared(&strokes, Sport::Bike).is_none());
+        assert!(prepared(&strokes, Sport::Rower).is_some());
+    }
+
+    /// The surge starts at the end of the standing start with `A` = 1 and is
+    /// 0 there, at the catch.
+    #[test]
+    fn the_surge_starts_after_the_first_stroke() {
+        let strokes: Vec<Stroke> = (1..=10)
+            .map(|i| Stroke::new(f64::from(i) * 2.0, f64::from(i) * 9.0, 111.0, 30.0, 250.0))
+            .collect();
+        let surge = prepared(&strokes, Sport::Rower).expect("a surge");
+        assert_eq!(surge.nodes[0].at, 2.0);
+        assert_eq!(surge.amplitudes()[0], 1.0);
+        assert_eq!(surge.at(1.0), CurvePoint::default());
+        assert!(surge.at(2.0).value.abs() < 1e-12);
+        assert!(surge.at(2.0).slope < 0.0, "the hull is slow at the catch");
+        // The limit from the left at the last node.
+        assert!(surge.at(20.0).slope < 0.0);
+        assert_eq!(surge.at(20.1), CurvePoint::default());
     }
 }

@@ -1435,17 +1435,27 @@ Item {
             case 68: harness.seekTo(208.404); harness.grabSettledScene("phase-row-catch"); break
             case 69: harness.seekTo(208.884); harness.grabSettledScene("phase-row-middrive"); break
             case 70: harness.seekTo(209.371); harness.grabSettledScene("phase-row-finish"); break
-            case 71: harness.seekTo(209.884); harness.grabSettledScene("phase-row-midrecovery"); break
+            case 71: harness.seekTo(209.941); harness.grabSettledScene("phase-row-midrecovery"); break
             case 72: Replay.loadWorkout(1003); Replay.loadGhost(1008); break
             case 73: harness.seekTo(117.202); harness.grabSettledScene("phase-ski-catch"); break
             case 74: harness.seekTo(117.399); harness.grabSettledScene("phase-ski-middrive"); break
             case 75: harness.seekTo(117.600); harness.grabSettledScene("phase-ski-finish"); break
             case 76: harness.seekTo(118.150); harness.grabSettledScene("phase-ski-midrecovery"); break
+            // The standing start at 0 s and the finish glide 3 s after the
+            // last row (ADR 0034). The BikeErg and the RowErg follow the bike
+            // phase shots (103 to 107).
+            case 77: harness.seekTo(0); harness.grabSettledScene("phase-ski-start"); break
+            case 78: harness.seekTo(Replay.durationSeconds - 3); harness.grabSettledScene("phase-ski-glide"); break
             case 79: Replay.loadWorkout(1004); Replay.loadGhost(1016); break
             case 80: harness.seekTo(732.903); harness.grabSettledScene("phase-bike-catch"); break
             case 81: harness.seekTo(733.079); harness.grabSettledScene("phase-bike-middrive"); break
             case 82: harness.seekTo(733.255); harness.grabSettledScene("phase-bike-finish"); break
             case 83: harness.seekTo(733.431); harness.grabSettledScene("phase-bike-midrecovery"); break
+            case 103: harness.seekTo(0); harness.grabSettledScene("phase-bike-start"); break
+            case 104: harness.seekTo(Replay.durationSeconds - 3); harness.grabSettledScene("phase-bike-glide"); break
+            case 105: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
+            case 106: harness.seekTo(0); harness.grabSettledScene("phase-row-start"); break
+            case 107: harness.seekTo(Replay.durationSeconds - 3); harness.grabSettledScene("phase-row-glide"); break
             case 84: Replay.setQualityIndex(1); Replay.loadGhost(-1); Library.closeReplay(); Library.clearSelection(); break
             // The bench profile: 600 frames for each case. `gate::BENCH_CASES`
             // gives the step of each case.

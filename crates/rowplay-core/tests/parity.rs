@@ -14,8 +14,9 @@ use rowplay_core::models::{Sport, Stroke, Workout};
 use rowplay_core::performance_predictor::{
     PredictionStatus, build_prediction_table, predict_times,
 };
+use rowplay_core::replay::engine::logged_line;
 use rowplay_core::replay::race_gap::{
-    ghost_distance, race_gap_metres, race_gap_seconds, relative_duration,
+    ghost_distance, race_gap_metres, race_gap_seconds, workout_duration,
 };
 use rowplay_core::replay::race_result::{RaceOutcome, race_result};
 use rowplay_core::replay::rivals::{ParsedTrace, constant_pace_strokes, parse_rival_file};
@@ -322,6 +323,7 @@ fn replay_fixtures_load() {
 #[test]
 fn race_gap_parity() {
     #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
     struct Case {
         #[serde(default)]
         label: String,
@@ -332,17 +334,17 @@ fn race_gap_parity() {
         #[serde(default)]
         expected_gap_m: serde_json::Value,
         #[serde(default)]
-        player_pace_per_500m: serde_json::Value,
+        t: Option<f64>,
         #[serde(default)]
-        expected_gap_sec: serde_json::Value,
-        #[serde(default)]
-        elapsed: Option<f64>,
+        player_strokes: Option<Vec<Stroke>>,
         #[serde(default)]
         ghost_strokes: Option<Vec<Stroke>>,
         #[serde(default)]
+        expected_gap_sec: Option<f64>,
+        #[serde(default)]
         expected_ghost_distance: Option<f64>,
         #[serde(default)]
-        expected_relative_duration: Option<f64>,
+        expected_workout_duration: Option<f64>,
     }
 
     fn number(value: &serde_json::Value) -> Option<f64> {
@@ -366,6 +368,7 @@ fn race_gap_parity() {
         rowplay_fixtures::load_json("replay-race-gap-parity.json").expect("fixture");
     let cases = &cases.cases;
     assert!(!cases.is_empty());
+    let (mut gaps, mut ghosts) = (0, 0);
     for case in cases {
         if let (Some(player), Some(ghost)) = (number(&case.player_d), number(&case.ghost_d)) {
             let gap = race_gap_metres(player, ghost);
@@ -375,35 +378,44 @@ fn race_gap_parity() {
                 "{}: gap {gap} != {expected}",
                 case.label
             );
-            let pace = number(&case.player_pace_per_500m).unwrap_or(0.0);
-            let seconds = race_gap_seconds(gap, pace);
-            let expected_seconds = number(&case.expected_gap_sec).unwrap();
+        }
+        if let (Some(t), Some(player), Some(ghost), Some(expected)) = (
+            case.t,
+            &case.player_strokes,
+            &case.ghost_strokes,
+            case.expected_gap_sec,
+        ) {
+            let seconds = race_gap_seconds(&logged_line(player), &logged_line(ghost), t);
             assert!(
-                (seconds - expected_seconds).abs() <= 1e-6,
-                "{}: gap seconds {seconds} != {expected_seconds}",
+                (seconds - expected).abs() <= 1e-6,
+                "{}: gap seconds {seconds} != {expected}",
                 case.label
             );
+            gaps += 1;
         }
-        if let (Some(elapsed), Some(strokes)) = (case.elapsed, &case.ghost_strokes) {
-            let distance = ghost_distance(elapsed, strokes);
-            let expected = case.expected_ghost_distance.unwrap();
+        if let (Some(t), Some(strokes), Some(expected)) =
+            (case.t, &case.ghost_strokes, case.expected_ghost_distance)
+        {
+            let distance = ghost_distance(t, strokes);
             assert!(
                 (distance - expected).abs() <= 1e-6,
                 "{}: ghost distance {distance} != {expected}",
                 case.label
             );
+            ghosts += 1;
         }
         if let Some(strokes) = &case.ghost_strokes
-            && let Some(expected) = case.expected_relative_duration
+            && let Some(expected) = case.expected_workout_duration
         {
-            let duration = relative_duration(strokes);
+            let duration = workout_duration(strokes);
             assert!(
                 (duration - expected).abs() <= 1e-6,
-                "{}: relative duration {duration} != {expected}",
+                "{}: workout duration {duration} != {expected}",
                 case.label
             );
         }
     }
+    assert_eq!((gaps, ghosts), (5, 4));
 }
 
 /// Tolerance: outcome exact, margins 0.05 s and 0.5 m, finish times 0.05 s.

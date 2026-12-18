@@ -2,8 +2,8 @@
 
 Each fixture in this directory is a copy from **shenghaoc/rowplay-studio**
 at commit `3d406a5b7677372de35fb0817c7133a2589c6564`
-(`Tests/RowPlayCoreTests/Fixtures/`). The table shows the one file that
-differs from its source.
+(`Tests/RowPlayCoreTests/Fixtures/`). The table shows the files that differ
+from their source.
 
 - `manifest.json` lists the size and the SHA-256 of each file. The tests of
   `crates/rowplay-fixtures` fail on a difference and on a file that the
@@ -22,9 +22,11 @@ differs from its source.
 | `Concept2/REDACTION.md` | Studio | The redaction policy. |
 | `duration-band-parity.json` | Studio | Boundary cases of `durationBand`, from Studio's `DurationBandParityTests`. |
 | `performance-predictor-parity.json` | Studio | Predictor outputs from Studio's `PerformancePredictorParityTests`. The format is that of Swift's `JSONEncoder` (sorted keys, `" : "`). |
-| `replay-race-gap-parity.json`, `replay-race-result-parity.json`, `replay-rival-sources-parity.json` | Studio | Replay helpers with Studio semantics. The interpolated finish crossing is a documented deviation (`docs/source-map.md`). |
+| `replay-race-gap-parity.json` | Studio, changed by hand in rowplay-qt | The metre cases are Studio's. The gap in seconds and the ghost cases were rewritten for the workout clock and the exact gap (ADR 0034): each expected value was computed by hand from the logged lines. A fix to port back to rowplay (`docs/parity-coverage.md`). |
+| `replay-race-result-parity.json` | Studio, changed by hand in rowplay-qt | Studio's cases, except the case with non-zero first timestamps: it now aligns the two traces on the workout clock (ADR 0034). The interpolated finish crossing is a documented deviation (`docs/source-map.md`). |
+| `replay-rival-sources-parity.json` | Studio | Replay helpers with Studio semantics. |
 
-The specs of Studio give the origin of the last three rows as "verified web
+The specs of Studio give the origin of the last three Studio files as "verified web
 output" and "hand-verified". No script or metadata in the two repositories
 shows that origin. It is not known if a person or a run of rowplay code made
 their expected values.

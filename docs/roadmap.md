@@ -102,6 +102,19 @@ its design is in [athlete.md](athlete.md).
   local edits.
 - **Single-scull rig in rowplay.** The rig and the cockpit of the real
   single scull are not ported back to the web application.
+- **Workout clock in rowplay.** The workout clock, the exact race gap and
+  the ghost on the shared clock (ADR 0034) are not ported back to the web
+  application. The fixtures `replay-race-gap-parity.json` and
+  `replay-race-result-parity.json` hold the new values.
+- **Rows of no time.** The timeline gives a row of no time the time of one
+  stroke (`normalize_entry`), thus the later catches are not on their
+  samples there. Rows to strokes takes this up.
+- **Rows mark the end of the drive.** A logbook row is the end of the
+  drive, not the catch. The sample moves there with rows to strokes, and
+  the surge validation of ADR 0033 and the distance from the scene to the
+  HUD are measured again then.
+- **Rests and pauses.** The rests of an interval workout and the pauses in
+  a row are not shown. A rest edge still fades the surge.
 
 ### Logbook and analytics
 

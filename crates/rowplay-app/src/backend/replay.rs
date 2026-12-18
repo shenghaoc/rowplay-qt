@@ -1001,10 +1001,9 @@ impl ReplayBackend {
             self.seek(f64::from(percent) / 100.0);
             let race = self.race.as_ref().expect("the race was read above");
             let rival = race.rival().expect("the rival was read above");
-            let gap = race.course().gap(
-                race.player().state().position().value,
-                rival.state().position().value,
-            );
+            let gap = race
+                .course()
+                .gap(race.player().position().value, rival.position().value);
             fields.push(format!("{gap:.1}:{}", u8::from(self.camera.framing_ghost)));
         }
         if duration > 0.0 {
@@ -1368,12 +1367,15 @@ impl ReplayBackend {
         let player = race.player();
         let sampled = player.state().current_frame();
         let time = player.state().time();
+        // The playback goes on in the finish glide. The HUD total is the
+        // logbook time.
         let duration = player.state().duration();
+        let finish = player.state().finish();
         let playing = player.state().playing();
         let mut stroke = player.stroke_pose();
-        // The scene is on the smooth curve. The figures of the HUD and the
-        // race gap are on the logged line (`sampled`).
-        let position = player.state().position();
+        // The scene is on the travel of the athlete. The figures of the HUD
+        // and the race gap are on the logged line (`sampled`).
+        let position = player.position();
         let distance = position.value;
         // Water effects. A catch is a forward step of the stroke index during
         // playback.
@@ -1452,7 +1454,7 @@ impl ReplayBackend {
         self.last_distance = distance;
         // Read the course position of the ghost before the camera frames the
         // pair. A paused replay renders no subsequent pass to correct it.
-        let ghost_distance = race.rival().map(|ghost| ghost.state().position().value);
+        let ghost_distance = race.rival().map(|ghost| ghost.position().value);
         let ghost_placement = ghost_distance.and_then(|d| {
             let at = race.course().place(d, Lane::Ghost);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
@@ -1485,7 +1487,7 @@ impl ReplayBackend {
         );
 
         let unit = AppState::get().prefs().preferred_distance_unit;
-        self.hud_text = hud_bundle(&hud_strings(&sampled, duration, unit));
+        self.hud_text = hud_bundle(&hud_strings(&sampled, finish, unit));
 
         self.frame_seq += 1;
         let f = &mut self.frame;
@@ -1493,7 +1495,7 @@ impl ReplayBackend {
         f[frame::HUD_DISTANCE..=frame::HUD_PROGRESS].copy_from_slice(&hud_numbers(
             &sampled,
             position.slope,
-            duration,
+            finish,
         ));
         // The chase view, or a camera of the capture walk.
         //
@@ -1605,14 +1607,11 @@ impl ReplayBackend {
         if let Some(race) = &self.race
             && let Some(ghost) = race.rival()
         {
-            let g_time = ghost.state().time();
-            let g_sampled = ghost.state().current_frame();
-            let g_position = ghost.state().position();
+            let g_position = ghost.position();
             let g_distance = g_position.value;
-            // No wake after the end of the ghost workout, where the speed
-            // keeps its last value.
-            let g_moving = g_time < ghost.state().duration();
-            let g_speed = if g_moving { g_position.slope } else { 0.0 };
+            // After its finish the ghost glides on the clock of the player,
+            // and its wake fades with its speed.
+            let g_speed = g_position.slope;
             let g_wake = water::wake_emission(
                 water::scene_speed(
                     g_speed,
@@ -1700,22 +1699,32 @@ impl ReplayBackend {
 
             // "ahead|<metres>|<seconds>" or "behind|<metres>|<seconds>". QML
             // makes the text. A level race is ahead.
+            // The seconds are the exact gap on the workout clock. In the
+            // finish glide the gap holds at the finish of the player, with
+            // the other final figures.
+            use rowplay_core::replay::engine::sample_at;
+            use rowplay_core::replay::race_gap::race_gap_seconds;
             use rowplay_viewmodel::replay::hud::race_gap_bundle;
-            self.gap_text = race_gap_bundle(&sampled, &g_sampled);
+            let (player_line, ghost_line) = (race.player().state().line(), ghost.state().line());
+            let held = time.min(finish);
+            let seconds = race_gap_seconds(player_line, ghost_line, held);
+            self.gap_text = race_gap_bundle(
+                &sample_at(player_line, held),
+                &sample_at(ghost_line, held),
+                seconds,
+            );
 
             // "win|<seconds>|<metres>", "lose|<seconds>|<metres>" or "tie". QML
-            // makes the text. The verdict shows only while the clock of the
-            // player is at the end.
-            if !race_finished(time, duration) {
+            // makes the text. The verdict shows from the finish of the player,
+            // in the finish glide too.
+            if !race_finished(time, finish) {
                 self.verdict_text.clear();
             } else if self.verdict_text.is_empty() {
                 use rowplay_core::replay::race_result::{RaceOutcome, race_result};
                 if let Some(workout) = self.workout_for_result() {
-                    let result = race_result(
-                        race.player().state().strokes(),
-                        ghost.state().strokes(),
-                        &workout,
-                    );
+                    // The lines end at the logbook times.
+                    let result =
+                        race_result(race.player().state().line(), ghost.state().line(), &workout);
                     if let Some(result) = result {
                         let seconds = result.time_margin.unwrap_or(0.0);
                         let metres = result.distance_margin.unwrap_or(0.0);
@@ -2352,15 +2361,21 @@ mod tests {
     /// The race gap crosses the bridge as data. Rust makes no English text.
     #[test]
     fn the_race_gap_crosses_the_bridge_as_data() {
-        use rowplay_core::replay::engine::Frame;
+        use rowplay_core::replay::race_gap::race_gap_seconds;
         use rowplay_viewmodel::replay::hud::race_gap_bundle;
 
-        fn frames(replay: &ReplayBackend) -> (Frame, Frame) {
+        fn expected(replay: &ReplayBackend) -> (String, f64, f64, f64) {
             let race = replay.race.as_ref().expect("a workout is loaded");
             let ghost = race.rival().expect("a ghost is loaded");
+            let (player_state, ghost_state) = (race.player().state(), ghost.state());
+            let seconds =
+                race_gap_seconds(player_state.line(), ghost_state.line(), player_state.time());
+            let (player, ghost) = (player_state.current_frame(), ghost_state.current_frame());
             (
-                race.player().state().current_frame(),
-                ghost.state().current_frame(),
+                race_gap_bundle(&player, &ghost, seconds),
+                player.d,
+                ghost.d,
+                seconds,
             )
         }
 
@@ -2368,30 +2383,45 @@ mod tests {
         let mut replay = ReplayBackend::default();
         replay.load_workout(1001);
         replay.load_ghost(1002);
-        // The first samples are 1 m apart, thus a pair in the wrong order
-        // shows the other side.
-        let (player, ghost) = frames(&replay);
-        assert_eq!(
-            replay.gap_text,
-            race_gap_bundle(&player, &ghost),
-            "the player's frame first, the ghost's second"
-        );
+        // The pair starts level on the start line.
+        assert_eq!(replay.gap_text, "ahead|0|0.0s");
+        assert_eq!(replay.gap_text, expected(&replay).0);
 
         replay.play();
         for _ in 0..600 {
             replay.tick(1.0 / 60.0);
         }
-        let (player, ghost) = frames(&replay);
-        assert_eq!(replay.gap_text, race_gap_bundle(&player, &ghost));
+        let (bundle, player, ghost, seconds) = expected(&replay);
+        assert_eq!(
+            replay.gap_text, bundle,
+            "the player's frame first, the ghost's second"
+        );
         let (side, _) = replay.gap_text.split_once('|').unwrap_or_default();
-        let ahead = player.d >= ghost.d;
+        let ahead = player > ghost || (player == ghost && seconds >= 0.0);
         assert_eq!(
             side,
             if ahead { "ahead" } else { "behind" },
-            "player at {} m, ghost at {} m",
-            player.d,
-            ghost.d
+            "player at {player} m, ghost at {ghost} m"
         );
+        assert_eq!(
+            seconds >= 0.0,
+            ahead,
+            "the seconds have the side of the metres"
+        );
+
+        // In the finish glide the gap holds at the finish of the player.
+        let finish = replay
+            .race
+            .as_ref()
+            .map(|race| race.player().state().finish())
+            .expect("a workout is loaded");
+        replay.seek(finish / replay.duration_seconds);
+        replay.tick(0.0);
+        let at_finish = replay.gap_text.clone();
+        for _ in 0..240 {
+            replay.tick(1.0 / 60.0);
+        }
+        assert_eq!(replay.gap_text, at_finish, "the gap moved in the glide");
 
         replay.load_ghost(-1);
         assert!(replay.gap_text.is_empty(), "no ghost, no gap");
@@ -2421,33 +2451,40 @@ mod tests {
         assert!(replay.ghost_frame.is_empty());
     }
 
-    /// The ghost uses the clock of the player, not a clock from the first
-    /// stroke of the ghost. The first strokes of the demo pair are at
-    /// different times, thus the test finds the difference.
+    /// The ghost uses the workout clock of the player, not a clock from the
+    /// first stroke of either. The first strokes of the demo pair are at
+    /// different times, thus an alignment on the first strokes would differ.
     #[test]
     fn the_ghost_runs_on_the_players_clock() {
         use rowplay_core::replay::engine::sample_at;
+        use rowplay_core::replay::race_gap::race_gap_seconds;
         use rowplay_viewmodel::replay::hud::race_gap_bundle;
 
-        fn assert_on_one_clock(replay: &ReplayBackend, rival: &[rowplay_core::models::Stroke]) {
+        fn assert_on_one_clock(replay: &ReplayBackend) {
             let race = replay.race.as_ref().expect("a workout is loaded");
-            let player = race.player().state().current_frame();
-            let player_first = race.player().state().strokes()[0].t;
-            let ghost = ghost_of(replay)
-                .expect("a ghost is loaded")
-                .state()
-                .current_frame();
-            let expected = sample_at(rival, player_first + player.t).d;
+            let state = race.player().state();
+            let player = state.current_frame();
+            let ghost = ghost_of(replay).expect("a ghost is loaded").state();
+            let at = state.time().min(ghost.finish());
+            let expected = sample_at(ghost.line(), at).d;
             assert!(
-                (ghost.d - expected).abs() < 1e-9,
-                "at {:.2} s the ghost is at {:.1} m, its strokes say {expected:.1} m",
-                player.t,
-                ghost.d
+                (ghost.current_frame().d - expected).abs() < 1e-9,
+                "at {:.2} s the ghost is at {:.1} m, its line says {expected:.1} m",
+                state.time(),
+                ghost.current_frame().d
             );
-            // The gap on the bridge is the gap of these two frames.
+            // The gap on the bridge is the gap of the pair as sampled, held
+            // at the finish of the player.
+            let held = state.time().min(state.finish());
+            let seconds = race_gap_seconds(state.line(), ghost.line(), held);
+            let pair = if state.time() <= state.finish() {
+                (player, ghost.current_frame())
+            } else {
+                (sample_at(state.line(), held), sample_at(ghost.line(), held))
+            };
             assert_eq!(
                 replay.gap_text,
-                race_gap_bundle(&player, &ghost),
+                race_gap_bundle(&pair.0, &pair.1, seconds),
                 "the gap does not come from the pair as sampled"
             );
         }
@@ -2463,8 +2500,7 @@ mod tests {
             .map_or(f64::NAN, |race| race.player().state().strokes()[0].t);
         assert!(
             (player_first - rival[0].t).abs() > 0.1,
-            "the pair must start at different stroke times to tell the web's \
-             sampling from Studio's: {player_first} and {}",
+            "the pair must start at different stroke times: {player_first} and {}",
             rival[0].t
         );
         let start = [
@@ -2477,7 +2513,7 @@ mod tests {
             replay.tick(1.0 / 60.0);
         }
         assert!(replay.frame[frame::HUD_ELAPSED] > 9.9, "ten seconds played");
-        assert_on_one_clock(&replay, &rival);
+        assert_on_one_clock(&replay);
         let moved = [
             replay.ghost_frame[frame::COURSE_X],
             replay.ghost_frame[frame::COURSE_Z],
@@ -2487,12 +2523,11 @@ mod tests {
             "the ghost left its start line: {start:?} → {moved:?}"
         );
 
-        // After the end of a shorter rival, the ghost stays at its last
-        // stroke.
+        // After the end of a shorter rival, its figures stay at its finish.
         replay.pause();
         for fraction in [0.5, 0.1, 1.0] {
             replay.seek(fraction);
-            assert_on_one_clock(&replay, &rival);
+            assert_on_one_clock(&replay);
         }
     }
 
