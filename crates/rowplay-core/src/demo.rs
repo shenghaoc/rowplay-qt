@@ -280,37 +280,79 @@ fn pace_profile(frac: f64) -> f64 {
     1.0 - frac * 0.06 // negative split
 }
 
+/// The distance of each rep of the interval demo (1005), in metres.
+const INTERVAL_REP: f64 = 1500.0;
+
+/// The shortest last row of a piece, in seconds. The rows have a time step
+/// of 0.1 s, thus the speed of a row of 0.5 s is known to 10 % at best, and
+/// that of a shorter row to worse. No source: a remainder shorter than this
+/// goes into the stroke before it, a stroke of up to 0.5 s more.
+const SHORTEST_LAST_ROW: f64 = 0.5;
+
+/// Returns the distance of each piece that the rows of `spec` row from
+/// rest: the reps of an interval workout, or the whole distance.
+fn pieces(spec: &Spec) -> Vec<f64> {
+    if spec.interval {
+        let reps = (spec.distance / INTERVAL_REP).round() as usize;
+        vec![INTERVAL_REP; reps]
+    } else {
+        vec![spec.distance]
+    }
+}
+
+/// Returns the stroke rows and the work time. Each piece starts from rest
+/// and has the pace profile of a whole piece. The rows of an interval
+/// workout are the reps joined, without the rests, as
+/// `concept2::map_strokes` joins the rows of a logbook. The last row of a
+/// piece stops at its end, after the time that its distance needs at its
+/// pace.
 fn build_strokes(spec: &Spec) -> (Vec<Stroke>, f64) {
     let mut rand = Lcg(spec.id as u32);
     let mut strokes = Vec::new();
-    let mut d = 0.0;
     let mut t = 0.0;
-    while d < spec.distance {
-        let frac = d / spec.distance;
-        let noise = (rand.next() - 0.5) * 4.0;
-        let pace = (spec.base_pace * pace_profile(frac) + noise).max(70.0);
-        let speed = 500.0 / pace; // m/s
-        let spm = js_round(
-            spec.base_spm + if frac > 0.9 { 4.0 } else { 0.0 } + (rand.next() - 0.5) * 2.0,
-        )
-        .max(1.0);
-        // A Concept2 stroke row is one completed cycle, not a sample at a
-        // constant distance step.
-        let dt = 60.0 / spm;
-        t += dt;
-        d += speed * dt;
-        let mut stroke = Stroke::new(
-            round1(t),
-            round1(d.min(spec.distance)),
-            round1(pace),
-            spm,
-            js_round(pace_to_watts_for_sport(spec.sport, pace)),
-        );
-        if !spec.omit_hr {
-            let hr = (spec.base_hr * (0.8 + frac * 0.22) + (rand.next() - 0.5) * 3.0).min(192.0);
-            stroke.hr = Some(js_round(hr));
+    let mut start = 0.0;
+    for length in pieces(spec) {
+        let mut rowed = 0.0;
+        while rowed < length {
+            let frac = rowed / length;
+            let noise = (rand.next() - 0.5) * 4.0;
+            let pace = (spec.base_pace * pace_profile(frac) + noise).max(70.0);
+            let speed = 500.0 / pace; // m/s
+            let spm = js_round(
+                spec.base_spm + if frac > 0.9 { 4.0 } else { 0.0 } + (rand.next() - 0.5) * 2.0,
+            )
+            .max(1.0);
+            // A Concept2 stroke row is one completed cycle, not a sample at
+            // a constant distance step.
+            let stroke = 60.0 / spm;
+            let to_end = (length - rowed) / speed;
+            let dt = if to_end < stroke + SHORTEST_LAST_ROW {
+                to_end
+            } else {
+                stroke
+            };
+            t += dt;
+            rowed = if dt == to_end {
+                length
+            } else {
+                rowed + speed * dt
+            };
+            let mut row = Stroke::new(
+                round1(t),
+                round1(start + rowed),
+                round1(pace),
+                spm,
+                js_round(pace_to_watts_for_sport(spec.sport, pace)),
+            );
+            if !spec.omit_hr {
+                let whole = (start + rowed) / spec.distance;
+                let hr =
+                    (spec.base_hr * (0.8 + whole * 0.22) + (rand.next() - 0.5) * 3.0).min(192.0);
+                row.hr = Some(js_round(hr));
+            }
+            strokes.push(row);
         }
-        strokes.push(stroke);
+        start += length;
     }
     (strokes, t)
 }
@@ -366,11 +408,20 @@ fn time_for_distance(metres: f64, pace_sec_per_500: f64) -> f64 {
 /// Fills the optional detail fields of some demo workouts.
 fn apply_full_fidelity_demo(spec: &Spec, detail: &mut WorkoutDetail) {
     if spec.id == 1005 && spec.interval {
-        let rep_dist = 1500.0;
-        let rep_time = round1(time_for_distance(rep_dist, spec.base_pace));
+        let rep_dist = INTERVAL_REP;
         let rest_time = 90.0;
         detail.splits.clear();
+        let mut rep_start = 0.0;
         for i in 0..4u32 {
+            // The time of the rep is that of its rows.
+            let rep_end = detail
+                .strokes
+                .iter()
+                .find(|row| row.d >= rep_dist * f64::from(i + 1))
+                .map_or(rep_start, |row| row.t);
+            let rep_time = round1(rep_end - rep_start);
+            rep_start = rep_end;
+            let rep_pace = round1(rep_time / (rep_dist / 500.0));
             let index = detail.splits.len() as u32;
             detail.splits.push(Split {
                 spm: Some(spec.base_spm),
@@ -384,7 +435,7 @@ fn apply_full_fidelity_demo(spec: &Spec, detail: &mut WorkoutDetail) {
                 watt_minutes: Some(38.0 + f64::from(i)),
                 interval_type: Some(SplitIntervalType::Distance),
                 is_rest: Some(false),
-                ..Split::new(index, rep_dist, rep_time, spec.base_pace)
+                ..Split::new(index, rep_dist, rep_time, rep_pace)
             });
             if i < 3 {
                 let rest_index = detail.splits.len() as u32;
@@ -617,7 +668,8 @@ mod tests {
         assert_eq!(detail.workout.sport, Sport::Bike);
         assert!(detail.strokes.len() > 1000);
         let mut previous_t = 0.0;
-        for stroke in &detail.strokes {
+        // The last row stops at the finish, in a part of a stroke.
+        for stroke in &detail.strokes[..detail.strokes.len() - 1] {
             let dt = stroke.t - previous_t;
             // The timestamps have 0.1 s resolution, thus two adjacent
             // rounding errors change the interval by 0.1 s at most.
@@ -626,6 +678,75 @@ mod tests {
         }
         let observed_cadence = detail.strokes.len() as f64 / (detail.workout.time / 60.0);
         assert!(observed_cadence > 80.0 && observed_cadence < 95.0);
+    }
+
+    /// Each row has the time that its distance needs at its pace, the last
+    /// row of each piece too, and that row is at the end of the piece. The
+    /// limit is the resolution of the two values (0.1 s and 0.1 m) and of the
+    /// pace (0.1 s per 500 m). No last row is shorter than
+    /// `SHORTEST_LAST_ROW`, less the step of the time.
+    #[test]
+    fn the_distance_and_the_time_of_each_row_agree() {
+        for detail in demo_details().into_iter().filter(|d| !d.strokes.is_empty()) {
+            let (mut t, mut d) = (0.0, 0.0);
+            for stroke in &detail.strokes {
+                let speed = 500.0 / stroke.pace;
+                let apart = (stroke.d - d) - speed * (stroke.t - t);
+                let limit = 0.1 + speed * 0.1 + 0.05;
+                assert!(
+                    apart.abs() <= limit,
+                    "{} {}: {apart}",
+                    detail.id(),
+                    stroke.t
+                );
+                (t, d) = (stroke.t, stroke.d);
+            }
+            assert_eq!(d, detail.workout.distance, "{}", detail.id());
+            let last = &detail.strokes[detail.strokes.len() - 2..];
+            assert!(
+                last[1].t - last[0].t >= SHORTEST_LAST_ROW - 0.1,
+                "{}",
+                detail.id()
+            );
+        }
+    }
+
+    /// The interval demo rows each rep from rest: the rows of a rep end at
+    /// its distance, its first row is slower than its last rows, and the
+    /// time of each rep split is the time of its rows.
+    #[test]
+    fn the_interval_demo_has_its_reps_in_its_rows() {
+        let detail = mock_workout_detail(1005).expect("the interval demo");
+        let mut start = (0.0, 0.0);
+        let reps: Vec<&Split> = detail
+            .splits
+            .iter()
+            .filter(|s| s.is_rest != Some(true))
+            .collect();
+        assert_eq!(reps.len(), 4);
+        for (index, rep) in reps.iter().enumerate() {
+            let end = INTERVAL_REP * (index + 1) as f64;
+            let rows: Vec<&Stroke> = detail
+                .strokes
+                .iter()
+                .filter(|row| row.d > start.1 && row.d <= end)
+                .collect();
+            let last = rows.last().expect("rows in the rep");
+            assert_eq!(last.d, end);
+            assert!(
+                (rep.time - (last.t - start.0)).abs() < 0.11,
+                "{index}: {}",
+                rep.time
+            );
+            assert!(rows[0].pace > rows[rows.len() / 2].pace, "{index}");
+            start = (last.t, last.d);
+        }
+        let work: f64 = reps.iter().map(|rep| rep.time).sum();
+        assert!(
+            (work - detail.workout.time).abs() < 0.3,
+            "{work} {}",
+            detail.workout.time
+        );
     }
 
     #[test]

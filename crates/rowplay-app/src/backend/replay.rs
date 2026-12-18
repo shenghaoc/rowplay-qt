@@ -2248,8 +2248,8 @@ mod tests {
                 ],
             )
         };
-        let (_, catch_aim) = replay_state(0.49995);
-        let (_, finish_aim) = replay_state(0.50187);
+        let (_, catch_aim) = replay_state(0.501_987);
+        let (_, finish_aim) = replay_state(0.503_915);
         let moved = ((catch_aim[0] - finish_aim[0]).powi(2)
             + (catch_aim[2] - finish_aim[2]).powi(2))
         .sqrt();
@@ -2322,10 +2322,10 @@ mod tests {
         const ASPECT: f64 = 1.5;
         seed_demo_library();
         for (phase, fraction) in [
-            ("catch", 0.49995),
-            ("middrive", 0.50091),
-            ("finish", 0.50187),
-            ("midrecovery", 0.50343),
+            ("catch", 0.501_987),
+            ("middrive", 0.502_951),
+            ("finish", 0.503_915),
+            ("midrecovery", 0.505_481),
         ] {
             let mut replay = ReplayBackend::default();
             replay.load_workout(1001);
