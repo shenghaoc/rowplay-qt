@@ -24,8 +24,9 @@ use noise::{NoiseFn, Perlin};
 use rowplay_core::models::Sport;
 use rowplay_core::replay::hull_float::rower_hull_float;
 use rowplay_core::replay::motion_graph::ReplayMotionGraph;
+use rowplay_core::replay::surge::GRAVITY;
 
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use std::f64::consts::PI;
 
 use super::route::{Continuation, Route, RouteError, RouteNode};
@@ -517,6 +518,46 @@ impl Course {
         }
     }
 
+    /// Returns the curvature of the path of `lane` on the ground plane at
+    /// `metres` of logged distance (1/m): positive if the path turns to the
+    /// right of the direction of travel, and zero on a straight.
+    ///
+    /// It is the curvature of the circle through three points of the path,
+    /// [`CURVATURE_STEP`] apart on the screen.
+    #[must_use]
+    pub fn curvature(&self, metres: f64, lane: Lane) -> f64 {
+        let metres = if metres.is_finite() { metres } else { 0.0 };
+        let step = CURVATURE_STEP / self.lane_scale(metres, lane).max(1e-9);
+        let flat = |at: Placement| DVec2::new(at.x, at.z);
+        let behind = flat(self.place(metres - step, lane));
+        let here = self.place(metres, lane);
+        let ahead = flat(self.place(metres + step, lane));
+        let (a, b, c) = (flat(here) - behind, ahead - flat(here), ahead - behind);
+        let sides = a.length() * b.length() * c.length();
+        if sides < 1e-12 {
+            return 0.0;
+        }
+        // Twice the area of the triangle between the points.
+        let turn = a.perp_dot(b);
+        // `tangent × up` is the right: (tx, 0, tz) × (0, 1, 0) = (−tz, 0, tx).
+        // A turn to the right moves the tangent toward it.
+        let toward =
+            (b.normalize_or_zero() - a.normalize_or_zero()).dot(DVec2::new(-here.tz, here.tx));
+        2.0 * turn.abs() / sides * toward.signum()
+    }
+
+    /// Returns the roll of an athlete of `lane` at `metres` who moves at
+    /// `speed` (m/s), in radians about the direction of travel: positive to
+    /// the right. See [`lean`]. The shell of the rower does not lean: the
+    /// water holds it level.
+    #[must_use]
+    pub fn lean(&self, metres: f64, lane: Lane, speed: f64) -> f64 {
+        if self.sport == Sport::Rower {
+            return 0.0;
+        }
+        lean(speed, self.curvature(metres, lane))
+    }
+
     /// Returns the metres that `lane` moves on the screen for one logged
     /// metre at `metres`: the scale, and the bend of the course for a lane
     /// with an offset.
@@ -526,6 +567,29 @@ impl Course {
         let (route, offset) = self.line(lane);
         self.scale * route.lane_rate(metres * self.scale, offset)
     }
+}
+
+/// The distance on the screen between the points that give a curvature
+/// (m). It is short against each bend (the tightest, the velodrome, has
+/// about 20 m) and long against the rounding error of a position.
+const CURVATURE_STEP: f64 = 0.5;
+
+/// Returns the lean from the vertical of an athlete in a turn, in radians
+/// toward the centre of the turn: `atan(v² · κ / g)` for the speed `v`
+/// (m/s) and the signed curvature `κ` of the path (1/m).
+///
+/// It is the angle at which the weight and the centripetal force have their
+/// sum along the line from the ground contact to the centre of mass, the
+/// balance of a rider or a skier in a steady turn (D. G. Wilson, *Bicycling
+/// Science*, 3rd ed., MIT Press, 2004, the chapter on steering and
+/// balance). The banking of the track does not change it: the banking
+/// changes the angle between the rider and the surface.
+#[must_use]
+pub fn lean(speed: f64, curvature: f64) -> f64 {
+    if !speed.is_finite() || !curvature.is_finite() {
+        return 0.0;
+    }
+    (speed * speed * curvature / GRAVITY).atan()
 }
 
 /// The line of a venue is not the export that [`Course`] reads.
@@ -960,5 +1024,109 @@ mod tests {
             let change = roll_noise(&noise, strokes + 1e-6) - roll_noise(&noise, strokes);
             assert!(change.abs() < 1e-6, "{strokes}");
         }
+    }
+
+    /// The curvature is that of the circles: the scaled loop turns to the
+    /// left on 30 m and on 26 m, the rowing circuit turns to the right on
+    /// 32.5 m and on 38.75 m, and a straight has none.
+    #[test]
+    fn the_curvature_is_that_of_each_turn() {
+        let ski = Course::for_sport(Sport::Skierg);
+        for metres in [0.0, 100.0, 617.3, 4321.0] {
+            assert!((ski.curvature(metres, Lane::Live) + 1.0 / 30.0).abs() < 1e-6);
+            assert!((ski.curvature(metres, Lane::Ghost) + 1.0 / 26.0).abs() < 1e-6);
+        }
+        let rowing = Course::for_sport(Sport::Rower);
+        for metres in [5.0, 1000.0, 1990.0] {
+            assert!(
+                rowing.curvature(metres, Lane::Live).abs() < 1e-9,
+                "{metres}"
+            );
+        }
+        assert!((rowing.curvature(2060.0, Lane::Live) - 1.0 / 32.5).abs() < 1e-5);
+        assert!((rowing.curvature(2060.0, Lane::Ghost) - 1.0 / 38.75).abs() < 1e-5);
+        assert_eq!(rowing.curvature(f64::NAN, Lane::Live), 0.0);
+    }
+
+    /// The rider leans with the speed: `atan(v²κ/g)` from the vertical, to
+    /// the inside of the bend. At the speeds of the BikeErg (8 m/s to
+    /// 11 m/s) that is 16° to 29° in the bends of the velodrome, on a
+    /// banking of 45°. The rider is square to the track near 15 m/s. On the
+    /// straights, where the track has 13°, the rider is upright.
+    #[test]
+    fn the_rider_leans_with_the_speed_and_not_with_the_banking() {
+        let track = Course::for_sport(Sport::Bike);
+        for metres in [50.0, 60.0, 70.0, 180.0, 190.0, 200.0] {
+            let at = track.place(metres, Lane::Live);
+            assert!((at.bank.to_degrees() - 45.0).abs() < 0.01, "{metres}");
+            let slow = track.lean(metres, Lane::Live, 8.0).to_degrees();
+            let fast = track.lean(metres, Lane::Live, 11.0).to_degrees();
+            assert!((-16.4..-16.1).contains(&slow), "{metres}: {slow}");
+            assert!((-29.0..-28.7).contains(&fast), "{metres}: {fast}");
+            // To the inside: the side of the low edge of the banking.
+            assert_eq!(slow.signum(), (-at.bank).signum());
+            let square =
+                (GRAVITY * at.bank.tan() / track.curvature(metres, Lane::Live).abs()).sqrt();
+            assert!((14.7..14.9).contains(&square), "{metres}: {square}");
+            assert!(
+                (track.lean(metres, Lane::Live, square) + at.bank).abs() < 1e-9,
+                "{metres}"
+            );
+        }
+        for metres in [0.0, 5.0, 125.0, 245.0] {
+            let at = track.place(metres, Lane::Live);
+            assert!((at.bank.to_degrees() - 13.0).abs() < 0.01, "{metres}");
+            assert!(track.lean(metres, Lane::Live, 11.0).to_degrees().abs() < 0.01);
+        }
+        // A rider that stands does not lean, and neither does a boat.
+        assert_eq!(track.lean(60.0, Lane::Live, 0.0), 0.0);
+        assert_eq!(lean(f64::NAN, 0.04), 0.0);
+        assert_eq!(lean(9.0, f64::INFINITY), 0.0);
+        assert_eq!(
+            Course::for_sport(Sport::Rower).lean(2060.0, Lane::Live, 4.5),
+            0.0
+        );
+    }
+
+    /// The lean has no step round the lap, in either lane: a step of half
+    /// the length changes it by about half as much. The largest change in 0.1 m
+    /// at 11 m/s is 0.31° for the rider on the measuring line, where the
+    /// straight goes into the bend, and 0.53° for the rider on the stayers'
+    /// line, where the banking of the venue gets to its 45° and the line up
+    /// the banking stops its movement to the inside.
+    #[test]
+    fn the_lean_has_no_step_round_the_velodrome() {
+        let track = Course::for_sport(Sport::Bike);
+        let most = |lane: Lane, step: f64| {
+            let count = (250.0 / step).round() as u32;
+            (0..count)
+                .map(|at| {
+                    let metres = f64::from(at) * step;
+                    (track.lean(metres + step, lane, 11.0) - track.lean(metres, lane, 11.0)).abs()
+                })
+                .fold(0.0_f64, f64::max)
+                .to_degrees()
+        };
+        for (lane, largest) in [(Lane::Live, 0.305), (Lane::Ghost, 0.533)] {
+            let (whole, half) = (most(lane, 0.1), most(lane, 0.05));
+            assert!((whole - largest).abs() < 0.005, "{lane:?}: {whole}");
+            // A step would be as large with each length.
+            assert!(half < 0.6 * whole, "{lane:?}: {whole} and {half}");
+        }
+    }
+
+    /// The skier leans by the same rule. The loop has the scale 0.188, and
+    /// the speed is that of the log: a skier at 4 m/s leans 3.1° on the
+    /// 30 m circle.
+    #[test]
+    fn the_skier_leans_into_the_loop() {
+        let ski = Course::for_sport(Sport::Skierg);
+        let lean = ski.lean(100.0, Lane::Live, 4.0);
+        assert!((lean - (-(16.0_f64 / 30.0 / GRAVITY)).atan()).abs() < 1e-6);
+        assert!(
+            (lean.to_degrees() + 3.11).abs() < 0.01,
+            "{}",
+            lean.to_degrees()
+        );
     }
 }
