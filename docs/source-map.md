@@ -136,7 +136,7 @@ equivalent.
 | `crates/rowplay-viewmodel/src/replay/race.rs` | `comparabilityGuard.ts`, `engine.ts` | `ReplayRaceGap.swift` | |
 | `crates/rowplay-viewmodel/src/replay/tier.rs` | `renderer3d.ts` (`QUALITY`) | `ReplayRenderConfiguration` | |
 | `crates/rowplay-viewmodel/src/replay/venue.rs`, `crates/rowplay-viewmodel/src/replay/venue_runtime.rs` | `renderer3dEnvironment.ts`, `renderer3dVenueKit.ts` | `ReplayEnvironment*.swift` | Contract check, shadow roles, height changes. `crates/rowplay-viewmodel/src/replay/venue_qml.rs` writes them, the materials and the instance groups of the 4 venue variants (the SkiErg) into the balsam QML at build time. |
-| `crates/rowplay-viewmodel/src/replay/water.rs` | `renderer3d.ts` (`WakeTrail`, catch spray, drive mist) | `ReplayWakeHistory` | [water-effects.md](water-effects.md). |
+| `crates/rowplay-viewmodel/src/replay/water.rs` | `renderer3d.ts` (`WakeTrail`, catch spray, drive mist) | `ReplayWakeHistory` | [water-effects.md](water-effects.md). The wake is at the drawn hull with the rate of the hull speed, and the spray has the speed of the blade at its entry (ADR 0039); the web has the mean distance and an authored velocity. |
 | `crates/rowplay-viewmodel/src/replay/frame.rs` | — | `ReplayFrame` | 255 floats. |
 | `crates/rowplay-viewmodel/src/replay/rowing_shell.rs`, `crates/rowplay-viewmodel/src/replay/ski_pole.rs`, `crates/rowplay-viewmodel/src/replay/bike.rs`, `crates/rowplay-viewmodel/src/replay/environment.rs`, `crates/rowplay-viewmodel/src/replay/dressing.rs`, `crates/rowplay-viewmodel/src/replay/instance_table.rs` | — | — | Checks of the authored assets. |
 
