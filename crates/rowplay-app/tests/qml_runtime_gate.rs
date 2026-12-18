@@ -2376,8 +2376,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             walk.contains(", system allocated 52/52/112,"),
             "the particles are allocated at the Ultra budget: {walk:?}"
         );
-        // Each wake starts below the stern of its hull: on the centre line,
-        // `row_equipment::HULL_STERN` astern of the rig origin, and
+        // Each wake starts below the stern of its hull as the scene draws
+        // it: on the centre line, `row_equipment::HULL_STERN` astern of the
+        // rig origin, which the stroke surge moves along the lane, and
         // `water::WAKE_HEIGHT` above the water. The wake is on the water,
         // thus the heave and the pitch of the hull do not change its height.
         // Where Qt Quick 3D does not draw, the hull has no bounds.
@@ -2393,17 +2394,48 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 .and_then(|v| v.try_into().ok())
                 .unwrap_or_else(|| panic!("no `{key}x,y,z` in {line:?}"))
         };
-        let sterns: &[&str] = if quick3d {
-            &["wake at ", "ghost wake at "]
+        let number_in = |line: &str, key: &str| -> f64 {
+            line.split(", ")
+                .find_map(|part| part.strip_prefix(key))
+                .and_then(|value| value.trim().parse().ok())
+                .unwrap_or_else(|| panic!("no `{key}number` in {line:?}"))
+        };
+        let sterns: &[(&str, &str)] = if quick3d {
+            &[("wake at ", "surge "), ("ghost wake at ", "ghost surge ")]
         } else {
             &[]
         };
-        for key in sterns {
+        for (key, surge) in sterns {
             let [x, y, z] = at_in(&walk, key);
+            let surge = number_in(&walk, surge);
             assert!(
-                x.abs() < 0.01 && (z - HULL_STERN).abs() < 0.01 && (y - 0.02).abs() < 5e-4,
-                "the {key}{x},{y},{z} is not below the hull's stern ({HULL_STERN} m astern, \
-                 on the centre line, 0.02 m over the water): {walk:?}"
+                x.abs() < 0.01 && (z - HULL_STERN - surge).abs() < 0.01 && (y - 0.02).abs() < 5e-4,
+                "the {key}{x},{y},{z} is not below the hull's stern ({HULL_STERN} m astern of \
+                 the rig at {surge} m, on the centre line, 0.02 m over the water): {walk:?}"
+            );
+        }
+        // The catch spray has the speed of the blade through the water at
+        // its entry (`water::blade_entry_speed`). That is the speed of the
+        // blade about the pin and the hull speed together: no less than the
+        // part of the turn away from the boat at a slow rate (20 spm), and
+        // no more than the turn at a fast rate (40 spm) and the hull speed
+        // of a fast single (6 m/s) together. It is not the constant of the
+        // SkiErg pole, which is in that range. The backend test
+        // `the_spray_has_the_speed_of_the_blade_entry_or_of_the_pole` has
+        // the value for the hull speed and the drive time of a frame.
+        {
+            use rowplay_core::replay::stroke_model::rower_drive_share;
+            use rowplay_viewmodel::replay::water::{
+                BLADE_LEVER, ENTRY_OAR_ANGLE, ENTRY_OAR_RATE, POLE_SPRAY_SPEED,
+            };
+            let turn =
+                |rate: f64| ENTRY_OAR_RATE / (60.0 / rate * rower_drive_share(rate)) * BLADE_LEVER;
+            let (least, most) = (turn(20.0) * ENTRY_OAR_ANGLE.sin(), turn(40.0) + 6.0);
+            let spray = number_in(&walk, "spray speed ");
+            assert!(
+                (least..most).contains(&spray) && (spray - POLE_SPRAY_SPEED).abs() > 0.01,
+                "the spray speed {spray} m/s is not that of a blade entry ({least:.3} m/s to \
+                 {most:.3} m/s, and not the {POLE_SPRAY_SPEED} m/s of the pole): {walk:?}"
             );
         }
         // The walk pauses in the middle of the drive with the mist on. The two
@@ -2465,10 +2497,16 @@ fn shell_walk_produces_no_qml_runtime_errors() {
             "the SkiErg's walk makes a system and lays the snow trail: {ski:?} after {walk:?}"
         );
         // The skier has no hull. Its trail starts on the lane 1.6 m behind the
-        // placement (`water::WAKE_OFFSET_OTHER`), 0.02 m above the snow.
+        // skier (`water::WAKE_OFFSET_OTHER`), whom the surge of the stroke
+        // moves along the lane, 0.02 m above the snow.
         let [x, y, z] = at_in(&ski, "wake at ");
+        let ski_surge = ski
+            .split(", ")
+            .find_map(|part| part.strip_prefix("surge "))
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .unwrap_or_else(|| panic!("no surge in {ski:?}"));
         assert!(
-            x.abs() < 0.01 && (z + 1.6).abs() < 0.01 && (y - 0.02).abs() < 0.001,
+            x.abs() < 0.01 && (z + 1.6 - ski_surge).abs() < 0.01 && (y - 0.02).abs() < 0.001,
             "the SkiErg's trail {x},{y},{z} does not start 1.6 m behind the skier on the lane: {ski:?}"
         );
         // Compare the mid-drive capture with its twin without the particles.

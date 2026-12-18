@@ -97,7 +97,7 @@ basket or the waterline.
 ## Water bundle
 
 Rust writes `Replay.waterFrame` one time for each frame. It is an array of
-nine floats, separate from the pose frame. `Replay.waterLayout` gives the
+ten floats, separate from the pose frame. `Replay.waterLayout` gives the
 offsets by name, from `water::layout_json`.
 
 | Name | Content |
@@ -108,10 +108,13 @@ offsets by name, from `water::layout_json`.
 | `wakeRate`, `ghostWakeRate` | Wake particles for each second |
 | `wakeLifeMs`, `ghostWakeLifeMs` | Life span of a wake particle |
 | `seekSerial` | A counter that increases at each seek and load |
-| `emitterZ` | Position of the wake emitter on the lane, along z |
+| `emitterZ` | Position of the wake emitter on the rig, along z |
+| `spraySpeed` | Mean start speed of a droplet of the spray (m/s) |
 
 The layout also carries constants: `wakeHeight` (0.02 m), `stampSpacing`
-(0.18 m), `mistRate` (21), `wakeMax` (52) and `sprayMax` (112).
+(0.18 m), `mistRate` (21), `wakeMax` (52), `sprayMax` (112), `gravity`
+(9.80665 m/s²) and the direction of the spray and its variation
+(`sprayDirection`, `sprayVariation`).
 
 Rust also supplies `Replay.wakeTrail` and `Replay.ghostWakeTrail` from
 `water::wake_trail`. Each is a list of `[x, z]` positions in the frame of
@@ -120,9 +123,11 @@ particle of the tier.
 
 ### Wake rate and life span
 
-- The replay speed is the slope of the distance curve
-  (`ReplayState::position`), which has no jump at a stroke.
-- Scene speed = replay speed x playback rate x the scale of the lane
+- The hull speed is the slope of the distance curve
+  (`Playback::position`), which has no jump at a stroke, plus the speed of
+  the stroke surge (`Playback::surge`, ADR 0039). With reduced motion the
+  surge is not drawn and has no part in it.
+- Scene speed = hull speed x playback rate x the scale of the lane
   (`Course::lane_scale`, ADR 0030). On the rowing course the scale is 1
   for both lanes; on the SkiErg loop it is 0.188 for the live lane and
   0.163 for the ghost lane.
@@ -165,17 +170,20 @@ The RowErg wake starts at the stern of the hull as the scene draws it.
 `sternOnLane` maps the farthest point astern of the hull model, on its
 centre line at the waterline, into the frame of the lane. The start point
 is on the water, `wakeHeight` above it: the heave and the pitch of the hull
-(ADR 0037) do not move it up or down. It does not follow the stroke surge,
-because the surge puts the stamps too near to each other in the recovery. The stern is 3.9 m astern (`row_equipment::HULL_STERN`). The web
-renderer uses a fixed point 4.15 m astern on the lane.
+(ADR 0037) do not move it up or down. It follows the stroke surge, and the
+rate of the wake is that of the hull speed: the speed of the distance curve
+plus the speed of the surge (ADR 0039). Thus the stamps have one spacing
+along the water. The stern is 3.9 m astern of the rig
+(`row_equipment::HULL_STERN`). The web renderer uses a fixed point 4.15 m
+astern on the lane.
 
-If the hull model has no bounds, the wake starts at `emitterZ` on the lane,
+If the hull model has no bounds, the wake starts at `emitterZ` on the rig,
 and the scene logs `replay water: no hull node`. The gate walk fails on
 that line. Where Qt Quick 3D does not draw, the scene does not do the hull
 lookup.
 
 The SkiErg has no hull. Its trail starts at `emitterZ`, 1.6 m behind the
-skier. On the lane of the SkiErg, -z points astern. On the lane of the
+skier as the scene draws it, with the surge. On the lane of the SkiErg, -z points astern. On the lane of the
 RowErg, +z points astern.
 
 ### Catch spray and drive mist
@@ -190,9 +198,15 @@ RowErg, +z points astern.
   drive progress is between 0.104 and 0.845: the centre of the blade is
   in the water in real sculling (`motion_graph::BLADE_CENTRE_WET`). The
   drawn blade is in the water for longer (ADR 0032).
-- The start velocity is 0.7 m/s outward, 2.125 m/s upward and 0.8 m/s
-  astern. The variation is 0.35, 0.775 and 0.35 m/s.
-- A `Gravity3D` affector of 5.5 m/s² pulls the droplets down.
+- The start speed of a droplet is `spraySpeed`. For the RowErg it is the
+  speed of the middle of the blade through the water at its entry
+  (`water::blade_entry_speed`, ADR 0039): 2.4 m/s to 4.3 m/s for a hull at
+  3 m/s to 5 m/s. For the SkiErg it is the web's 2.38 m/s.
+- The direction is that of the web renderer: 0.295 outward, 0.894 upward
+  and 0.337 astern. The variation for each axis is 0.147, 0.326 and 0.147
+  of the speed.
+- A `Gravity3D` affector pulls the droplets down at the standard gravity,
+  9.80665 m/s².
 - A droplet lives 0.45 s to 0.83 s. Its radius is 0.04 m times a scale of
   0.55 to 1.65, and it shrinks to a scale of 0.44.
 - A `TrailEmitter3D` follows each droplet. It puts 75 discs for each

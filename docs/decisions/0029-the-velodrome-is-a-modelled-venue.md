@@ -57,7 +57,8 @@ under the track reaches. Its dimensions are estimates.
   column of the track mesh. `cargo xtask blender velodrome` runs it.
 - `rowplay_viewmodel::replay::velodrome` reads the line at build time.
   The live rider rides the measuring line, the ghost the stayers' line. The
-  height, the lean and the heading of a rider come from the line. Thus the
+  height and the heading of a rider come from the line, and the lean from
+  the speed and the curvature of the line (ADR 0039). Thus the
   route and the track cannot drift apart. A test examines that each point
   of the line is a vertex of the track in the GLB.
 - The paint of the track (the blue band, the safety zone, the lines and
