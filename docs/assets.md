@@ -57,7 +57,7 @@ scene.
 | `ski-environment.glb` | 28,798 | The SkiErg terrain and snowdrifts, one mesh of each for each tier, and three conifer variants (eleven meshes) |
 | `rowing-dressing.glb` | 40,843 | 11 structures and 16 furniture variants (27 meshes) |
 | `ski-dressing.glb` | 628 | Five SkiErg structures and one floodlight variant (six meshes) |
-| `velodrome.glb` | 54,187 | The BikeErg velodrome: track, infield, wall, tiers, seats, shell, steel, cases and lamps (nine meshes) |
+| `velodrome.glb` | 54,183 | The BikeErg velodrome: track, infield, wall, tiers, seats, shell, steel, cases and lamps (nine meshes) |
 
 The athlete has these triangles for each region:
 
@@ -185,7 +185,7 @@ Each mesh has one budget in `PARTS` of `export_velodrome.py`:
 | Mesh | Contents | Triangles | Budget |
 | --- | --- | ---: | ---: |
 | `velodrome:track` | The track, with its texture coordinates | 4,920 | 5,200 |
-| `velodrome:infield` | The floor of the infield | 1,264 | 1,600 |
+| `velodrome:infield` | The floor of the infield | 1,260 | 1,600 |
 | `velodrome:wall` | The barrier, and the boards of the infield | 3,320 | 3,600 |
 | `velodrome:tiers` | The steps of the bowl | 15,892 | 17,000 |
 | `velodrome:seats` | The seats, one quad for each seat | 10,872 | 12,000 |
@@ -193,7 +193,7 @@ Each mesh has one budget in `PARTS` of `export_velodrome.py`:
 | `velodrome:steel` | The trusses, the purlins, the catwalk, the housings of the floodlights and the rails | 15,892 | 17,000 |
 | `velodrome:cases` | The scoreboards and the doors | 166 | 400 |
 | `velodrome:lamps` | The lenses of the floodlights | 324 | 400 |
-| Total | | 54,187 | |
+| Total | | 54,183 | |
 
 The light of the hall is baked. Cycles bakes the light of the spot lights
 of the source into the `light` colour attribute of each mesh but the
@@ -346,7 +346,7 @@ the test, the exporter and this document together.
 | SkiErg furniture triangles drawn, Low / Medium / High / Ultra | 0 / 500 / 750 / 1,000 | Yes |
 | Velodrome, all nine meshes (`velodrome.rs`, `asset_hashes.rs`; `export_velodrome.py` holds one budget for each mesh) | 60,000 triangles | No |
 
-The files of `authored/` use 99.7 % of the 26 MiB budget: 0.07 MiB is free. Before you add
+The files of `authored/` use 99.5 % of the 26 MiB budget: 0.12 MiB is free. Before you add
 a modelled asset, get a decision on the budget.
 
 ADR 0021 gives the triangle budget of the athlete. `export_athlete.py` and

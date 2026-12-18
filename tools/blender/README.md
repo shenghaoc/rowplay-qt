@@ -376,7 +376,7 @@ last two.
 | `velodrome:cases` | `velodrome:cases`, `velodrome:doors` | 400 |
 | `velodrome:lamps` | `velodrome:lamps` | 400 |
 
-The GLB has 54,187 triangles. The Rust tests (`velodrome.rs`,
+The GLB has 54,183 triangles. The Rust tests (`velodrome.rs`,
 `asset_hashes.rs`) limit the total to 60,000.
 
 Each object but `velodrome:lamps` must have the colour attribute `light`:

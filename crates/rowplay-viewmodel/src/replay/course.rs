@@ -1117,10 +1117,11 @@ mod tests {
 
     /// The lean has no step round the lap, in either lane: a step of half
     /// the length changes it by about half as much. The largest change in 0.1 m
-    /// at 11 m/s is 0.31° for the rider on the measuring line, where the
-    /// straight goes into the bend, and 0.53° for the rider on the stayers'
-    /// line, where the banking of the venue gets to its 45° and the line up
-    /// the banking stops its movement to the inside.
+    /// at 11 m/s is 0.28° for the rider on the measuring line, in the
+    /// transition, and 0.34° for the rider on the stayers' line, where the
+    /// transition starts. Neither is at a jump of the banking: the curve of
+    /// the route changes its curvature most midway between two of its
+    /// points, 1 m apart, and little at a point.
     #[test]
     fn the_lean_has_no_step_round_the_velodrome() {
         let track = Course::for_sport(Sport::Bike);
@@ -1134,7 +1135,7 @@ mod tests {
                 .fold(0.0_f64, f64::max)
                 .to_degrees()
         };
-        for (lane, largest) in [(Lane::Live, 0.305), (Lane::Ghost, 0.533)] {
+        for (lane, largest) in [(Lane::Live, 0.283), (Lane::Ghost, 0.342)] {
             let (whole, half) = (most(lane, 0.1), most(lane, 0.05));
             assert!((whole - largest).abs() < 0.005, "{lane:?}: {whole}");
             // A step would be as large with each length.

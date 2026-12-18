@@ -10,7 +10,14 @@ equation (12):
   whose curvature grows linearly (Euler spirals). Section 5 and Table 4 of
   the paper give the symmetric design that this module follows.
 - The banking is `BANK_STRAIGHT` on the straights and `BANK_BEND` in the
-  bends. It changes on the transition curves only, as a half cosine.
+  bends. It changes on the transition curves only, as a sinusoid (the
+  paper, Table 4(a), names the shape and gives no equation). Of the
+  sinusoidal ramps this is `t - sin(2 pi t) / (2 pi)`, whose first and
+  second derivatives are 0 at both ends of the transition, the conditions
+  that the paper sets for the quintic curvature (Eq. 16). With a half
+  cosine the second derivative jumps there, and so does the curvature of
+  each line up the banking: the stayers' line turned 0.55 degrees of lean
+  at 11 m/s in 0.1 m where a bend starts.
 - The safety zone is level, the blue band has the constant slope
   `BANK_BLUE_BAND`, and the track has the banking of its station.
 - The measuring line is `MEASURING_LINE` up the slope from the inner edge of
@@ -57,16 +64,19 @@ ARC_HALF = BEND_RADIUS * (math.pi / 2.0) - TRANSITION / 2.0
 
 
 def _bank(t):
-    """The banking at the fraction `t` of a transition (0 = straight)."""
+    """The banking at the fraction `t` of a transition (0 = straight): the
+    sinusoidal ramp `t - sin(2 pi t) / (2 pi)`. Its first and its second
+    derivative are 0 at both ends."""
     t = min(max(t, 0.0), 1.0)
-    return BANK_STRAIGHT + (BANK_BEND - BANK_STRAIGHT) * (1.0 - math.cos(math.pi * t)) / 2.0
+    ramp = t - math.sin(2.0 * math.pi * t) / (2.0 * math.pi)
+    return BANK_STRAIGHT + (BANK_BEND - BANK_STRAIGHT) * ramp
 
 
 def _bank_rate(t):
     """d(bank)/ds on a transition."""
     if t <= 0.0 or t >= 1.0:
         return 0.0
-    return (BANK_BEND - BANK_STRAIGHT) * math.pi * math.sin(math.pi * t) / (2.0 * TRANSITION)
+    return (BANK_BEND - BANK_STRAIGHT) * (1.0 - math.cos(2.0 * math.pi * t)) / TRANSITION
 
 
 def _quadrant_profile(s, half):

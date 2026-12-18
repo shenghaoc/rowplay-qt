@@ -35,7 +35,7 @@ Three values of the scene did not come from the motion of the athlete:
 - **The lane must have no corner for this.** The up direction of a route
   is on a cubic curve between two points (ADR 0030). With a linear blend
   the slope of the banking had a step at each point, and the stayers' line,
-  1.65 m up the banking, turned 0.14° there at each metre.
+  1.65 m up the banking, turned by up to 0.31° there.
 - **The wake starts at the stern of the hull as the scene draws it**, with
   the stroke surge, and its rate is one stamp for each 0.18 m of the hull's
   own travel: the hull speed is the speed of the distance curve plus the
@@ -70,11 +70,15 @@ Three values of the scene did not come from the motion of the athlete:
   29° in the bends, on 45° of banking, and is upright on the straights.
   The rider is square to the track at 14.8 m/s. The measuring line has a
   radius of 22.4 m in the bends.
-- The lean has no step. Its largest change in 0.1 m at 11 m/s is 0.31° for
-  the rider on the measuring line. For the ghost on the stayers' line it is
-  0.53°, where the banking of the venue gets to 45°: the second derivative
-  of the banking of the track model has a step there. With the linear
-  blend of the up direction it was 1.39°.
+- The lean has no step. Its largest change in 0.1 m at 11 m/s is 0.28° for
+  the rider on the measuring line, in the transition. For the ghost on the
+  stayers' line it is 0.34°, where the transition starts. The banking of
+  the track model has no jump in its second derivative
+  (`velodrome_track.py`), and on the model the largest change is 0.13°. The
+  curve of the route gives the rest: it goes through one point for each
+  metre, and the curvature changes most midway between two points and
+  little at a point. Exact points of the model give 0.34° too. With the linear blend of the up direction it would
+  be 1.61°.
 - A skier at 4 m/s leans 3.1° in the loop. The loop has the scale 0.19
   (ADR 0030): the curvature is that of the screen and the speed is that of
   the log. With the speed of the screen the lean would be 0.1°.

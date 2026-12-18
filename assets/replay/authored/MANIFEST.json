@@ -261,16 +261,16 @@
       "sha256": "1defdfb22b53ce3bd779acfa96278ccfdff17f0e1178fa94967d600a9e27c457"
     },
     "velodrome-line.json": {
-      "bytes": 40661,
-      "sha256": "1c261ae465609c301da51594de74eddf5ad9cfc21187026584eb3758c39338dd"
+      "bytes": 40657,
+      "sha256": "b2f5970093dc6682d4d4c2d3310d7f80b1a8b91019ade6b53159f1ea633b4da9"
     },
     "velodrome.blend": {
-      "bytes": 1199654,
-      "sha256": "e8b79780668f4ce7df8dfb096b88b8400b85c42b17da15fd960142fbe2b54004"
+      "bytes": 1185096,
+      "sha256": "a39478483d8a22630c25f2fa95d15beb2383d4fb590ade157fa739e7d647eed6"
     },
     "velodrome.glb": {
-      "bytes": 3694564,
-      "sha256": "3258e73a388bae318cab4bfed3d4a7bf755349eafb11c0c2a6e1da2ed20ad029"
+      "bytes": 3660560,
+      "sha256": "b573aad3c5915c21cb0893750c1dd5326efe28fc7d703199d35e6b96bfd04558"
     },
     "water-normal.png": {
       "bytes": 297417,
@@ -1026,10 +1026,10 @@
   "velodrome": {
     "blender": "5.3.0",
     "source": "velodrome.blend",
-    "sourceSha256": "e8b79780668f4ce7df8dfb096b88b8400b85c42b17da15fd960142fbe2b54004",
+    "sourceSha256": "a39478483d8a22630c25f2fa95d15beb2383d4fb590ade157fa739e7d647eed6",
     "triangles": {
       "velodrome:track": 4920,
-      "velodrome:infield": 1264,
+      "velodrome:infield": 1260,
       "velodrome:wall": 3320,
       "velodrome:tiers": 15892,
       "velodrome:seats": 10872,
