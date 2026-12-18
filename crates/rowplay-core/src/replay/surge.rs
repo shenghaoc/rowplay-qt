@@ -30,7 +30,6 @@
 //! top of such a crate.
 
 use super::monotone_curve::{CurvePoint, MonotoneCurve};
-use super::motion_graph::RowerMotionGraph;
 use super::rower_centre::rower_centre;
 use super::stroke_model::{StrokeTimeline, drive_fraction};
 use crate::models::Sport;
@@ -76,30 +75,10 @@ pub(crate) const GRAVITY: f64 = 9.806_65;
 /// impulse is before it (Horvath et al. 2026, *Sports Eng.* 29:27).
 pub(crate) const POLE_FORCE: (f64, f64) = (0.37, 0.63);
 
-/// The mean pitch range of a single in a stroke (rad): 0.4°, the middle of
-/// the 0.3–0.5° of Loschner et al. (ISBS, "The effect of boat orientation on
-/// boat drag"). The bow is lowest at about the finish.
-const PITCH_RANGE: f64 = 0.4 * std::f64::consts::PI / 180.0;
-
 /// The points of one cycle of a solution.
-const POINTS: usize = 128;
+pub(crate) const POINTS: usize = 128;
 /// The speeds of the table are 0 to 8 m/s, with a step of 1 m/s.
 const SPEEDS: usize = 9;
-
-/// Returns the pitch of the hull (rad), positive with the bow up.
-///
-/// The boat is level at the catch. No source gives the mean trim, and with
-/// this one the two ends stay above the water with the bob.
-///
-/// It follows the fore-aft shift of the mass of the rower. The published
-/// range sets its size, because no pitch stiffness is published.
-#[must_use]
-pub fn rower_hull_pitch(graph: &RowerMotionGraph) -> f64 {
-    let share = graph.timing.drive_fraction;
-    let [here, _] = rower_centre(graph.timing.cycle, share);
-    let ([catch, _], [finish, _]) = (rower_centre(0.0, share), rower_centre(share, share));
-    -PITCH_RANGE * (here - catch) / (finish - catch)
-}
 
 /// The displacement from the mean (m) and its slope for each cycle (m), at
 /// [`POINTS`] + 1 points of one cycle.
@@ -182,11 +161,11 @@ fn pulse_shape(force: (f64, f64), share: f64) -> Vec<f64> {
 }
 
 /// The stroke rate (spm) of each row of the table.
-fn table_rate(row: usize) -> f64 {
+pub(crate) fn table_rate(row: usize) -> f64 {
     16.0 + 4.0 * row as f64
 }
 /// The rates of the table are 16 to 60 spm.
-const RATES: usize = 12;
+pub(crate) const RATES: usize = 12;
 
 fn solve(sport: Sport, rate: f64, speed: f64) -> Cycle {
     let period = 60.0 / rate;
@@ -232,7 +211,7 @@ fn smooth(u: f64) -> (f64, f64) {
 /// The cell of a table axis with `count` nodes: the first node, the weight
 /// of the next one and the derivative of the weight. The weight is smooth at
 /// each node, thus the speed has no jump there.
-fn cell(at: f64, count: usize) -> (usize, f64, f64) {
+pub(crate) fn cell(at: f64, count: usize) -> (usize, f64, f64) {
     let last = (count - 1) as f64;
     if at <= 0.0 || at.is_nan() {
         return (0, 0.0, 0.0);
@@ -310,7 +289,7 @@ impl Table {
 }
 
 /// The cubic Hermite curve between two points of a [`Cycle`].
-fn hermite(from: &CurvePoint, to: &CurvePoint, u: f64) -> CurvePoint {
+pub(crate) fn hermite(from: &CurvePoint, to: &CurvePoint, u: f64) -> CurvePoint {
     let span = 1.0 / POINTS as f64;
     let chord = (to.value - from.value) / span;
     let v = 1.0 - u;
@@ -526,10 +505,7 @@ mod tests {
     use super::*;
     use crate::models::Stroke;
     use crate::replay::engine::logged_line;
-    use crate::replay::motion_graph::sample_rower_motion_graph;
     use crate::replay::stroke_model::build_stroke_timeline;
-    use crate::replay::stroke_model::fallback_stroke_pose;
-    use std::f64::consts::TAU;
 
     fn speeds(sport: Sport, rate: f64, speed: f64) -> Vec<f64> {
         solve(sport, rate, speed)
@@ -770,24 +746,6 @@ mod tests {
             );
             assert!((before / total - 0.40).abs() < 0.02, "{}", before / total);
         }
-    }
-
-    /// The boat is level at the catch and the bow is lowest at the finish, with
-    /// the published range.
-    #[test]
-    fn the_bow_goes_down_to_the_finish() {
-        let pitch = |cycle: f64| {
-            rower_hull_pitch(&sample_rower_motion_graph(&fallback_stroke_pose(
-                Sport::Rower,
-                cycle * TAU,
-                30.0,
-            )))
-            .to_degrees()
-        };
-        assert!(pitch(0.0).abs() < 1e-9);
-        assert!((pitch(drive_fraction(Sport::Rower, 30.0)) + 0.4).abs() < 0.01);
-        let (low, high) = range((0..200).map(|i| pitch(f64::from(i) / 200.0)));
-        assert!((high - low - 0.4).abs() < 0.03, "{low} {high}");
     }
 
     /// The surge of a log from the end of its first row, about the curve

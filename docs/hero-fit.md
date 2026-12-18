@@ -31,8 +31,8 @@ cargo xtask hero-fit
 
 The frame is the rig frame: metres, y up from the waterline at rest, x
 toward the right of the athlete, z toward the stern. The athlete faces the
-stern. The table does not include the bob, the roll, the pitch and the surge
-of the hull, because they move the athlete and the boat together.
+stern. The table does not include the heave, the roll, the pitch and the
+surge of the hull, because they move the athlete and the boat together.
 
 The command measures four RowErg phases of the 2,000-step cycle:
 
@@ -156,7 +156,8 @@ recovery the hands cross.
   surface is 0.15 m above them, thus 0.09 m above the water, and the swivel
   0.168 m above it, thus 0.258 m above the water.
 - The test `the_ends_stay_above_the_water` holds the bow tip and the stern
-  tip above the water at the largest bob and pitch.
+  tip above the water at the lowest heave and the largest pitch of the
+  float (ADR 0037).
 
 ### Cockpit and contact
 

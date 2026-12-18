@@ -39,6 +39,14 @@ pub const POINTS: usize = 97;
 /// up, in the frame of the shell.
 #[must_use]
 pub fn rower_centre(cycle: f64, drive_fraction: f64) -> [f64; 2] {
+    rower_centre_motion(cycle, drive_fraction).map(|axis| axis[0])
+}
+
+/// Returns, toward the bow and up, the centre of mass of the rower
+/// ([`rower_centre`], m) and its first and second derivative by the cycle
+/// (m and m for one cycle).
+#[must_use]
+pub fn rower_centre_motion(cycle: f64, drive_fraction: f64) -> [[f64; 3]; 2] {
     let cycle = if cycle.is_finite() {
         cycle.rem_euclid(1.0)
     } else {
@@ -46,10 +54,13 @@ pub fn rower_centre(cycle: f64, drive_fraction: f64) -> [f64; 2] {
     };
     let share = drive_fraction.clamp(1.0e-6, 1.0 - 1.0e-6);
     if cycle < share {
-        return read(&DRIVE, true, cycle / share);
+        return read(&DRIVE, true, cycle / share)
+            .map(|[value, slope, bend]| [value, slope / share, bend / (share * share)]);
     }
-    let progress = (cycle - share) / (1.0 - share);
-    let recovery = read(&RECOVERY, false, progress);
+    let recovery = 1.0 - share;
+    let progress = (cycle - share) / recovery;
+    let read = read(&RECOVERY, false, progress)
+        .map(|[value, slope, bend]| [value, slope / recovery, bend / (recovery * recovery)]);
     // The legs start the drive before the catch, at a part of the drive
     // (`motion_graph::LEGS_DRIVE`). At the end of the recovery the pose is
     // thus a function of the part of the recovery and of the part of the
@@ -57,16 +68,21 @@ pub fn rower_centre(cycle: f64, drive_fraction: f64) -> [f64; 2] {
     // legs are at another place of their lead: the change is that of the
     // legs alone, the slope of the centre to the legs times the change of
     // the legs.
-    let lead = motion_graph::legs_drive;
     let table_share = table_share();
-    let here = (cycle - 1.0) / share;
+    // The part of the drive here and at the rate of the tables, and their
+    // rates for one cycle.
+    let (here, here_rate) = ((cycle - 1.0) / share, 1.0 / share);
+    let table_rate = (1.0 - table_share) / table_share / recovery;
     let at_table = (progress - 1.0) * (1.0 - table_share) / table_share;
-    let change = lead(here) - lead(at_table);
+    let [legs, legs_slope_here, legs_bend_here] = motion_graph::legs_drive_motion(here);
+    let [table, table_slope, table_bend] = motion_graph::legs_drive_motion(at_table);
+    let change = [
+        legs - table,
+        legs_slope_here * here_rate - table_slope * table_rate,
+        legs_bend_here * here_rate * here_rate - table_bend * table_rate * table_rate,
+    ];
     let slope = legs_slope();
-    [
-        recovery[0] + slope[0] * change,
-        recovery[1] + slope[1] * change,
-    ]
+    [0, 1].map(|axis| [0, 1, 2].map(|order| read[axis][order] + slope[axis] * change[order]))
 }
 
 /// The drive part of the stroke rate of the tables.
@@ -149,21 +165,29 @@ fn bends() -> [[[f64; 2]; POINTS]; 2] {
     out
 }
 
-/// The cubic spline through the points of a table. Its second derivative
-/// has no jump: the acceleration of the centre of mass, which moves the
-/// hull ([`super::surge`]), has none between two points.
-fn read(table: &[[f64; 2]; POINTS], drive: bool, progress: f64) -> [f64; 2] {
+/// The cubic spline through the points of a table, with its first and its
+/// second derivative by the part of the drive or of the recovery. The
+/// second derivative has no jump: the acceleration of the centre of mass,
+/// which moves the hull ([`super::surge`]), has none between two points,
+/// nor at the catch and at the finish ([`bends`]).
+fn read(table: &[[f64; 2]; POINTS], drive: bool, progress: f64) -> [[f64; 3]; 2] {
     static BENDS: OnceLock<[[[f64; 2]; POINTS]; 2]> = OnceLock::new();
     let bends = &BENDS.get_or_init(bends)[usize::from(!drive)];
-    let place = progress.clamp(0.0, 1.0) * (POINTS - 1) as f64;
+    let steps = (POINTS - 1) as f64;
+    let place = progress.clamp(0.0, 1.0) * steps;
     let at = (place.floor() as usize).min(POINTS - 2);
     let u = place - at as f64;
     let v = 1.0 - u;
-    let mut out = [0.0; 2];
-    for (axis, value) in out.iter_mut().enumerate() {
-        *value = v * table[at][axis]
-            + u * table[at + 1][axis]
-            + ((v * v * v - v) * bends[at][axis] + (u * u * u - u) * bends[at + 1][axis]) / 6.0;
+    let mut out = [[0.0; 3]; 2];
+    for (axis, motion) in out.iter_mut().enumerate() {
+        let (from, to) = (table[at][axis], table[at + 1][axis]);
+        let (before, after) = (bends[at][axis], bends[at + 1][axis]);
+        *motion = [
+            v * from + u * to + ((v * v * v - v) * before + (u * u * u - u) * after) / 6.0,
+            (to - from + ((1.0 - 3.0 * v * v) * before + (3.0 * u * u - 1.0) * after) / 6.0)
+                * steps,
+            (v * before + u * after) * steps * steps,
+        ];
     }
     out
 }

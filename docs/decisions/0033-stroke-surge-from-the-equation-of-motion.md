@@ -35,7 +35,8 @@ playback gave different frames.
 - The surge has the scale of the course. The chase camera, the wake and the
   HUD stay on the mean distance. The close-up of the capture gate aims at
   the drawn athlete, thus it moves with the surge.
-- The pitch of the hull follows the centre of mass of the rower. The roll is
+- The pitch of the hull follows the centre of mass of the rower (ADR 0037
+  gives it from the float of the hull). The roll is
   gradient noise (the crate `noise`) over the strokes, with the workout
   identifier as its seed.
 - The BikeErg has no surge, because the speed ripple of a crank turn is less
