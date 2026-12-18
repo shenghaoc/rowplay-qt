@@ -643,12 +643,9 @@ fn wrists_against_the_normal_range_over_the_dense_sweep() {
     for (sport, expected, expected_outside) in current::WRISTS {
         let WristSweep { worst, outside, .. } = wrist_sweep(&sweep(&rig, sport));
         for index in 0..4 {
-            // A record of 0 is a wrist that does not go to that side. Where
-            // the wrist is neutral, the arm solver stops up to 1 degree from
-            // it on single steps, and the steps depend on the platform.
-            let tolerance = if expected[index] == 0.0 { 1.0 } else { 0.1 };
+            // A record of 0 is a wrist that does not go to that side.
             assert!(
-                (worst[index] - expected[index]).abs() < tolerance,
+                (worst[index] - expected[index]).abs() < 0.1,
                 "{sport:?}: {worst:?} against the recorded {expected:?}"
             );
         }
@@ -1891,5 +1888,45 @@ fn the_legs_against_their_normal_ranges() {
                 assert!(out.is_empty(), "the rower's {name} leaves its range");
             }
         }
+    }
+}
+
+/// The wrist of the rower and of the rider has no jump on one step of the
+/// dense sweep: each angle is within 0.1 degree of the mean of the steps
+/// before and after it. The largest value is 0.04 degree, in the ulnar
+/// deviation of the rower.
+///
+/// The record of a neutral wrist was 0 on one platform and 0.93 to 0.94
+/// degree on another: single steps of the arm solver. With the published
+/// arm recovery (ADR 0032) the sweep has no such step on Linux, and this
+/// test fails on a platform that has one.
+#[test]
+fn the_wrists_have_no_jump_on_one_step() {
+    let rig = current::rig();
+    for sport in [Sport::Rower, Sport::Bike] {
+        let samples = sweep(&rig, sport);
+        let mut largest = 0.0_f64;
+        let angles = |angles: &Angles| {
+            [angles.wrist.flexion.0, angles.wrist.ulnar_deviation.0].map(f64::to_degrees)
+        };
+        for (step, three) in samples.windows(3).enumerate() {
+            for (side, here) in three[1].iter().enumerate() {
+                let (before, here, after) = (
+                    angles(&three[0][side]),
+                    angles(here),
+                    angles(&three[2][side]),
+                );
+                for axis in 0..2 {
+                    let off = (here[axis] - f64::midpoint(before[axis], after[axis])).abs();
+                    largest = largest.max(off);
+                    assert!(
+                        off < 0.1,
+                        "{sport:?}, step {}, side {side}: {off}",
+                        step + 1
+                    );
+                }
+            }
+        }
+        println!("{sport:?}: {largest:.3} degree at most");
     }
 }

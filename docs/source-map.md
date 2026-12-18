@@ -61,7 +61,8 @@ equivalent.
 | `crates/rowplay-core/src/replay/engine.rs` | `engine.ts` | `Replay/ReplaySample.swift`, `Replay/ReplayState.swift` | Web math, Studio state machine. The scene position has no source (ADR 0031). |
 | `crates/rowplay-core/src/replay/monotone_curve.rs` | — | — | rowplay-qt only. Steffen 1990 (ADR 0031). |
 | `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
-| `crates/rowplay-core/src/replay/surge.rs` | — | — | rowplay-qt only. The surge and the pitch in a stroke (ADR 0033). |
+| `crates/rowplay-core/src/replay/surge.rs` | — | — | rowplay-qt only. The surge in a stroke (ADR 0033). |
+| `crates/rowplay-core/src/replay/hull_float.rs` | — | — | rowplay-qt only. The heave and the pitch of the single scull on the water (`rower_hull_float`, ADR 0037). |
 | `crates/rowplay-core/src/replay/travel.rs` | — | — | rowplay-qt only. The standing start and the finish glide (ADR 0034), and the glide to a stop in a rest or a pause (ADR 0036). |
 | `crates/rowplay-core/src/replay/rests.rs` | — | — | rowplay-qt only. The rests on the clock (ADR 0036). |
 | `crates/rowplay-core/src/replay/scene.rs` | — | — | rowplay-qt only. The scene in parts (ADR 0036). |
@@ -273,7 +274,7 @@ in the Rust column shows that the port follows Studio.
 | Area | Web | Studio | Rust | Reason |
 | --- | --- | --- | --- | --- |
 | `warp_stroke_phase` | Piecewise linear, C0 | The same | C1 and periodic, a cubic Hermite for each half | The C0 seam gave speed jumps on the SkiErg. The contract is the same. |
-| Stroke pose | Restrained amplitude, entry-end progress | Livelier, time progress | Web | The application uses the web pipeline only. |
+| Stroke pose | Restrained amplitude, entry-end progress | Livelier, time progress | Web, without the intensity, the amplitude and the fatigue | The application uses the web pipeline only. The intensity scaled the bob of the rower, which the float of the hull replaces. Nothing read the amplitude and the fatigue (ADR 0037). |
 | SkiErg drive share | 0.34 from rate, power and duration | The same | `SKIERG_POLING_SHARE`, 26.61875 % | Owner decision. Holmberg et al. 2005 and Zhu et al. 2024. The web value has no source. |
 | RowErg drive share | 0.38, with changes for rate, power and duration | The same | `rower_drive_share`, 39 % at 20 spm to 54 % at 40 spm | ADR 0032. Kleshnev 2012. |
 | RowErg sequence and blade | Authored windows | The same | Published start and peak times of the legs, the trunk and the arms in the drive; the blade windows and the arms' return of the single scull, which keep the hands out of the body and reach the catch angle (`motion_graph`) | ADR 0032. Kleshnev, RBN 2007 to 2012. |
@@ -368,7 +369,7 @@ in the Rust column shows that the port follows Studio.
 | Wake length | Newest n stamps, one each 0.18 m | Bounded history | Qt particles with a life span for n alive, 20 s maximum | Qt particles live by time. |
 | Wake fade | `√f · f · 0.22` | By index | Linear from 0.45. Snow trail from 0.30. | Qt fades linearly. The water is lighter. |
 | Wake after a seek | Empty | Reset | `water::wake_trail` lays the trail | Owner decision. |
-| Wake start | Lane point, 4.15 m back | The same | The hull's stern (`HULL_STERN`, `sternOnLane`) | The hull bobs. |
+| Wake start | Lane point, 4.15 m back | The same | Below the hull's stern, on the water (`HULL_STERN`, `sternOnLane`) | The hull moves on the water (ADR 0037), and the wake is on the water. |
 | Spray start | Fixed side offset | The same | Below each blade leaf or pole basket | The blade can meet the water elsewhere. |
 | Drive mist | Own droplets, 35 % chance, 55 % pool rule | — | The catch emitter at 21 a second (`mist_active`) | One emitter. Owner decision. |
 | Spray shape | — | — | Streaks: a `TrailEmitter3D` puts discs behind each droplet | A droplet in flight reads as a line. Not `LineParticle3D` (docs/qt-bridges-notes.md). |

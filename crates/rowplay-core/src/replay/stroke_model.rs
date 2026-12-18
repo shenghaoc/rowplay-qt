@@ -38,13 +38,11 @@ pub struct StrokeTimelineEntry {
     pub pace: f64,
     /// Stroke rate (spm, rpm on the BikeErg).
     pub spm: f64,
-    /// Heart rate (bpm).
-    pub hr: Option<f64>,
     /// Watts, from the pace if not recorded.
     pub watts: f64,
 }
 
-/// Timeline with the aggregates that normalise the pose.
+/// Timeline of the strokes of a workout.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrokeTimeline {
     /// Sport.
@@ -60,16 +58,6 @@ pub struct StrokeTimeline {
     pub duration: f64,
     /// Distance (m).
     pub distance: f64,
-    /// Median positive watts (0 if none).
-    pub median_watts: f64,
-    /// Peak watts.
-    pub peak_watts: f64,
-    /// Median stroke distance (m).
-    pub median_dps: f64,
-    /// Median positive heart rate (0 if none).
-    pub median_hr: f64,
-    /// Maximum heart rate.
-    pub max_hr: f64,
 }
 
 /// The stroke on the replay clock. The phase of a logged workout does not
@@ -137,12 +125,6 @@ pub struct StrokePose {
     pub rate: f64,
     /// Watts, from the pace if not recorded.
     pub watts: f64,
-    /// Intensity, 0..1.
-    pub intensity: f64,
-    /// Amplitude multiplier, 0.94..1.06.
-    pub amplitude: f64,
-    /// Fatigue, 0..1.
-    pub fatigue: f64,
     /// True if the pose comes from real strokes.
     pub real: bool,
     /// The weight of the rest pose, 0..1: 0 in a stroke, 1 at rest. The
@@ -172,21 +154,6 @@ fn default_rate(sport: Sport) -> f64 {
         Sport::Bike => 80.0,
         Sport::Skierg => 32.0,
         Sport::Rower => 28.0,
-    }
-}
-
-/// Median of the finite values.
-fn median(values: &mut Vec<f64>, fallback: f64) -> f64 {
-    values.retain(|v| v.is_finite());
-    if values.is_empty() {
-        return fallback;
-    }
-    values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let mid = values.len() / 2;
-    if values.len().is_multiple_of(2) {
-        (values[mid - 1] + values[mid]) / 2.0
-    } else {
-        values[mid]
     }
 }
 
@@ -435,7 +402,6 @@ fn normalize_entry(
         end_d,
         pace: finite(stroke.pace, 0.0),
         spm: finite(stroke.spm, 0.0),
-        hr: stroke.hr,
         watts: finite(stroke.watts, 0.0),
         to_finish: false,
     }
@@ -485,11 +451,6 @@ pub(crate) fn build_stroke_timeline_on(
             real,
             duration: 0.0,
             distance: 0.0,
-            median_watts: 0.0,
-            peak_watts: 0.0,
-            median_dps: 0.0,
-            median_hr: 0.0,
-            max_hr: 0.0,
         };
     }
     let mut start_t = 0.0;
@@ -514,7 +475,6 @@ pub(crate) fn build_stroke_timeline_on(
                     strokes: last.strokes + 1.0,
                     pace: finite(stroke.pace, 0.0),
                     spm: finite(stroke.spm, 0.0),
-                    hr: stroke.hr,
                     watts: finite(stroke.watts, 0.0),
                     ..*last
                 };
@@ -644,47 +604,11 @@ pub(crate) fn build_stroke_timeline_on(
         start_cycle = entry.end_cycle;
     }
 
-    let mut watts = Vec::new();
-    let mut dps = Vec::new();
-    let mut hrs = Vec::new();
-    let mut peak_watts = 0.0_f64;
-    let mut max_hr = 0.0_f64;
-    for e in &entries {
-        if e.watts > 0.0 {
-            watts.push(e.watts);
-            if e.watts > peak_watts {
-                peak_watts = e.watts;
-            }
-        }
-        let d = e.end_d - e.start_d;
-        if d > 0.0 {
-            dps.push(d);
-        }
-        if let Some(h) = e.hr
-            && h > 0.0
-        {
-            hrs.push(h);
-            if h > max_hr {
-                max_hr = h;
-            }
-        }
-    }
-
-    let dps_fallback = match sport {
-        Sport::Bike => 5.0,
-        Sport::Skierg => 8.0,
-        Sport::Rower => 11.0,
-    };
     StrokeTimeline {
         sport,
         real: real && !entries.is_empty(),
         duration: entries.last().map_or(0.0, |e| e.end_t),
         distance: entries.last().map_or(0.0, |e| e.end_d),
-        median_watts: median(&mut watts, 0.0),
-        peak_watts,
-        median_dps: median(&mut dps, dps_fallback),
-        median_hr: median(&mut hrs, 0.0),
-        max_hr,
         phase: MonotoneCurve::new(
             std::iter::once((0.0, 0.0)).chain(entries.iter().map(|e| (e.end_t, e.end_cycle))),
         ),
@@ -725,11 +649,6 @@ fn default_meters(sport: Sport) -> f64 {
     }
 }
 
-/// Scales the decorative surge and bob only.
-fn amplitude(intensity: f64) -> f64 {
-    clamp(0.94 + intensity * 0.12, 0.94, 1.06)
-}
-
 fn make_pose(
     index: usize,
     cycle_frac: f64,
@@ -738,8 +657,6 @@ fn make_pose(
     next_meters: f64,
     rate: f64,
     watts: f64,
-    intensity: f64,
-    fatigue: f64,
     drive_frac: f64,
     real: bool,
 ) -> StrokePose {
@@ -771,67 +688,12 @@ fn make_pose(
         blend_meters: stroke_meters + (next_meters - stroke_meters) * eased,
         rate,
         watts,
-        intensity: clamp(intensity, 0.0, 1.0),
-        amplitude: amplitude(clamp(intensity, 0.0, 1.0)),
-        fatigue: clamp(fatigue, 0.0, 1.0),
         real,
         rest: 0.0,
         rest_rate: 0.0,
         rest_rate_change: 0.0,
         from_rest: false,
     }
-}
-
-fn intensity_and_fatigue(
-    watts: f64,
-    meters: f64,
-    rate: f64,
-    sport: Sport,
-    peak_watts: f64,
-    median_watts: f64,
-    median_dps: f64,
-    max_hr: f64,
-    hr: Option<f64>,
-    median_hr: f64,
-    progress: f64,
-) -> (f64, f64) {
-    let watts_norm = if peak_watts > 0.0 {
-        watts / peak_watts
-    } else if median_watts > 0.0 {
-        watts / median_watts
-    } else {
-        0.35
-    };
-    let dps_norm = if median_dps > 0.0 {
-        meters / median_dps
-    } else {
-        1.0
-    };
-    // Rate limits of elite sprints.
-    let rate_ceiling = if sport == Sport::Bike { 120.0 } else { 36.0 };
-    let rate_norm = rate / rate_ceiling;
-    let intensity = clamp(
-        watts_norm * 0.55 + clamp(dps_norm / 1.45, 0.0, 1.0) * 0.3 + rate_norm * 0.15,
-        0.0,
-        1.0,
-    );
-
-    let hr_value = hr.unwrap_or(0.0);
-    let hr_fatigue = if hr_value > 0.0 && max_hr > 0.0 {
-        clamp(
-            (hr_value - (median_hr - 5.0).max(0.0)) / (max_hr - median_hr + 10.0).max(20.0),
-            0.0,
-            1.0,
-        )
-    } else {
-        0.0
-    };
-    let fatigue = clamp(
-        hr_fatigue * 0.65 + progress * 0.25 + (intensity - 0.75).max(0.0) * 0.1,
-        0.0,
-        1.0,
-    );
-    (intensity, fatigue)
 }
 
 /// Distance of one cycle at cycle position `at` of a timeline of splits.
@@ -861,11 +723,6 @@ fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
         t.max(0.0) / seconds_from_rate(rate, sport)
     };
     let watts = entry.map_or(0.0, |e| e.watts);
-    let intensity_raw = if timeline.peak_watts > 0.0 {
-        watts / timeline.peak_watts
-    } else {
-        rate / 45.0
-    };
     // A cycle keeps the distance of the row in which it starts. Thus a
     // split boundary in a cycle does not move the pose.
     let whole = cycle.max(0.0).floor();
@@ -883,8 +740,6 @@ fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
             cycle_meters(timeline, whole + 1.0),
             rate,
             watts,
-            clamp(intensity_raw, 0.0, 1.0),
-            0.0,
             if entry.is_some() {
                 stroke_drive(timeline, whole)
             } else {
@@ -914,23 +769,6 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
     // are those of the row of the stroke (`stroke_row`).
     let (seconds, meters) = per_stroke(entry);
     let seconds = seconds.max(0.05);
-    let (intensity, fatigue) = intensity_and_fatigue(
-        entry.watts,
-        meters,
-        entry.spm,
-        timeline.sport,
-        timeline.peak_watts,
-        timeline.median_watts,
-        timeline.median_dps,
-        timeline.max_hr,
-        entry.hr,
-        timeline.median_hr,
-        if timeline.duration > 0.0 {
-            clamp(entry.end_t / timeline.duration, 0.0, 1.0)
-        } else {
-            0.0
-        },
-    );
     let drive_frac = stroke_drive(timeline, whole);
 
     let next_meters = stroke_row(timeline, whole + 1.0)
@@ -958,8 +796,6 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
             next_meters,
             entry.spm,
             entry.watts,
-            intensity,
-            fatigue,
             drive_frac,
             true,
         )
@@ -1029,8 +865,6 @@ pub(crate) fn pose_after_finish(
         pose.stroke_meters,
         pose.rate,
         pose.watts,
-        pose.intensity,
-        pose.fatigue,
         pose.drive_frac,
         pose.real,
     );
@@ -1051,11 +885,6 @@ pub(crate) fn pose_after_finish(
 #[must_use]
 pub fn fallback_stroke_pose(sport: Sport, phase: f64, rate: f64) -> StrokePose {
     let safe_phase = finite(phase, 0.0);
-    let intensity = clamp(
-        rate / if sport == Sport::Bike { 120.0 } else { 40.0 },
-        0.0,
-        1.0,
-    );
     let cycle_frac = (((safe_phase / TAU) % 1.0) + 1.0) % 1.0;
     make_pose(
         (safe_phase.max(0.0) / TAU) as usize,
@@ -1064,8 +893,6 @@ pub fn fallback_stroke_pose(sport: Sport, phase: f64, rate: f64) -> StrokePose {
         default_meters(sport),
         default_meters(sport),
         rate,
-        0.0,
-        intensity,
         0.0,
         drive_fraction(sport, rate),
         false,
@@ -1695,7 +1522,7 @@ mod tests {
     }
 
     #[test]
-    fn changes_timing_and_cues_for_harder_late_rows() {
+    fn changes_timing_for_harder_late_rows() {
         let timeline = build_stroke_timeline(
             &[
                 stroke(3.0, 8.0, 18.0, 90.0, Some(120.0)),
@@ -1707,8 +1534,6 @@ mod tests {
         let low = stroke_pose_at(&timeline, 1.5);
         let high = stroke_pose_at(&timeline, time_of(&timeline, 1.2));
         assert!(high.drive_frac > low.drive_frac);
-        assert!(high.amplitude > low.amplitude);
-        assert!(high.fatigue > low.fatigue);
     }
 
     #[test]
@@ -1738,68 +1563,6 @@ mod tests {
         let pose = fallback_stroke_pose(Sport::Bike, std::f64::consts::PI, 90.0);
         assert_eq!(pose.drive_frac, 0.5);
         assert_eq!(pose.rate, 90.0);
-    }
-
-    #[test]
-    fn aggregates_watts_dps_and_hr_across_the_timeline() {
-        let timeline = build_stroke_timeline(
-            &[
-                stroke(2.0, 11.0, 28.0, 160.0, Some(140.0)),
-                stroke(4.0, 23.0, 30.0, 220.0, Some(160.0)),
-                stroke(6.0, 36.0, 32.0, 280.0, Some(178.0)),
-            ],
-            Sport::Rower,
-            true,
-        );
-        assert_eq!(timeline.median_watts, 220.0);
-        assert_eq!(timeline.peak_watts, 280.0);
-        assert_eq!(timeline.median_dps, 12.0);
-        assert_eq!(timeline.median_hr, 160.0);
-        assert_eq!(timeline.max_hr, 178.0);
-    }
-
-    #[test]
-    fn falls_back_to_defaults_without_watts_or_hr() {
-        let timeline = build_stroke_timeline(
-            &[
-                Stroke {
-                    t: 2.0,
-                    d: 11.0,
-                    pace: 120.0,
-                    spm: 28.0,
-                    hr: None,
-                    watts: 0.0,
-                    raw_t: None,
-                    raw_d: None,
-                },
-                Stroke {
-                    t: 4.0,
-                    d: 22.0,
-                    pace: 120.0,
-                    spm: 28.0,
-                    hr: None,
-                    watts: 0.0,
-                    raw_t: None,
-                    raw_d: None,
-                },
-            ],
-            Sport::Rower,
-            true,
-        );
-        assert_eq!(timeline.median_watts, 0.0);
-        assert_eq!(timeline.peak_watts, 0.0);
-        assert_eq!(timeline.median_hr, 0.0);
-        assert_eq!(timeline.max_hr, 0.0);
-        assert_eq!(timeline.median_dps, 11.0);
-    }
-
-    #[test]
-    fn web_pose_amplitude_is_restrained() {
-        // The amplitude is decorative only: 0.94..1.06.
-        let pose = fallback_stroke_pose(Sport::Rower, 0.0, 40.0); // intensity 1
-        assert!((pose.amplitude - 1.06).abs() < 1e-12);
-        let resting = fallback_stroke_pose(Sport::Rower, 0.0, 0.0); // intensity 0
-        assert!((resting.amplitude - 0.94).abs() < 1e-12);
     }
 
     #[test]
