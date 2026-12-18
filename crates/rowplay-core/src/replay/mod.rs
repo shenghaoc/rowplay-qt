@@ -27,6 +27,8 @@ pub mod rower_centre;
 pub mod ski_equipment;
 pub mod stroke_model;
 pub mod surge;
+#[cfg(test)]
+mod test_logs;
 pub mod theme;
 pub mod travel;
 pub mod vector;

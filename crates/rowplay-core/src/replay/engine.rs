@@ -83,6 +83,12 @@ pub fn sample_at(strokes: &[Stroke], t: f64) -> Frame {
             hi = mid;
         }
     }
+    // Rows at the same time, as in a log of whole seconds, are one sample:
+    // the last of them, as the curve of the scene has it. Thus the line has
+    // no jump.
+    while hi + 1 < n && strokes[hi + 1].t == strokes[hi].t {
+        hi += 1;
+    }
     let lower = &strokes[lo];
     let upper = &strokes[hi];
     let span = if upper.t - lower.t == 0.0 {
