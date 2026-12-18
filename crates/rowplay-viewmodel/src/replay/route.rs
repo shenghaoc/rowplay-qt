@@ -29,6 +29,15 @@ pub enum Continuation {
     /// The direction of travel reverses at each end. An offset keeps its
     /// side of the water, thus the position has no jump.
     Open,
+    /// The last point joins the point `join`, and the route goes round
+    /// from there: a rowing course with a return lane. The points before
+    /// `join` are the way into the circuit, and the route covers them one
+    /// time. Behind its first point the route is straight. With `join` 0
+    /// the route is a closed one.
+    Circuit {
+        /// The index of the point that the last point joins.
+        join: usize,
+    },
 }
 
 /// One point of the line and the up direction of the surface there.
@@ -263,10 +272,20 @@ impl Route {
     /// surface at a point.
     pub fn new(nodes: &[RouteNode], continuation: Continuation) -> Result<Self, RouteError> {
         let count = nodes.len();
-        let closed = continuation == Continuation::Closed;
-        if count < if closed { 3 } else { 2 } {
+        // The point that the last point joins, if the route goes round.
+        let join = match continuation {
+            Continuation::Closed => Some(0),
+            Continuation::Open => None,
+            Continuation::Circuit { join } => Some(join),
+        };
+        let closed = join.is_some();
+        if count < if closed { 3 } else { 2 } || join.is_some_and(|join| join + 3 > count) {
             return Err(RouteError::TooFewPoints(count));
         }
+        let following = |at: usize| match join {
+            Some(join) if at + 1 == count => join,
+            _ => at + 1,
+        };
         if let Some(bad) = nodes
             .iter()
             .position(|node| !node.position.is_finite() || !node.up.is_finite())
@@ -275,16 +294,19 @@ impl Route {
         }
         let spans = if closed { count } else { count - 1 };
         let chords: Vec<DVec3> = (0..spans)
-            .map(|at| nodes[(at + 1) % count].position - nodes[at].position)
+            .map(|at| nodes[following(at)].position - nodes[at].position)
             .collect();
         if let Some(bad) = chords.iter().position(|c| c.length() < MINIMUM_SPACING) {
             return Err(RouteError::Repeated(bad));
         }
         let tangent = |at: usize| {
-            let before = if closed {
-                Some(chords[(at + spans - 1) % spans])
-            } else {
-                at.checked_sub(1).map(|at| chords[at])
+            // The first point of a way into a circuit has no chord before
+            // it. The point `join` has the chord of that way before it,
+            // which the last curve must then meet.
+            let before = match at.checked_sub(1) {
+                Some(at) => Some(chords[at]),
+                None if join == Some(0) => Some(chords[spans - 1]),
+                None => None,
             };
             match (before, chords.get(at).copied()) {
                 (Some(before), Some(after)) => {
@@ -312,13 +334,15 @@ impl Route {
         // same mean of the two adjacent steps as the tangent.
         let turn = |at: usize| {
             let step = |span: usize| {
-                let (from, to) = (span, (span + 1) % count);
+                let (from, to) = (span, following(span));
                 (ups[to] - ups[from]) / chords[span].length()
             };
-            let before = if closed {
-                Some((at + spans - 1) % spans)
-            } else {
-                at.checked_sub(1)
+            // As for the tangent: the first point of a way into a circuit
+            // has no step before it.
+            let before = match at.checked_sub(1) {
+                Some(span) => Some(span),
+                None if join == Some(0) => Some(spans - 1),
+                None => None,
             };
             let after = (at < spans).then_some(at);
             match (before, after) {
@@ -338,7 +362,7 @@ impl Route {
             .iter()
             .enumerate()
             .map(|(at, chord)| {
-                let next = (at + 1) % count;
+                let next = following(at);
                 let mut segment = Segment {
                     from: nodes[at].position,
                     to: nodes[next].position,
@@ -408,10 +432,67 @@ impl Route {
     }
 
     /// Returns the length of the line in metres: one lap of a closed route,
-    /// or one way along an open route.
+    /// one way along an open route, or the way into a circuit and one lap
+    /// of it.
     #[must_use]
     pub fn length(&self) -> f64 {
         self.lengths.last().copied().unwrap_or(0.0)
+    }
+
+    /// Returns the arc length at which the laps start and the length of
+    /// one lap, for a route that goes round.
+    #[must_use]
+    pub fn lap(&self) -> Option<(f64, f64)> {
+        let from = match self.continuation {
+            Continuation::Closed => 0.0,
+            Continuation::Open => return None,
+            Continuation::Circuit { join } => self.lengths[join],
+        };
+        Some((from, self.length() - from))
+    }
+
+    /// Returns the arc length on the line for an arc length `s` of zero or
+    /// more on a route that goes round: the same place, on the first lap.
+    fn on_circuit(&self, s: f64) -> f64 {
+        match self.lap() {
+            Some((from, lap)) if s > from => from + (s - from).rem_euclid(lap),
+            _ => s,
+        }
+    }
+
+    /// Returns the arc length on `other` at the place of `s` on this
+    /// route: the same segment and the same share of it, on the same lap.
+    /// The two routes are two lanes of one circuit, made of as many points
+    /// in the same order; behind the first point the arc length is kept.
+    /// `None` if the routes have not as many segments or do not go round
+    /// alike.
+    #[must_use]
+    pub fn on_other_lane(&self, s: f64, other: &Route) -> Option<f64> {
+        if self.segments.len() != other.segments.len() || self.continuation != other.continuation {
+            return None;
+        }
+        if !s.is_finite() || s <= 0.0 {
+            return Some(s);
+        }
+        let (laps, s) = match (self.lap(), other.lap()) {
+            (Some((from, lap)), Some((_, other_lap))) if s > from => {
+                ((s - from).div_euclid(lap) * other_lap, self.on_circuit(s))
+            }
+            _ => (0.0, s.min(self.length())),
+        };
+        let at = self
+            .lengths
+            .partition_point(|start| *start <= s)
+            .saturating_sub(1)
+            .min(self.segments.len() - 1);
+        let span = self.lengths[at + 1] - self.lengths[at];
+        let share = if span > 0.0 {
+            (s - self.lengths[at]) / span
+        } else {
+            0.0
+        };
+        let other_span = other.lengths[at + 1] - other.lengths[at];
+        Some(laps + other.lengths[at] + share * other_span)
     }
 
     /// Returns what the route does after its last point.
@@ -423,14 +504,25 @@ impl Route {
     /// Returns the position and the frame at the arc length `s`.
     ///
     /// Each finite `s` is permitted, also a negative one: a closed route
-    /// goes round and an open route turns back at its ends. A value that is
-    /// not finite gives the start.
+    /// goes round and an open route turns back at its ends. A circuit goes
+    /// round after its way in, and it is straight behind its first point.
+    /// A value that is not finite gives the start.
     #[must_use]
     pub fn at(&self, s: f64) -> RouteFrame {
         let s = if s.is_finite() { s } else { 0.0 };
         let length = self.length();
         let (s, returning) = match self.continuation {
-            Continuation::Closed => (s.rem_euclid(length), false),
+            Continuation::Closed | Continuation::Circuit { join: 0 } => {
+                (s.rem_euclid(length), false)
+            }
+            Continuation::Circuit { .. } if s < 0.0 => {
+                let start = self.at(0.0);
+                return RouteFrame {
+                    position: start.position + start.tangent * s,
+                    ..start
+                };
+            }
+            Continuation::Circuit { .. } => (self.on_circuit(s), false),
             Continuation::Open => {
                 let there_and_back = s.rem_euclid(2.0 * length);
                 if there_and_back > length {
@@ -476,7 +568,7 @@ impl Route {
         // error of a position.
         const STEP: f64 = 0.01;
         let (behind, ahead) = match self.continuation {
-            Continuation::Closed => (s - STEP, s + STEP),
+            Continuation::Closed | Continuation::Circuit { .. } => (s - STEP, s + STEP),
             // An open route turns back at its ends, where a step across the
             // end would come back to the same point: the steps stay on the
             // route, on its way out.
@@ -685,6 +777,75 @@ mod tests {
         assert_eq!(
             Route::new(&along, Continuation::Open),
             Err(RouteError::NoUp(1))
+        );
+    }
+
+    /// A circuit has a way in and a lap: the route covers the way in one
+    /// time and then goes round from the point `join`, with no jump. Behind
+    /// its first point it is straight.
+    #[test]
+    fn a_circuit_goes_round_after_its_way_in() {
+        // The way in is 10 m along +x. The lap is a square of 40 m with
+        // round corners, through eight points.
+        let nodes = level(&[
+            [-10.0, 0.0],
+            [0.0, 0.0],
+            [30.0, 0.0],
+            [40.0, 10.0],
+            [40.0, 30.0],
+            [30.0, 40.0],
+            [10.0, 40.0],
+            [0.0, 30.0],
+            [-5.0, 12.0],
+        ]);
+        let route = Route::new(&nodes, Continuation::Circuit { join: 1 }).expect("a circuit");
+        let (from, lap) = route.lap().expect("it goes round");
+        assert!((from - 10.0).abs() < 1e-9);
+        assert!((route.length() - from - lap).abs() < 1e-12);
+        // The lap starts where the last curve arrives, along the way in.
+        let join = route.at(from);
+        assert!(join.position.distance(DVec3::ZERO) < 1e-9);
+        assert!(join.tangent.distance(DVec3::X) < 1e-9);
+        assert!(route.at(route.length()).position.distance(DVec3::ZERO) < 1e-6);
+        for s in [0.3, 17.0, 55.5, lap - 0.25] {
+            for laps in [1.0, 2.0, 7.0] {
+                let (first, later) = (route.at(from + s), route.at(from + s + laps * lap));
+                assert!(first.position.distance(later.position) < 1e-6, "{s} {laps}");
+                assert!(first.tangent.distance(later.tangent) < 1e-6, "{s} {laps}");
+            }
+        }
+        // No jump over the way in and two laps and a half: a step of 1 cm
+        // is 1 cm, and the direction turns little.
+        let mut before = route.at(-3.0);
+        let mut s = -3.0;
+        while s < from + 2.5 * lap {
+            s += 0.01;
+            let here = route.at(s);
+            let step = here.position.distance(before.position);
+            assert!((step - 0.01).abs() < 1e-5, "{s}: {step}");
+            assert!(here.tangent.distance(before.tangent) < 0.01, "{s}");
+            before = here;
+        }
+        // Behind the first point: straight on, with the frame of the start.
+        let behind = route.at(-25.0);
+        assert!(behind.position.distance(DVec3::new(-35.0, 0.0, 0.0)) < 1e-9);
+        assert!(behind.tangent.distance(DVec3::X) < 1e-9);
+        // A lane with an offset is longer on the outside of the lap.
+        assert!((route.lane_rate(5.0, 2.0) - 1.0).abs() < 1e-9);
+        assert!(route.lane_rate(from + 45.0, -2.0) > 1.0);
+        // A circuit that joins its first point is a closed route.
+        let closed = Route::new(&nodes[1..], Continuation::Circuit { join: 0 }).expect("closed");
+        let same = Route::new(&nodes[1..], Continuation::Closed).expect("closed");
+        assert_eq!(closed.lap(), Some((0.0, same.length())));
+        assert_eq!(closed.at(-7.0).position, same.at(-7.0).position);
+        // The point `join` must leave three points for the lap.
+        assert_eq!(
+            Route::new(&nodes[..4], Continuation::Circuit { join: 2 }),
+            Err(RouteError::TooFewPoints(4))
+        );
+        assert_eq!(
+            Route::new(&nodes, Continuation::Open).expect("open").lap(),
+            None
         );
     }
 

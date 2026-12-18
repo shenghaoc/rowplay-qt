@@ -172,8 +172,7 @@ pub fn wake_emitter_z(sport: Sport) -> f64 {
 /// as `[x, z]` pairs in the rig frame, nearest first.
 ///
 /// Stamp `i` is the point `i · 0.18` m of scene travel before. The trail
-/// stops at the start line: no wake is behind it, and on an open course
-/// the water behind the start is the way back. The rig frame is the
+/// stops at the start line: no wake is behind it. The rig frame is the
 /// placement at `metres`.
 #[must_use]
 pub fn wake_trail(course: &Course, metres: f64, lane: Lane, count: u16) -> Vec<f32> {
@@ -365,28 +364,32 @@ mod tests {
         assert!(wake_trail(&course, 0.0, Lane::Live, 20).is_empty());
     }
 
-    /// After the finish the boat turns back in its lane, and its trail
-    /// follows it round the turn: the stamps beyond the finish line are
-    /// ahead of the boat on the rig, which now faces −x.
+    /// The trail is the same on each straight of the circuit. In the turn
+    /// after the finish it follows the boat round the half circle of
+    /// 32.5 m: each stamp is the stern of the hull, 3.9 m astern of a place
+    /// of the boat on the circle.
     #[test]
     fn the_trail_is_the_same_all_along_the_course() {
         let course = Course::for_sport(Sport::Rower);
         let start = wake_trail(&course, 100.0, Lane::Live, 20);
-        for metres in [637.0, 1999.0, 2500.0] {
+        for metres in [637.0, 1999.0, 2500.0, 5000.0] {
             let later = wake_trail(&course, metres, Lane::Live, 20);
             for (a, b) in start.iter().zip(&later) {
                 assert!((a - b).abs() < 1e-3, "{metres}: {a} vs {b}");
             }
         }
-        let turned = wake_trail(&course, 2001.0, Lane::Live, 20);
-        let here = course.place(2001.0, Lane::Live);
+        let turned = wake_trail(&course, 2060.0, Lane::Live, 20);
+        let here = course.place(2060.0, Lane::Live);
         let (sin, cos) = here.yaw.sin_cos();
-        let (x, z) = (f64::from(turned[38]), f64::from(turned[39]));
-        let world_x = here.x + x * cos + z * sin;
-        assert!(
-            world_x <= -75.0 + 1e-3,
-            "no stamp beyond the finish line: {world_x}"
-        );
+        for stamp in turned.chunks(2) {
+            let (x, z) = (f64::from(stamp[0]), f64::from(stamp[1]));
+            let (world_x, world_z) = (here.x + x * cos + z * sin, here.z - x * sin + z * cos);
+            // The centre of the turn is at 2,008 m, 13.75 m across. A point
+            // 3.9 m along the tangent of a circle of 32.5 m is 32.733 m from
+            // its centre.
+            let out = (world_x + 2075.0 - 2008.0).hypot(world_z - 13.75);
+            assert!((out - 32.5_f64.hypot(3.9)).abs() < 0.01, "{out}");
+        }
     }
 
     /// The skier rig has no turn, thus its trail goes along −z.
