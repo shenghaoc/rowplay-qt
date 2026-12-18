@@ -69,7 +69,7 @@ pub(crate) const SKIER_DRAG_AREA: f64 = 0.44;
 /// Dry air at −4 °C and 101,325 Pa (kg/m³): `p / (287.05 · T)`.
 pub(crate) const COLD_AIR: f64 = 101_325.0 / (287.05 * 269.15);
 /// Standard gravity (m/s²).
-pub(crate) const GRAVITY: f64 = 9.806_65;
+pub const GRAVITY: f64 = 9.806_65;
 /// The exponents of the pole force over the poling time, as
 /// [`BLADE_FORCE`]. The peak is at 0.37 of the poling time, and 0.40 of the
 /// impulse is before it (Horvath et al. 2026, *Sports Eng.* 29:27).

@@ -365,20 +365,16 @@ impl Default for ReplayBackend {
     }
 }
 
-/// The roll of a rig on the banking under its placement: a positive roll
-/// about the local `+z` tilts the rig to its right, thus the rig leans into
-/// the bend with the negative banking.
-fn lean(placement: &Placement) -> f64 {
-    -placement.bank
-}
-
 /// Puts a view of the rig frame, made for a level rig at the placement, on
-/// the banked rig: up by the height of the surface, and rolled with the rig
-/// about its direction of travel.
-fn on_banking(placement: &Placement, view: (DVec3, DVec3, f64)) -> (DVec3, DVec3, f64) {
+/// the rig in a bend: up by the height of the surface, and rolled with the
+/// rig by `lean` about its direction of travel ([`Course::lean`]).
+///
+/// A positive roll about the local `+z` tilts the rig to its right. The
+/// direction of travel of the rigs that lean is the local `+z`.
+fn on_banking(placement: &Placement, lean: f64, view: (DVec3, DVec3, f64)) -> (DVec3, DVec3, f64) {
     let base = DVec3::new(placement.x, 0.0, placement.z);
     let axis = DVec3::new(placement.tx, 0.0, placement.tz).normalize_or_zero();
-    let roll = DQuat::from_axis_angle(axis, lean(placement));
+    let roll = DQuat::from_axis_angle(axis, lean);
     let lift = DVec3::new(0.0, placement.y, 0.0);
     let put = |point: DVec3| base + lift + roll * (point - base);
     (put(view.0), put(view.1), view.2)
@@ -1415,15 +1411,30 @@ impl ReplayBackend {
         } else {
             0
         };
+        // The wake comes from the hull as the scene draws it: the mean
+        // distance and the surge of the stroke. With reduced motion the
+        // scene draws no surge.
+        let hull_surge = if self.reduce_motion {
+            rowplay_core::replay::monotone_curve::CurvePoint::default()
+        } else {
+            player.surge()
+        };
+        let hull_speed = position.slope + hull_surge.slope;
         let wake = water::wake_emission(
             water::scene_speed(
-                position.slope,
+                hull_speed,
                 playback_rate,
                 race.course().lane_scale(distance, Lane::Live),
             ),
             wake_budget,
         );
-        self.wake_trail = water::wake_trail(race.course(), distance, Lane::Live, wake_budget);
+        self.wake_trail = water::wake_trail(
+            race.course(),
+            distance,
+            hull_surge.value,
+            Lane::Live,
+            wake_budget,
+        );
         {
             use water::bundle as b;
             let w = &mut self.water_frame;
@@ -1438,6 +1449,11 @@ impl ReplayBackend {
             w[b::GHOST_WAKE_LIFE_MS] = water::WAKE_LIFE_MAX_MS as f32;
             w[b::SEEK_SERIAL] = self.water_seek_serial as f32;
             w[b::EMITTER_Z] = water::wake_emitter_z(sport) as f32;
+            w[b::SPRAY_SPEED] = if sport == Sport::Rower {
+                water::blade_entry_speed(hull_speed, stroke.stroke_seconds * stroke.drive_frac)
+            } else {
+                water::POLE_SPRAY_SPEED
+            } as f32;
         }
         self.ghost_wake_trail.clear();
         if self.reduce_motion {
@@ -1537,9 +1553,11 @@ impl ReplayBackend {
                 pelvis.z + accent.surge,
             )
         };
-        // On the velodrome the rig goes up the banking and leans with it.
-        // The views of the rig frame roll with the rig; the chase view only
-        // goes up with it, thus its horizon stays level.
+        // On the velodrome the rig goes up the banking, and in a bend the
+        // rider and the skier lean with their speed. The views of the rig
+        // frame roll with the rig; the chase view only goes up with it, thus
+        // its horizon stays level.
+        let live_lean = race.course().lean(distance, Lane::Live, position.slope);
         let lifted = DVec3::new(0.0, placement.y, 0.0);
         let (camera_position, camera_aim, camera_fov) =
             if self.blade_camera && sport == Sport::Rower {
@@ -1547,6 +1565,7 @@ impl ReplayBackend {
             } else if self.closeup_camera {
                 on_banking(
                     &placement,
+                    live_lean,
                     if sport == Sport::Skierg {
                         closeup_camera_view_from_aim(&placement, closeup_aim, CLOSEUP_DISTANCE)
                     } else {
@@ -1576,10 +1595,7 @@ impl ReplayBackend {
         write_quat(
             f,
             frame::ACCENT_ROLL,
-            accent_rotation(
-                accent.roll + lean(&placement) + live_boat_roll,
-                accent.pitch,
-            ),
+            accent_rotation(accent.roll + live_lean + live_boat_roll, accent.pitch),
         );
         for value in &mut f[frame::EQUIPMENT..frame::EQUIPMENT + frame::EQUIPMENT_COUNT] {
             *value = 0.0;
@@ -1635,7 +1651,12 @@ impl ReplayBackend {
             let g_distance = g_position.value;
             // After its finish the ghost glides on the clock of the player,
             // and its wake fades with its speed.
-            let g_speed = g_position.slope;
+            let g_surge = if self.reduce_motion {
+                rowplay_core::replay::monotone_curve::CurvePoint::default()
+            } else {
+                ghost.surge()
+            };
+            let g_speed = g_position.slope + g_surge.slope;
             let g_wake = water::wake_emission(
                 water::scene_speed(
                     g_speed,
@@ -1646,8 +1667,13 @@ impl ReplayBackend {
             );
             self.water_frame[water::bundle::GHOST_WAKE_RATE] = g_wake.rate as f32;
             self.water_frame[water::bundle::GHOST_WAKE_LIFE_MS] = g_wake.life_ms as f32;
-            self.ghost_wake_trail =
-                water::wake_trail(race.course(), g_distance, Lane::Ghost, wake_budget);
+            self.ghost_wake_trail = water::wake_trail(
+                race.course(),
+                g_distance,
+                g_surge.value,
+                Lane::Ghost,
+                wake_budget,
+            );
             let mut g_stroke = ghost.stroke_pose();
             if self.reduce_motion {
                 g_stroke = reduced_motion(&g_stroke);
@@ -1678,7 +1704,11 @@ impl ReplayBackend {
                 gf,
                 frame::ACCENT_ROLL,
                 accent_rotation(
-                    g_accent.roll + lean(&g_placement) + ghost_boat_roll,
+                    g_accent.roll
+                        + race
+                            .course()
+                            .lean(g_distance, Lane::Ghost, g_position.slope)
+                        + ghost_boat_roll,
                     g_accent.pitch,
                 ),
             );
