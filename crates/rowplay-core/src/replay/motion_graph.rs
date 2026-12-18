@@ -707,8 +707,6 @@ mod tests {
             rate: 30.0,
             watts: 200.0,
             intensity,
-            amplitude: 1.0,
-            fatigue: 0.0,
             real: true,
         }
     }
