@@ -20,10 +20,12 @@ pub(crate) mod property;
 pub mod quality;
 pub mod race_gap;
 pub mod race_result;
+pub mod rests;
 pub mod rig_pose;
 pub mod rivals;
 pub mod row_equipment;
 pub mod rower_centre;
+pub mod scene;
 pub mod ski_equipment;
 pub mod stroke_model;
 pub mod surge;
@@ -44,6 +46,7 @@ pub use race_gap::{
 };
 pub use race_result::{RaceOutcome, race_result};
 pub use rivals::{ParsedTrace, constant_pace_strokes, parse_rival_file};
+pub use scene::Scene;
 pub use stroke_model::{
     StrokePose, StrokeTimeline, build_stroke_timeline, catch_transitions, fallback_stroke_pose,
     reduced_motion, stroke_pose_at,

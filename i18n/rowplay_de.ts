@@ -3477,6 +3477,11 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
         <oldsource>Race finished</oldsource>
         <translation>Rennen beendet</translation>
     </message>
+    <message id="replay.restCountdown">
+        <source></source>
+        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <translation>Pause {n} von {count}: noch {time}</translation>
+    </message>
     <message id="replay.play">
         <source></source>
         <oldsource>Play</oldsource>

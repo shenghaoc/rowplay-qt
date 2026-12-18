@@ -14,6 +14,7 @@
 //! workout. A log has no row at 0 s, thus [`logged_line`] puts an origin
 //! there.
 
+use super::rests::{RestClock, Resting};
 use crate::models::Stroke;
 use glam::FloatExt as _;
 
@@ -272,16 +273,21 @@ pub fn time_at_distance(line: &[Stroke], distance: f64) -> Option<f64> {
 
 /// The playback state machine, which external ticks move.
 ///
-/// The playback time is the workout clock: 0 at the start of the workout.
-/// The rows end at [`Self::finish`], the logbook time. The playback goes on
-/// for [`FINISH_GLIDE_SECONDS`] after it, and the figures hold their final
-/// values there.
+/// The playback time is the workout clock: 0 at the start of the workout,
+/// with the rests of an interval workout in it ([`RestClock`]). The figures
+/// are on the work time, which holds in a rest. The rows end at
+/// [`Self::finish`]: the logbook time and the rests before it. The playback
+/// goes on for [`FINISH_GLIDE_SECONDS`] after it, and the figures hold
+/// their final values there.
 #[derive(Debug, Clone)]
 pub struct ReplayState {
     strokes: Vec<Stroke>,
-    /// The logged line on the workout clock ([`logged_line`]).
+    /// The logged line on the work time ([`logged_line`]).
     line: Vec<Stroke>,
-    /// The end of the last row (s): the logbook time.
+    /// The rests on the clock.
+    rests: RestClock,
+    /// The end of the last row on the clock (s): the logbook time and the
+    /// rests.
     finish: f64,
     /// The duration of the playback in seconds, the finish glide included.
     duration: f64,
@@ -309,39 +315,82 @@ impl ReplayState {
     }
 
     fn with_line(strokes: Vec<Stroke>, line: Vec<Stroke>) -> Self {
-        let finish = line
-            .last()
-            .map_or(0.0, |s| if s.t.is_finite() { s.t.max(0.0) } else { 0.0 });
-        let duration = if finish > 0.0 {
-            finish + FINISH_GLIDE_SECONDS
-        } else {
-            0.0
-        };
         let mut state = ReplayState {
             strokes,
             line,
-            finish,
-            duration,
+            rests: RestClock::default(),
+            finish: 0.0,
+            duration: 0.0,
             time: 0.0,
             playing: false,
             speed: ReplaySpeed::One,
             current_frame: Frame::zero(0.0),
         };
-        state.emit();
+        state.set_rests(RestClock::default());
         state
     }
 
-    /// Returns the duration of the playback in seconds, the finish glide
-    /// included.
+    /// Puts `rests` on the clock: the rests of the workout, or for a rival
+    /// those of the player. The time keeps its work time.
+    pub fn set_rests(&mut self, rests: RestClock) {
+        let work = self.rests.work(self.time);
+        self.rests = rests;
+        let end = self
+            .line
+            .last()
+            .map_or(0.0, |s| if s.t.is_finite() { s.t.max(0.0) } else { 0.0 });
+        self.finish = if end > 0.0 {
+            self.rests.clock(end)
+        } else {
+            0.0
+        };
+        self.duration = if self.finish > 0.0 {
+            self.finish + FINISH_GLIDE_SECONDS
+        } else {
+            0.0
+        };
+        self.time = self.rests.clock(work).clamp(0.0, self.duration);
+        self.emit();
+    }
+
+    /// Returns the rests on the clock.
+    #[must_use]
+    pub fn rests(&self) -> &RestClock {
+        &self.rests
+    }
+
+    /// Returns the duration of the playback in seconds, the rests and the
+    /// finish glide included.
     #[must_use]
     pub fn duration(&self) -> f64 {
         self.duration
     }
 
-    /// Returns the end of the last row in seconds: the logbook time.
+    /// Returns the end of the last row on the clock in seconds: the logbook
+    /// time and the rests before it.
     #[must_use]
     pub fn finish(&self) -> f64 {
         self.finish
+    }
+
+    /// Returns the end of the last row on the work time in seconds: the
+    /// logbook time, the total of the HUD.
+    #[must_use]
+    pub fn work_finish(&self) -> f64 {
+        self.rests.work(self.finish)
+    }
+
+    /// Returns the work time at the playback time (s): it holds in a rest
+    /// and at the finish.
+    #[must_use]
+    pub fn work_time(&self) -> f64 {
+        self.rests.work(self.time.min(self.finish))
+    }
+
+    /// Returns the rest at the playback time, if it is in one.
+    #[must_use]
+    pub fn resting(&self) -> Option<Resting> {
+        self.rests.resting(self.time)
     }
 
     /// Returns the stroke samples of this replay.
@@ -356,7 +405,8 @@ impl ReplayState {
         &self.line
     }
 
-    /// Returns the playback time in seconds: the workout clock.
+    /// Returns the playback time in seconds: the workout clock, with the
+    /// rests.
     #[must_use]
     pub fn time(&self) -> f64 {
         self.time
@@ -375,8 +425,8 @@ impl ReplayState {
     }
 
     /// Returns the figures at the playback time. They are on the logged
-    /// line, and they hold their final values after the finish: the clock
-    /// stops at the logbook time.
+    /// line at the work time ([`Self::work_time`]), thus they hold in a rest
+    /// and after the finish. `t` is the work time.
     #[must_use]
     pub fn current_frame(&self) -> Frame {
         self.current_frame
@@ -444,8 +494,9 @@ impl ReplayState {
 
     fn emit(&mut self) {
         let clock = self.time.min(self.finish);
-        let mut frame = sample_at(&self.line, clock);
-        frame.t = clock;
+        let work = self.rests.work(clock);
+        let mut frame = sample_at(&self.line, work);
+        frame.t = work;
         frame.progress = if self.finish > 0.0 {
             (clock / self.finish).clamp(0.0, 1.0)
         } else {
@@ -458,6 +509,7 @@ impl ReplayState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::replay::rests::Rest;
     use proptest::prelude::*;
 
     /// Strokes with the resolution of the logbook and a rest of one minute
@@ -497,8 +549,22 @@ mod tests {
         fn a_seek_gives_the_same_figures_as_playback(
             steps in proptest::collection::vec((15..40_u32, 40..130_u32), 4..40),
             dts in proptest::collection::vec(0.001..2.0_f64, 1..200),
+            rests in proptest::collection::vec((0.0..1.0_f64, 1.0..90.0_f64), 0..3),
         ) {
-            let mut played = ReplayState::new(logged(&steps));
+            let strokes = logged(&steps);
+            let end = strokes.last().expect("a row").t;
+            let mut rests: Vec<Rest> = rests
+                .iter()
+                .map(|(at, seconds)| Rest {
+                    work: strokes[(at * strokes.len() as f64) as usize].t,
+                    seconds: *seconds,
+                    distance: None,
+                })
+                .collect();
+            rests.sort_by(|a, b| a.work.total_cmp(&b.work));
+            let clock = RestClock::new(rests, end);
+            let mut played = ReplayState::new(strokes.clone());
+            played.set_rests(clock.clone());
             played.set_speed(4.0);
             played.play();
             let mut last = played.current_frame().d;
@@ -507,9 +573,11 @@ mod tests {
                 let here = played.current_frame();
                 prop_assert!(here.d >= last);
                 last = here.d;
-                let mut sought = ReplayState::new(logged(&steps));
+                let mut sought = ReplayState::new(strokes.clone());
+                sought.set_rests(clock.clone());
                 sought.seek(played.time());
                 prop_assert_eq!(sought.current_frame(), here);
+                prop_assert_eq!(here.t, played.work_time());
             }
         }
     }
@@ -578,6 +646,52 @@ mod tests {
             assert_eq!(state.current_frame(), end, "{after}");
         }
         assert_eq!(state.time(), state.duration());
+    }
+
+    /// In a rest the work clock and the distance hold and the rest counts
+    /// down. The total of the HUD is the logbook time; the clock at the
+    /// finish has the rests in it.
+    #[test]
+    fn the_figures_hold_in_a_rest() {
+        let strokes = logged(&[(20, 100), (20, 80), (20, 100), (20, 100)]);
+        let logbook = strokes.last().expect("a row").t;
+        let rest = Rest {
+            work: strokes[1].t,
+            seconds: 60.0,
+            distance: None,
+        };
+        let mut state = ReplayState::new(strokes.clone());
+        state.seek(5.0);
+        state.set_rests(RestClock::new([rest], logbook));
+        assert_eq!(state.time(), 65.0, "the work time stays: after the rest");
+        assert_eq!(state.finish(), logbook + 60.0);
+        assert_eq!(state.duration(), logbook + 60.0 + FINISH_GLIDE_SECONDS);
+        state.seek(rest.work);
+        let held = state.current_frame();
+        assert_eq!(held.d, strokes[1].d);
+        for into in [0.5, 30.0, 59.9] {
+            state.seek(rest.work + into);
+            let frame = state.current_frame();
+            assert_eq!(
+                (frame.t, frame.d, frame.pace),
+                (held.t, held.d, held.pace),
+                "{into}"
+            );
+            assert_eq!(state.work_time(), rest.work);
+            let resting = state.resting().expect("a rest");
+            assert!((resting.left - (60.0 - into)).abs() < 1e-9);
+        }
+        state.seek(rest.work + 61.0);
+        assert!(state.resting().is_none());
+        assert!((state.work_time() - rest.work - 1.0).abs() < 1e-9);
+        state.seek(state.finish());
+        assert_eq!(
+            state.current_frame().t,
+            logbook,
+            "the HUD clock at the finish"
+        );
+        assert_eq!(state.work_finish(), logbook, "the HUD total");
+        assert_eq!(state.current_frame().progress, 1.0);
     }
 
     #[test]

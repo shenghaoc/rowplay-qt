@@ -24,6 +24,13 @@ inherits = "default"
 # GitHub-hosted Linux and Windows runners have four vCPUs.
 test-threads = 4
 
+# The property tests with `PROPTEST_CASES=1000`: the scene with rests and a
+# pause takes 87 s alone on four CPUs (a normal run has 24 cases, 2 s).
+# Slow at 300 s, ended at 600 s.
+[profile.properties]
+inherits = "ci"
+slow-timeout = { period = "300s", terminate-after = 2 }
+
 # The gate walk: 92 s in CI's full walk, 70 s in the captures walk and up
 # to 59 s in the nightly native walks. Slow at 120 s, ended at 360 s.
 [[profile.default.overrides]]

@@ -3471,6 +3471,11 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>Race finished</oldsource>
         <translation>Race finished</translation>
     </message>
+    <message id="replay.restCountdown">
+        <source></source>
+        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <translation>Rest {n} of {count}: {time} left</translation>
+    </message>
     <message id="replay.play">
         <source></source>
         <oldsource>Play</oldsource>

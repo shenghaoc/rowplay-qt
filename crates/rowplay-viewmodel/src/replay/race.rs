@@ -10,19 +10,23 @@
 //! [`Race::set_rival`] and [`Race::set_workout`] keep only a rival of the
 //! race sport. The race also keeps the rival on the clock of the player.
 //! Thus it gives no mutable playback: only the race controls the transport.
+//!
+//! The clock has the rests of the player in it ([`RestClock`]). The rival is
+//! on the work time of the player: it rests when the player rests, and its
+//! own rests are not shown (`docs/rests-and-pauses.md`).
 
 use noise::Perlin;
 use rowplay_core::models::{Sport, WorkoutDetail};
 use rowplay_core::replay::engine::ReplayState;
 use rowplay_core::replay::monotone_curve::CurvePoint;
+use rowplay_core::replay::rests::RestClock;
+use rowplay_core::replay::scene::Scene;
 use rowplay_core::replay::stroke_model::{StrokePose, StrokeTimeline, build_stroke_timeline};
-use rowplay_core::replay::travel::Travel;
 
 use super::course::{AccentCues, Accents, Course, Lane, accents, roll_noise};
 
 /// The playback of one participant: its replay state, the stroke timeline
-/// that gives its pose and its travel in the scene. Only a [`Race`] builds a
-/// playback.
+/// of its figures and its scene. Only a [`Race`] builds a playback.
 ///
 /// The state holds the figures, which stop at the end of the workout. The
 /// scene has the time of the race: a rival that ends first glides on while
@@ -31,33 +35,47 @@ use super::course::{AccentCues, Accents, Course, Lane, accents, roll_noise};
 pub struct Playback {
     state: ReplayState,
     timeline: StrokeTimeline,
-    travel: Travel,
+    scene: Scene,
     roll: Perlin,
     /// The time of the scene (s) on the workout clock.
     clock: f64,
 }
 
 impl Playback {
-    fn new(workout: &WorkoutDetail) -> Self {
-        let state = ReplayState::for_workout(
+    /// The playback of `workout` on the clock of `rests`.
+    fn new(workout: &WorkoutDetail, rests: &RestClock) -> Self {
+        let mut state = ReplayState::for_workout(
             workout.strokes.clone(),
             workout.workout.time,
             workout.workout.distance,
         );
-        let timeline = build_stroke_timeline(
-            state.line(),
-            workout.workout.sport,
-            workout.workout.has_stroke_data,
-        );
+        state.set_rests(rests.clone());
+        let sport = workout.workout.sport;
+        let real = workout.workout.has_stroke_data;
+        let timeline = build_stroke_timeline(state.line(), sport, real);
         let id = workout.id();
         Playback {
-            travel: Travel::new(&timeline, state.line()),
+            scene: Scene::new(state.line(), sport, real, rests),
             // The low bits of the identifier, with the high bits mixed in.
             roll: Perlin::new((id ^ (id >> 32)) as u32),
             clock: state.time(),
             state,
             timeline,
         }
+    }
+
+    /// Puts the playback on the clock of `rests`: those of the player.
+    fn set_rests(&mut self, rests: &RestClock) {
+        if self.state.rests() == rests {
+            return;
+        }
+        self.state.set_rests(rests.clone());
+        self.scene = Scene::new(
+            self.state.line(),
+            self.timeline.sport,
+            self.timeline.real,
+            rests,
+        );
     }
 
     /// Returns the replay state.
@@ -71,22 +89,23 @@ impl Playback {
     /// the athlete is the sum of this and [`Self::surge`].
     #[must_use]
     pub fn position(&self) -> CurvePoint {
-        self.travel.mean(self.clock)
+        self.scene.mean(self.clock)
     }
 
-    /// Returns the pose at the time of the scene. The catch of each stroke
-    /// is on its logged sample. After the last row the athlete goes to the
-    /// rest pose.
+    /// Returns the pose at the time of the scene. The end of the drive of
+    /// each stroke is on its logged sample. After the last row of a part the
+    /// athlete goes to the rest pose, and before the next part back to the
+    /// catch.
     #[must_use]
     pub fn stroke_pose(&self) -> StrokePose {
-        self.travel.pose(&self.timeline, self.clock)
+        self.scene.pose(self.clock)
     }
 
     /// Returns the displacement from the mean distance (m) and its speed
     /// (m/s) at the time of the scene.
     #[must_use]
     pub fn surge(&self) -> CurvePoint {
-        self.travel.accent(self.clock)
+        self.scene.accent(self.clock)
     }
 
     /// Returns the accents of the rig at the time of the scene. `cues` are
@@ -102,7 +121,7 @@ impl Playback {
         // The surge has the scale of the course, as the mean distance. With a
         // larger one, the boat goes back on the course in each stroke.
         let scale = course.lane_scale(self.position().value, lane);
-        let strokes = self.travel.cycle(&self.timeline, self.clock).value;
+        let strokes = self.scene.cycle(self.clock).value;
         accents(
             course.sport(),
             cues,
@@ -112,16 +131,17 @@ impl Playback {
         )
     }
 
-    /// Returns the stroke timeline that gives the pose.
+    /// Returns the stroke timeline of the whole workout on the work time:
+    /// the figures of its rows.
     #[must_use]
     pub fn timeline(&self) -> &StrokeTimeline {
         &self.timeline
     }
 
-    /// Returns the travel of the athlete in the scene.
+    /// Returns the scene of the athlete.
     #[must_use]
-    pub fn travel(&self) -> &Travel {
-        &self.travel
+    pub fn scene(&self) -> &Scene {
+        &self.scene
     }
 }
 
@@ -150,7 +170,7 @@ impl Race {
     pub fn new(workout: &WorkoutDetail) -> Self {
         Race {
             course: Course::for_sport(workout.workout.sport),
-            player: Playback::new(workout),
+            player: Playback::new(workout, &RestClock::of(workout, &workout.strokes)),
             rival: None,
         }
     }
@@ -164,7 +184,10 @@ impl Race {
             self.rival = None;
             self.course = Course::for_sport(sport);
         }
-        self.player = Playback::new(workout);
+        self.player = Playback::new(workout, &RestClock::of(workout, &workout.strokes));
+        if let Some(rival) = &mut self.rival {
+            rival.set_rests(self.player.state.rests());
+        }
         self.sync_clocks();
     }
 
@@ -182,7 +205,7 @@ impl Race {
                 rival,
             });
         }
-        self.rival = Some(Playback::new(workout));
+        self.rival = Some(Playback::new(workout, self.player.state.rests()));
         self.sync_clocks();
         Ok(())
     }
@@ -399,7 +422,7 @@ mod tests {
             let expected = sample_at(ghost.state().line(), at).d;
             let d = ghost.state().current_frame().d;
             assert!((d - expected).abs() < 1e-9, "{what}: {d} vs {expected}");
-            assert_eq!(ghost.position(), ghost.travel().mean(time), "{what}");
+            assert_eq!(ghost.position(), ghost.scene().mean(time), "{what}");
         };
         check(&race, "joining mid-race");
 
@@ -427,8 +450,9 @@ mod tests {
 
     /// The largest distance between the scene (the mean distance) and the
     /// figures (the logged line) in the demo workouts with stroke data, from
-    /// the end of the second row to the start of the second last one. The
-    /// athlete starts from rest in the first row. The last row of a demo
+    /// the end of the second row to the start of the second last one, less
+    /// the glides of the rests. The athlete starts from rest in the first
+    /// row, and in the first row after a rest. The last row of a demo
     /// workout ends at the finish line and is not always a whole stroke.
     #[test]
     fn the_scene_stays_near_the_logged_distance() {
@@ -440,15 +464,78 @@ mod tests {
             let mut race = Race::new(&detail);
             let line = race.player().state().line().to_vec();
             let (from, to) = (line[2].t, line[line.len() - 3].t);
+            let rests = race.player().state().rests().clone();
+            let starts: Vec<(f64, f64)> = race
+                .player()
+                .scene()
+                .part_starts()
+                .into_iter()
+                .zip(race.player().scene().start_ends())
+                .collect();
             for step in 0..=20_000 {
-                race.seek(from + (to - from) * f64::from(step) / 20_000.0);
+                let work = from + (to - from) * f64::from(step) / 20_000.0;
+                let clock = rests.clock(work);
+                // The standing start of a rep after a rest.
+                if starts
+                    .iter()
+                    .any(|(start, end)| (*start..*end).contains(&clock))
+                {
+                    continue;
+                }
+                race.seek(clock);
                 let player = race.player();
-                let off = player.position().value - player.state().current_frame().d;
+                // The scene is ahead of the figures by the glides of the
+                // rests before it.
+                let lead = player.scene().lead(player.state().time());
+                let off = player.position().value - lead - player.state().current_frame().d;
                 largest = largest.max(off.abs());
             }
         }
         println!("scene to figures: {largest:.3} m");
         assert!(largest < 0.5, "{largest}");
+    }
+
+    /// The rival is on the work time of the player: in a rest of the player
+    /// its figures hold and it glides to a stop, and it starts from rest
+    /// with the player. Its own rests are not on the clock.
+    #[test]
+    fn the_rival_rests_when_the_player_rests() {
+        let intervals = demo_details()
+            .into_iter()
+            .find(|detail| detail.id() == 1005)
+            .expect("demo 1005");
+        assert_eq!(intervals.workout.sport, Sport::Rower);
+        let mut race = Race::new(&intervals);
+        race.set_rival(&demo(1001)).expect("a RowErg rival");
+        let rests = race.player().state().rests().clone();
+        let rest = rests.rests()[0];
+        let joined = race.rival().expect("a rival");
+        assert_eq!(joined.state().rests(), &rests, "the rests of the player");
+        let (start, end) = (rests.clock(rest.work), rests.clock_after(rest.work));
+        race.seek(start);
+        let held = race.rival().expect("a rival").state().current_frame();
+        for into in [1.0, 45.0, rest.seconds - 0.5] {
+            race.seek(start + into);
+            let resting = race.rival().expect("a rival");
+            let frame = resting.state().current_frame();
+            assert_eq!((frame.t, frame.d), (held.t, held.d), "{into}");
+            assert_eq!(resting.state().resting(), race.player().state().resting());
+        }
+        race.seek(end);
+        let started = race.rival().expect("a rival");
+        assert_eq!(started.scene().at(end).slope, 0.0, "from rest");
+        // The rival ends before the later rests of the player.
+        assert_eq!(
+            started.scene().part_starts(),
+            race.player().scene().part_starts()[..2]
+        );
+
+        // A workout with rests as the rival of one without: no rest.
+        let mut steady = Race::new(&demo(1001));
+        steady.set_rival(&intervals).expect("a RowErg rival");
+        let ghost = steady.rival().expect("a rival");
+        assert!(ghost.state().rests().is_empty());
+        assert_eq!(ghost.scene().part_starts(), vec![0.0]);
     }
 
     /// Playback to a time and a seek to it give the same scene, in the

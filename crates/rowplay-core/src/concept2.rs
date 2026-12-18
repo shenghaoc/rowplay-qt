@@ -599,7 +599,9 @@ pub(crate) fn synth_strokes(workout: &Workout, splits: &[Split]) -> Vec<Stroke> 
         ));
         let mut t = 0.0;
         let mut d = 0.0;
-        for split in splits {
+        // A rest is not work: the playback puts it on the clock
+        // (`replay::rests`).
+        for split in splits.iter().filter(|split| split.is_rest != Some(true)) {
             t += split.time;
             d += split.distance;
             out.push(make(t, d, split.pace, split.spm.unwrap_or(0.0), split.hr));
@@ -961,6 +963,20 @@ mod tests {
         assert_eq!(from_splits[2].pace, 115.0);
         assert_eq!(from_splits[2].spm, 0.0);
         assert_eq!(from_splits[2].raw_t, None);
+
+        // A rest split is not work: it adds no row.
+        let rested = synth_strokes(
+            &workout,
+            &[
+                splits[0].clone(),
+                Split {
+                    is_rest: Some(true),
+                    ..Split::new(1, 0.0, 90.0, 0.0)
+                },
+                splits[1].clone(),
+            ],
+        );
+        assert_eq!(rested, from_splits);
 
         let from_summary = synth_strokes(&workout, &[]);
         assert_eq!(from_summary.len(), 61);
