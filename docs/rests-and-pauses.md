@@ -104,10 +104,10 @@ The glide of a pause is in the logged distance of its row: the next part is
 on the logged line. The glide of a rest is not: the rest distance is not in
 the work distance. Thus the scene is ahead of the logged distance by the
 glides of the rests before it (`Scene::lead`). The SkiErg loop and the
-velodrome are closed, with no finish line at the workout distance, thus the
-lead does not show there. The rowing course is an open route of 2,000 m
-that turns back at its ends: the athlete gets to an end of it earlier than
-the logged distance does, by the lead.
+velodrome are closed, and the rowing course is a circuit (ADR 0038). None
+has a finish line at the workout distance, thus the lead does not show
+there. On the rowing circuit the boat gets to the finish line of the course
+and to its turns earlier than the logged distance does, by the lead.
 In one glide of a rest with no rest distance, a row and a pause, the part
 in the log is the row and at most the room of the pause; the rest is ahead
 of the log.
