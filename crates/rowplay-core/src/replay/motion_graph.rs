@@ -103,13 +103,6 @@ pub struct RowerContactChannels {
     pub oarlock_load: MotionChannel,
 }
 
-/// The accents of the rower.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RowerAccents {
-    /// A signed rise cue, approximately −0.18..0.18.
-    pub vertical: MotionChannel,
-}
-
 /// The RowErg motion graph for one sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowerMotionGraph {
@@ -119,25 +112,14 @@ pub struct RowerMotionGraph {
     pub body: RowerBodyChannels,
     /// The contact envelopes.
     pub contacts: RowerContactChannels,
-    /// The accents.
-    pub accents: RowerAccents,
 }
 
-/// The accents of the SkiErg.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SkierAccents {
-    /// 0..1. The rebound in the recovery.
-    pub rebound: MotionChannel,
-}
-
-/// The SkiErg motion graph for one sample. It has accents only: the
+/// The SkiErg motion graph for one sample. It has the timing only: the
 /// reference strokes give the SkiErg pose (ADR 0022).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SkierMotionGraph {
     /// The cycle timing.
     pub timing: MotionTiming,
-    /// The accents.
-    pub accents: SkierAccents,
 }
 
 /// The state of one pedal.
@@ -353,7 +335,14 @@ const LEGS_DRIVE: Segment = Segment::new(-0.0479, 0.7956, Speed::Edged(0.2503, 0
 /// `part` of the drive, negative before the catch: 0 before
 /// their start, 1 at the finish.
 pub(crate) fn legs_drive(part: f64) -> f64 {
-    LEGS_DRIVE.ramp(part, 0.0, 1.0).value
+    legs_drive_motion(part)[0]
+}
+
+/// [`legs_drive`] and its first and second derivative by the part of the
+/// drive.
+pub(crate) fn legs_drive_motion(part: f64) -> [f64; 3] {
+    let legs = LEGS_DRIVE.ramp(part, 0.0, 1.0);
+    [legs.value, legs.d_cycle, legs.dd_cycle]
 }
 const TRUNK_DRIVE: Segment = Segment::new(0.0, 0.93, Speed::Late(1.4974));
 const ARMS_DRIVE: Segment = Segment::new(0.18, 1.0, Speed::Late(1.6016));
@@ -550,17 +539,6 @@ fn pulse(cycle: f64, rise_start: f64, rise_end: f64, fall_start: f64, fall_end: 
     add2(&up, &scale(&down, -1.0))
 }
 
-/// A C2 bell that is flat at the two ends.
-fn bump(cycle: f64, start: f64, end: f64) -> Curve {
-    let ramp = quintic_ramp(cycle, start, end);
-    Curve {
-        value: 4.0 * ramp.value * (1.0 - ramp.value),
-        d_cycle: 4.0 * ramp.d_cycle * (1.0 - 2.0 * ramp.value),
-        dd_cycle: 4.0
-            * (ramp.dd_cycle * (1.0 - 2.0 * ramp.value) - 2.0 * ramp.d_cycle * ramp.d_cycle),
-    }
-}
-
 fn sine(cycle: f64, phase_offset: f64) -> Curve {
     let angle = cycle * TAU + phase_offset;
     let sin = angle.sin();
@@ -634,10 +612,6 @@ fn timing_for(sport: Sport, pose: &StrokePose) -> MotionTiming {
 
 fn centered(sample: &Curve) -> Curve {
     add2(&scale(sample, 2.0), &constant(-1.0))
-}
-
-fn intensity_scale(pose: &StrokePose) -> f64 {
-    0.88 + clamp(finite(pose.intensity, 0.5), 0.0, 1.0) * 0.12
 }
 
 /// Returns the cycle at which the centre of the drawn blade goes into the
@@ -746,7 +720,6 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
         &scale(&centered(&torso), 0.055),
     );
     let head_bob = add2(&scale(&centered(&handle), 0.09), &scale(&vertical, 0.22));
-    let effort = intensity_scale(pose);
     let arm_draw = to_channel(&arms, timing);
     let (blade_water, blade_feather) =
         rest_blades(pose, to_channel(&blade_water, timing), blade_feather);
@@ -772,9 +745,6 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
             blade_water,
             blade_feather,
             oarlock_load: to_channel(&oarlock_load, timing),
-        },
-        accents: RowerAccents {
-            vertical: to_channel(&scale(&vertical, effort), timing),
         },
     }
 }
@@ -813,14 +783,7 @@ fn rest_blades(
 }
 
 fn sample_skier(timing: &MotionTiming) -> SkierMotionGraph {
-    let cycle = timing.cycle;
-    let rebound = bump(cycle, 0.32, 0.9);
-    SkierMotionGraph {
-        timing: *timing,
-        accents: SkierAccents {
-            rebound: to_channel(&rebound, timing),
-        },
-    }
+    SkierMotionGraph { timing: *timing }
 }
 
 fn circular_at(timing: &MotionTiming, phase_offset: f64) -> CircularMotion {
@@ -909,12 +872,6 @@ pub(crate) fn sample_rower_motion_graph(pose: &StrokePose) -> RowerMotionGraph {
     sample_rower(&timing_for(Sport::Rower, pose), pose)
 }
 
-/// Samples the SkiErg graph.
-#[cfg(test)]
-fn sample_skier_motion_graph(pose: &StrokePose) -> SkierMotionGraph {
-    sample_skier(&timing_for(Sport::Skierg, pose))
-}
-
 #[must_use]
 pub(crate) fn sample_bike_motion_graph(pose: &StrokePose) -> BikeMotionGraph {
     sample_bike(&timing_for(Sport::Bike, pose))
@@ -924,7 +881,7 @@ pub(crate) fn sample_bike_motion_graph(pose: &StrokePose) -> BikeMotionGraph {
 mod tests {
     use super::*;
 
-    fn pose(sport: Sport, cycle: f64, intensity: f64) -> StrokePose {
+    fn pose(sport: Sport, cycle: f64) -> StrokePose {
         StrokePose {
             clock: None,
             index: 0,
@@ -940,9 +897,6 @@ mod tests {
             blend_meters: 10.0,
             rate: 30.0,
             watts: 200.0,
-            intensity,
-            amplitude: 1.0,
-            fatigue: 0.0,
             rest: 0.0,
             rest_rate: 0.0,
             from_rest: false,
@@ -952,7 +906,7 @@ mod tests {
 
     #[test]
     fn timing_sanitises_the_pose() {
-        let t = timing_for(Sport::Rower, &pose(Sport::Rower, 0.25, 0.5));
+        let t = timing_for(Sport::Rower, &pose(Sport::Rower, 0.25));
         assert_eq!(t.cycle_index, 0);
         assert!((t.cycle - 0.25).abs() < 1e-12);
         assert!((t.phase - 0.25 * TAU).abs() < 1e-12);
@@ -962,14 +916,14 @@ mod tests {
         assert!((t.drive_fraction - 0.484_92).abs() < 1e-12);
 
         // The drive fraction clamps to a range with each published value.
-        let mut p = pose(Sport::Rower, 0.0, 0.5);
+        let mut p = pose(Sport::Rower, 0.0);
         p.drive_frac = 0.9;
         p.stroke_seconds = 99.0; // clamps to 12 s
         let clamped = timing_for(Sport::Rower, &p);
         assert!((clamped.drive_fraction - 0.7).abs() < 1e-12);
         assert!((clamped.seconds_per_cycle - 12.0).abs() < 1e-12);
 
-        let mut bike = pose(Sport::Bike, 0.0, 0.5);
+        let mut bike = pose(Sport::Bike, 0.0);
         bike.drive_frac = 0.3;
         let bike_timing = timing_for(Sport::Bike, &bike);
         assert_eq!(bike_timing.drive_fraction, 0.5);
@@ -978,7 +932,7 @@ mod tests {
     #[test]
     fn rower_sequences_legs_body_arms() {
         // In the middle of the drive: legs, then torso, then arms.
-        let graph = sample_rower_motion_graph(&pose(Sport::Rower, 0.2, 0.5));
+        let graph = sample_rower_motion_graph(&pose(Sport::Rower, 0.2));
         assert!(graph.body.leg_extension.value > graph.body.torso_swing.value);
         assert!(graph.body.torso_swing.value >= graph.body.arm_draw.value);
         assert_eq!(graph.body.seat_travel, graph.body.pelvis_travel);
@@ -1001,7 +955,7 @@ mod tests {
         for rate in [18.0, 24.0, 30.0, 40.0] {
             let drive = drive_fraction(Sport::Rower, rate);
             let height = |cycle: f64| {
-                let mut at = pose(Sport::Rower, cycle, 0.5);
+                let mut at = pose(Sport::Rower, cycle);
                 at.drive_frac = drive;
                 at.stroke_seconds = 60.0 / rate;
                 rower_blade_height(sample_rower_motion_graph(&at).contacts.blade_water.value)
@@ -1125,7 +1079,7 @@ mod tests {
         for at in 1..400 {
             let cycle = f64::from(at) / 400.0;
             let sample = |here: f64| {
-                let graph = sample_rower_motion_graph(&pose(Sport::Rower, here, 0.5));
+                let graph = sample_rower_motion_graph(&pose(Sport::Rower, here));
                 [
                     graph.body.leg_extension,
                     graph.body.torso_swing,
@@ -1162,7 +1116,7 @@ mod tests {
             let seconds = 60.0 / rate;
             let drive = drive_fraction(Sport::Rower, rate);
             let feather = |t: f64| {
-                let mut at = pose(Sport::Rower, t / seconds, 0.5);
+                let mut at = pose(Sport::Rower, t / seconds);
                 at.drive_frac = drive;
                 at.stroke_seconds = seconds;
                 sample_rower_motion_graph(&at).contacts.blade_feather.value
@@ -1183,18 +1137,9 @@ mod tests {
         }
     }
 
-    /// The rebound starts at 0.32 of the cycle, thus it is 0 in the push.
-    #[test]
-    fn skier_rebounds_in_the_recovery() {
-        let push = sample_skier_motion_graph(&pose(Sport::Skierg, 0.2, 0.5));
-        let recovery = sample_skier_motion_graph(&pose(Sport::Skierg, 0.7, 0.5));
-        assert!(push.accents.rebound.value.abs() < 1e-12);
-        assert!(recovery.accents.rebound.value > 0.0);
-    }
-
     #[test]
     fn bike_pedals_are_phase_opposed() {
-        let graph = sample_bike_motion_graph(&pose(Sport::Bike, 0.1, 0.5));
+        let graph = sample_bike_motion_graph(&pose(Sport::Bike, 0.1));
         assert!(
             ((graph.left_pedal.rotation.angle - graph.right_pedal.rotation.angle).abs()
                 - std::f64::consts::PI)
@@ -1204,33 +1149,22 @@ mod tests {
         assert!((graph.left_pedal.rotation.sin + graph.right_pedal.rotation.sin).abs() < 1e-9);
         assert_eq!(graph.crank.angle, graph.left_pedal.rotation.angle);
         // The hip rock has two times the cycle frequency.
-        let a = sample_bike_motion_graph(&pose(Sport::Bike, 0.0, 0.5));
-        let half = sample_bike_motion_graph(&pose(Sport::Bike, 0.5, 0.5));
+        let a = sample_bike_motion_graph(&pose(Sport::Bike, 0.0));
+        let half = sample_bike_motion_graph(&pose(Sport::Bike, 0.5));
         assert!((a.body.hip_rock.value - half.body.hip_rock.value).abs() < 1e-9);
         assert!((a.body.torso_sway.value + half.body.torso_sway.value).abs() < 1e-9);
     }
 
     #[test]
-    fn intensity_only_scales_accents() {
-        let low = sample_rower_motion_graph(&pose(Sport::Rower, 0.3, 0.0));
-        let high = sample_rower_motion_graph(&pose(Sport::Rower, 0.3, 1.0));
-        assert!(high.accents.vertical.value.abs() > low.accents.vertical.value.abs());
-        assert_eq!(low.body.seat_travel, high.body.seat_travel);
-        assert_eq!(low.contacts.blade_water, high.contacts.blade_water);
-    }
-
-    #[test]
     fn channels_are_c2_across_the_cycle_seam() {
         // Near the catch (cycle 1⁻ and 0⁺).
-        for sport in [Sport::Rower, Sport::Skierg, Sport::Bike] {
-            let before = sample_motion_graph(sport, &pose(sport, 0.9999, 0.5));
-            let after = sample_motion_graph(sport, &pose(sport, 0.0001, 0.5));
+        // The SkiErg graph has the timing only.
+        for sport in [Sport::Rower, Sport::Bike] {
+            let before = sample_motion_graph(sport, &pose(sport, 0.9999));
+            let after = sample_motion_graph(sport, &pose(sport, 0.0001));
             let (b, a) = match (before, after) {
                 (ReplayMotionGraph::Rower(b), ReplayMotionGraph::Rower(a)) => {
                     (b.body.handle_travel, a.body.handle_travel)
-                }
-                (ReplayMotionGraph::Skierg(b), ReplayMotionGraph::Skierg(a)) => {
-                    (b.accents.rebound, a.accents.rebound)
                 }
                 (ReplayMotionGraph::Bike(b), ReplayMotionGraph::Bike(a)) => {
                     (b.body.torso_sway, a.body.torso_sway)
