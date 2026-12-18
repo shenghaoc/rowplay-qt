@@ -47,7 +47,7 @@ equivalent.
 | `crates/rowplay-core/src/privacy.rs` | `privacy.ts`, `server/logger.ts` | `Support/PrivacyRedaction.swift`, `Support/PrivacySafeLogger.swift` | |
 | `crates/rowplay-core/src/analytics.rs` | `analytics.ts` (`distanceBand`, `durationBand`, `summariseBySport`) | `Analytics/WorkoutAnalytics.swift` | Also the dashboard summaries of Studio. |
 | `crates/rowplay-core/src/personal_bests.rs` | `analytics.ts` (`pbWorkoutIds`) | `Analytics/PersonalBests.swift` | Seven web distances, ±2 %. |
-| `crates/rowplay-core/src/performance_predictor.rs` | `performancePredictor.ts` | `Analytics/PerformancePredictor.swift` | Fixture `performance-predictor-parity.json`, 0.5 %. |
+| `crates/rowplay-core/src/performance_predictor.rs` | `performancePredictor.ts` | `Analytics/PerformancePredictor.swift` | Paul's Law, with a personal fit. Fixture `performance-predictor-parity.json`, calculated by hand, 0.006 s. |
 | `crates/rowplay-core/src/workout_query.rs` | `workoutQuery.ts` | `Library/WorkoutQuery.swift` | |
 | `crates/rowplay-core/src/workout_tag.rs` | `workoutTag.ts` | — | The list filter uses it. |
 | `crates/rowplay-core/src/demo.rs` | `mockData.ts` | `Fixtures/DemoWorkoutLibrary.swift` | The web generator, byte for byte. |
@@ -217,6 +217,7 @@ in the Rust column shows that the port follows Studio.
 | Non-finite values | `NaN m`, `NaN:NaN`, exponent hours | `--`, `--:--` | Studio | The web output is an error case. |
 | `best_pace` without a pace | `Infinity` | `0` | `None` | Idiomatic sentinel. Ties keep the web order. |
 | Personal bests | Two variants, seven distances | One function, plus 42,195 m | Web | The changes of Studio have no source. |
+| Race predictor | Named Paul's Law, computes Riegel: `t₀·(d/d₀)^1.06` | Same | Paul's Law: +5 s for 500 m for each doubling (Paul Smith, "Paul's Law Clarified", rec.sport.rowing, February 2004). A personal fit of the seconds for each doubling where the athlete has PBs at two distances or more and the fit is positive. The SkiErg and the BikeErg take the same rule: no published equivalent was found. | The name and the formula differ in the sources. Paul's Law is the rule that rowers use. |
 | Prediction table, bad input | Rows with undefined values | Empty table | Studio | The web result has no use. |
 | List query | `q` reads comments only. `sport` is not a filter. Power sentinel `-1`. Stable ties. | Wider search, sport is a filter, other sentinels | Web | |
 | `Split.index` | 0-based | 1-based | Web | |

@@ -55,6 +55,14 @@ came from Studio.
 | `replay-race-result-parity.json` | `race_result_parity` | The outcome is exact. Times: 0.05 s. Margins: 0.5 m. |
 | `replay-rival-sources-parity.json` | `rival_sources_parity` | End points: 1e-3. The bike divisor is exact. |
 
+The same file reads `performance-predictor-parity.json` in
+`performance_predictor_matches_pauls_law`, with a tolerance of 0.006 s. Its
+cases are Studio's. Its expected values are Paul's Law, calculated by hand,
+and not the values of Studio or the web, which compute Riegel's power law
+(`docs/source-map.md`). The unit tests of `performance_predictor` hold the
+examples of Paul Smith's post (the source of Paul's Law), hand calculations, the personal
+fit and the fallback to Paul's Law.
+
 ## `rowplay-core` replay modules
 
 | Module | Source | Verdict | Evidence | Gap or reason |
