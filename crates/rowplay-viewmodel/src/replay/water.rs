@@ -10,6 +10,7 @@
 //! `docs/water-effects.md` gives the source of each value.
 
 use rowplay_core::models::Sport;
+use rowplay_core::replay::motion_graph::BLADE_CENTRE_WET;
 use rowplay_core::replay::quality::QualityBudgets;
 use rowplay_core::replay::row_equipment::HULL_STERN;
 use rowplay_core::replay::stroke_model::StrokePose;
@@ -30,8 +31,8 @@ pub(crate) const WAKE_OFFSET_OTHER: f64 = 1.6;
 pub(crate) const WAKE_HEIGHT: f64 = 0.02;
 
 /// The mist is on while the drive progress is strictly between these
-/// values.
-pub(crate) const MIST_DRIVE_WINDOW: (f64, f64) = (0.08, 0.78);
+/// values: the centre of the blade is in the water.
+pub(crate) const MIST_DRIVE_WINDOW: (f64, f64) = BLADE_CENTRE_WET;
 
 /// The mist droplets for each second and blade: a 35 % chance for each frame
 /// at 60 frames for each second.
@@ -268,9 +269,9 @@ mod tests {
         assert!(!mist_active(Sport::Rower, &stroke, false));
         assert!(!mist_active(Sport::Skierg, &stroke, true));
         assert!(!mist_active(Sport::Bike, &stroke, true));
-        stroke.drive_progress = 0.08;
+        stroke.drive_progress = 0.104;
         assert!(!mist_active(Sport::Rower, &stroke, true));
-        stroke.drive_progress = 0.78;
+        stroke.drive_progress = 0.845;
         assert!(!mist_active(Sport::Rower, &stroke, true));
         stroke.drive_progress = 0.5;
         stroke.drive = false;

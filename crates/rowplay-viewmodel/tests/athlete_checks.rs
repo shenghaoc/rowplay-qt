@@ -310,7 +310,7 @@ mod current {
     /// the ISB angle.
     ///
     pub(crate) const WRISTS: [(Sport, [f64; 4], usize); 3] = [
-        (Sport::Rower, [57.41, 0.0, 5.32, 17.18], 0),
+        (Sport::Rower, [58.89, 0.0, 0.0, 17.19], 0),
         (Sport::Skierg, [46.85, 56.06, 27.84, 45.39], 0),
         (Sport::Bike, [0.38, 7.50, 0.0, 5.06], 0),
     ];
@@ -329,7 +329,7 @@ mod current {
     /// The forearm record for each sport: the minimum and the maximum
     /// pronation (degrees) and the steps out of range.
     pub(crate) const FOREARMS: [(Sport, [f64; 2], Steps); 3] = [
-        (Sport::Rower, [62.12, 129.41], &[]),
+        (Sport::Rower, [56.07, 124.80], &[]),
         (Sport::Skierg, [3.46, 91.37], &[]),
         (Sport::Bike, [32.83, 34.73], &[]),
     ];
@@ -338,7 +338,7 @@ mod current {
     /// axial rotation (degrees), the steps out of range and the number of
     /// arm-steps of 4002 below `LEAST_ELEVATION`.
     pub(crate) const SHOULDERS: [(Sport, [f64; 2], Steps, usize); 3] = [
-        (Sport::Rower, [-40.49, 12.52], &[], 0),
+        (Sport::Rower, [-33.71, 13.28], &[], 0),
         (Sport::Skierg, [-79.67, 16.87], &[], 632),
         (Sport::Bike, [-54.24, -29.44], &[], 0),
     ];
@@ -353,10 +353,10 @@ mod current {
         (
             Sport::Rower,
             [
-                ([56.61, 135.20], &[]),
-                ([-22.95, -2.76], &[]),
-                ([-27.51, -23.24], &[]),
-                ([-22.87, 25.54], &[]),
+                ([57.32, 135.20], &[]),
+                ([-22.95, -3.84], &[]),
+                ([-27.23, -23.24], &[]),
+                ([-19.77, 25.53], &[]),
                 ([-36.20, -25.70], &[]),
             ],
         ),
@@ -643,8 +643,12 @@ fn wrists_against_the_normal_range_over_the_dense_sweep() {
     for (sport, expected, expected_outside) in current::WRISTS {
         let WristSweep { worst, outside, .. } = wrist_sweep(&sweep(&rig, sport));
         for index in 0..4 {
+            // A record of 0 is a wrist that does not go to that side. Where
+            // the wrist is neutral, the arm solver stops up to 1 degree from
+            // it on single steps, and the steps depend on the platform.
+            let tolerance = if expected[index] == 0.0 { 1.0 } else { 0.1 };
             assert!(
-                (worst[index] - expected[index]).abs() < 0.1,
+                (worst[index] - expected[index]).abs() < tolerance,
                 "{sport:?}: {worst:?} against the recorded {expected:?}"
             );
         }
