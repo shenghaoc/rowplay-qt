@@ -1401,3 +1401,22 @@ bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=False, do_recurs
 bpy.ops.wm.save_mainfile(compress=True)
 result = {c.name: len(c.objects) for c in bpy.data.collections}
 ```
+
+## Rebuild: the sinusoidal banking
+
+The banking of the transitions changed from a half cosine to the
+sinusoidal ramp `t - sin(2 pi t) / (2 pi)` of `velodrome_track.py`, whose
+first and second derivatives are 0 at both ends. The file was then built
+again in background Blender 5.3.0, not through the MCP server, by running
+the code of steps 01 to 23 above in order, with three changes: step 05
+ran again after step 05a (step 05a's note says that the infield was filled
+again, and its code does not do it; without it step 22 finds no faces on
+the infield), the renders of step 15 and of the second block of step 16
+were left out, and the light bake of step 22 ran with the file open.
+
+The same replay with the half cosine gave the committed geometry and the
+committed `velodrome-line.json` byte for byte, and the baked vertex
+colours within 0.057 of their full scale (the noise of the bake): the
+replay is the recorded model. With the sinusoidal ramp the outer edge of
+the track moves by 0.23 m at most, on the transitions, the inner edge by
+1 mm, and the infield has 1,260 triangles (1,264 before).
