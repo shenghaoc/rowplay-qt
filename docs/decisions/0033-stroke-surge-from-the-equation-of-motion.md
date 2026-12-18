@@ -34,9 +34,10 @@ playback gave different frames.
 - `A` is from 0 to 1. It is 0 at the edge of a rest, and it becomes smaller
   where the surge is faster than the mean speed. The distance never
   decreases.
-- The surge has the scale of the course. The chase camera, the wake and the
-  HUD stay on the mean distance. The close-up of the capture gate aims at
-  the drawn athlete, thus it moves with the surge.
+- The surge has the scale of the course. The chase camera and the HUD stay
+  on the mean distance. The wake starts at the stern of the drawn hull, with
+  the surge, and has the rate of the hull speed (ADR 0039). The close-up of
+  the capture gate aims at the drawn athlete, thus it moves with the surge.
 - The pitch of the hull follows the centre of mass of the rower (ADR 0037
   gives it from the float of the hull). The roll is
   gradient noise (the crate `noise`) over the strokes, with the workout

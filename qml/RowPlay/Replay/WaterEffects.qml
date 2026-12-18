@@ -51,6 +51,8 @@ Node {
     // +1 if the +z of the lane points astern (the row rig is reversed), -1 if
     // not.
     readonly property real astern: Replay.sportIndex === 0 ? 1 : -1
+    // The mean start speed of a droplet of the spray (m/s), from the bundle.
+    property real spraySpeed: 0
     readonly property bool drawn: on && allowed
     onDrawnChanged: if (!drawn) live = false
     // True while the particle system exists. Qt redraws the window on each
@@ -153,7 +155,7 @@ Node {
             }
             Gravity3D {
                 particles: [droplet]
-                magnitude: 5.5
+                magnitude: water.wl.gravity
                 direction: Qt.vector3d(0, -1, 0)
             }
             // The streak of a droplet. Each droplet leaves stationary discs
@@ -257,10 +259,13 @@ Node {
 
     // One emitter for each blade or pole basket: a burst at each catch, and
     // the mist of the RowErg. `side` is +1 or -1 along the x of the lane, away
-    // from the athlete.
+    // from the athlete. A droplet starts at `speed` (m/s): the speed of the
+    // blade through the water when it goes in, or of the snow off the basket
+    // (`water::blade_entry_speed`, `water::POLE_SPRAY_SPEED`).
     component SprayEmitter: ParticleEmitter3D {
         id: sprayEmitter
         property real side: 1
+        readonly property real speed: water.spraySpeed
         parent: water.liveLane
         enabled: Replay.playing
         lifeSpan: 640
@@ -269,8 +274,14 @@ Node {
         particleScaleVariation: 0.55
         particleEndScale: 0.44
         velocity: VectorDirection3D {
-            direction: Qt.vector3d(sprayEmitter.side * 0.7, 2.125, water.astern * 0.8)
-            directionVariation: Qt.vector3d(0.35, 0.775, 0.35)
+            direction: Qt.vector3d(sprayEmitter.side * water.wl.sprayDirection[0],
+                                   water.wl.sprayDirection[1],
+                                   water.astern * water.wl.sprayDirection[2])
+                       .times(sprayEmitter.speed)
+            directionVariation: Qt.vector3d(water.wl.sprayVariation[0],
+                                            water.wl.sprayVariation[1],
+                                            water.wl.sprayVariation[2])
+                                .times(sprayEmitter.speed)
         }
     }
 
@@ -292,28 +303,30 @@ Node {
     // hull, at the wake height over the water. The wake is on the water: the
     // heave and the pitch of the hull do not move it up or down. The stern is
     // the maximum +z of the hull bounds (`row_equipment::HULL_STERN`), mapped
-    // through the hull node. The
-    // function removes the stroke surge (the z of the rig), which bunches the
-    // stamps. Without a hull, the trail starts at
-    // `emitterZ`. If the rower has no hull bounds, the function logs one
+    // through the hull node. The stern is that of the hull as the scene draws
+    // it, with the stroke surge (the z of the rig): the emission rate has the
+    // speed of the hull, thus the stamps have one spacing. Without a hull,
+    // the trail starts at `emitterZ` on the rig. If the rower has no hull
+    // bounds, the function logs one
     // warning for each system, and the gate counts that line
     // (FORBIDDEN_PATTERNS).
     function sternOnLane(lane, rig, hull, emitterZ) {
         // The scene caches the hull node for all sports, thus the sport makes
         // the decision.
+        const surge = rig ? rig.position.z : 0
         if (Replay.sportIndex !== 0 || !quick3dFunctional)
-            return Qt.vector3d(0, wl.wakeHeight, emitterZ)
+            return Qt.vector3d(0, wl.wakeHeight, emitterZ + surge)
         var b = hull ? hull.bounds : null
         if (!b || b.maximum.z === b.minimum.z) {
             if (!hullReported) {
                 hullReported = true
                 console.warn("replay water: no hull node for the wake, which starts at the lane offset")
             }
-            return Qt.vector3d(0, wl.wakeHeight, emitterZ)
+            return Qt.vector3d(0, wl.wakeHeight, emitterZ + surge)
         }
         var stern = Qt.vector3d(0, 0, b.maximum.z)
         var at = lane.mapPositionFromScene(hull.mapPositionToScene(stern))
-        return Qt.vector3d(at.x, wl.wakeHeight, at.z - rig.position.z)
+        return Qt.vector3d(at.x, wl.wakeHeight, at.z)
     }
 
     // Sets the two halves of the wake at the stern `at`. The port half is one
@@ -359,6 +372,7 @@ Node {
         var w = Replay.waterFrame
         if (!w || w.length < wl.length) return
         on = w[wl.enabled] > 0.5
+        spraySpeed = w[wl.spraySpeed]
         var seek = Math.round(w[wl.seekSerial])
         if (seek !== seenSeek) {
             seenSeek = seek
@@ -394,6 +408,9 @@ Node {
                 + ", mist " + (s ? s.mist : "none")
                 + ", wake at " + (s ? at(s.wakeAt) : "none")
                 + ", ghost wake at " + (s ? at(s.ghostWakeAt) : "none")
+                + ", surge " + (liveRig ? liveRig.position.z.toFixed(3) : "none")
+                + ", ghost surge " + (ghostRig ? ghostRig.position.z.toFixed(3) : "none")
+                + ", spray speed " + spraySpeed.toFixed(3)
                 + ", spray at " + (s ? at(s.sprayLeftAt) + " / " + at(s.sprayRightAt) : "none")
                 // qmllint enable missing-property
     }
