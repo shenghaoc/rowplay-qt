@@ -1268,6 +1268,65 @@ fn the_rowing_course_follows_the_rules_of_the_sport() {
             .unwrap();
         assert!(*x0 < x && x < *x1, "{name}");
     }
+
+    // The circuit of a boat that rows on after the finish: the race lane, a
+    // half circle, the return lane in the traffic water, and a half circle
+    // to the race lane. The radius is half of the separation of the lanes.
+    let circuit = &line["circuit"];
+    let back = circuit["returnOffset"].as_f64().unwrap();
+    let after = circuit["turnAfter"].as_f64().unwrap();
+    let before = circuit["turnBefore"].as_f64().unwrap();
+    // The traffic water is from its line of buoys, 2.5 m from lane 6, to
+    // the bank, 15 m from lane 6 (R4). The return lane is its middle.
+    let markers = table("dressing-lane-marker");
+    assert!(markers.iter().all(|m| m.position[2] == 40.0));
+    assert_eq!(back, (40.0 + 52.5) / 2.0);
+    // A scull reaches 2.81 m from the hull to the tip of its blade (the
+    // oarlock at 0.80 m and 2.01 m of outboard).
+    const REACH: f64 = 2.81;
+    // The radius of a turning buoy and of a lane marker
+    // (`rowing_venue_steps/09_furniture.py`).
+    let afloat: Vec<(f64, f64, f64)> = table("dressing-turning-buoy")
+        .iter()
+        .map(|b| (b.position[0] - start[0], b.position[2], 0.55))
+        .chain(
+            markers
+                .iter()
+                .map(|m| (m.position[0] - start[0], m.position[2], 0.20)),
+        )
+        .collect();
+    assert_eq!(afloat.len(), 6 + 40);
+    // The distance from the hull to a point, on the whole circuit.
+    let hull_to = |lane: f64, x: f64, z: f64| {
+        let radius = (back - lane) / 2.0;
+        let middle = lane + radius;
+        let (first, last) = (before + radius, after);
+        if x > last {
+            ((x - last).hypot(z - middle) - radius).abs()
+        } else if x < first {
+            ((x - first).hypot(z - middle) - radius).abs()
+        } else {
+            (z - lane).abs().min((z - back).abs())
+        }
+    };
+    for (lane, radius) in [(live, 32.5), (ghost, 38.75)] {
+        assert_eq!((back - lane) / 2.0, radius);
+        for (x, z, size) in &afloat {
+            let room = hull_to(lane, *x, *z) - REACH - size;
+            assert!(room > 0.0, "lane {lane}: {room} m at {x} m, {z} m");
+        }
+        // The finish flag on its buoy: the blade passes it. No size of
+        // that buoy is in the sources, thus the limit is the pole.
+        let flag = hull_to(lane, flags[0].position[0] - start[0], flags[0].position[2]);
+        assert!(flag > REACH, "the finish flag is {flag} m from the hull");
+        // The fingers of the start bridge end 7.75 m behind the start
+        // line, and the turn reaches that line.
+        assert!(before - REACH > -7.75);
+        // The turn after the finish stays in the open water of
+        // `export_dressing.py`, which ends 112 m after the line.
+        assert!(after + radius + REACH < 2112.0);
+    }
+    assert!(after >= 2000.0, "the boats cross the finish line straight");
 }
 
 /// `tools/blender/export_ski_dressing.py` exports the SkiErg structures and

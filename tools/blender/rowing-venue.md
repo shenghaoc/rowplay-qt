@@ -51,11 +51,25 @@ finish, in clear water, because the replay still rows its loop of 30 m there.
 | `laneWidth` | 12.5 m |
 | `laneOffsets` | The offset of the middle of each of the six lanes, from lane 1: -31.25 to +31.25 |
 | `boards` | The distances of the boards: each 250 m from 250 m to 1,750 m |
+| `circuit` | The way of a boat that rows on after the finish. `returnOffset`: the offset of the return lane, +46.25 m, the middle of the traffic water. `turnAfter`: the course distance of the centre of the turn after the finish, 2,008 m. `turnBefore`: the course distance that the turn to the race lane reaches, 0 m |
 | `points` | Nine points from the start to the finish: the course distance, and the position in metres (glTF axes) |
 
 The centreline is the middle of the six lanes. It is not the middle of the
 water. A positive offset is to the right of the direction of travel. The distance
 between two points is the difference of their course distances.
+
+A turn is a half circle between a race lane and the return lane. Its radius
+is half of their separation: 32.5 m for lane 2 and 38.75 m for lane 1. R4
+gives the 15 m of the traffic water "for the crews that go to the start",
+and no rule gives the turns. The centre of the turn after the finish is at
+2,008 m, because the two turning buoys are 25 m after the line and 20 m from
+the centreline: a scull reaches 2.81 m from the hull and a turning buoy has
+a radius of 0.55 m, thus lane 2 clears the left buoy only with a centre
+before 2,012.9 m and lane 1 only with a centre after 2,002.7 m. The turn to
+the race lane reaches the start line and no farther, because the fingers of
+the start bridge are behind the line. The boats cross the lines of buoys of
+lanes 3 to 6 there. The return lane has room for one boat: the hull is 3.25 m
+from the finish flag and from the limit of the open water.
 
 The export stops if a board, a mark, a finger of the start (its distance and
 its lane), the aligner's hut, the finish tower or a buoy is not on its place of
