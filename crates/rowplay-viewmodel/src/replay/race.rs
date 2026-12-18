@@ -346,4 +346,45 @@ mod tests {
         race.set_workout(&demo(1007));
         check(&race, "another workout of the sport");
     }
+
+    /// The largest distance between the scene (the curve) and the figures
+    /// (the logged line) in the demo workouts with stroke data. The curve is
+    /// that of the playback, through each row.
+    ///
+    /// In each interval the scene is at most one quarter of the distance of
+    /// the interval from the figures (ADR 0031). The last row of a demo
+    /// workout is not a full stroke: it makes the curve slow at the row
+    /// before it, thus the two intervals at that row have the larger
+    /// distance, and the 0.5 m is for the intervals before them.
+    #[test]
+    fn the_scene_stays_near_the_logged_distance() {
+        let (mut largest, mut at_the_end) = (0.0_f64, 0.0_f64);
+        for detail in demo_details() {
+            if !detail.workout.has_stroke_data {
+                continue;
+            }
+            let rows = &detail.strokes;
+            let full = rows[rows.len() - 3].t - rows[0].t;
+            let mut race = Race::new(&detail);
+            let duration = race.player().state().duration();
+            for step in 0..=20_000 {
+                race.seek(duration * f64::from(step) / 20_000.0);
+                let state = race.player().state();
+                let gap = (state.position().value - state.current_frame().d).abs();
+                let t = state.time() + rows[0].t;
+                let next = rows
+                    .partition_point(|row| row.t <= t)
+                    .clamp(1, rows.len() - 1);
+                let rise = rows[next].d - rows[next - 1].d;
+                assert!(gap <= 0.25 * rise + 1e-9, "{gap} m of {rise} m at {t} s");
+                if state.time() <= full {
+                    largest = largest.max(gap);
+                } else {
+                    at_the_end = at_the_end.max(gap);
+                }
+            }
+        }
+        println!("scene to figures: {largest:.3} m, and {at_the_end:.3} m at the last row");
+        assert!(largest < 0.5, "{largest}");
+    }
 }

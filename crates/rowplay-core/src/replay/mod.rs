@@ -12,6 +12,7 @@ pub mod comparability;
 pub mod engine;
 pub mod hand_grip;
 pub mod joint_angles;
+pub mod monotone_curve;
 pub mod motion;
 pub mod motion_graph;
 pub mod quality;
@@ -27,6 +28,7 @@ pub mod vector;
 pub mod wrist;
 
 pub use engine::{Frame, ReplaySpeed, ReplayState, sample_at};
+pub use monotone_curve::{CurvePoint, MonotoneCurve};
 pub use motion::{PerfGovernor, damp_factor};
 pub use motion_graph::{ReplayMotionGraph, sample_motion_graph};
 pub use quality::{QualityBudgets, RenderQuality};

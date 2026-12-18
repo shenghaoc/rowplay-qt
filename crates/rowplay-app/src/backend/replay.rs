@@ -1016,8 +1016,8 @@ impl ReplayBackend {
             let race = self.race.as_ref().expect("the race was read above");
             let rival = race.rival().expect("the rival was read above");
             let gap = race.course().gap(
-                race.player().state().current_frame().d,
-                rival.state().current_frame().d,
+                race.player().state().position().value,
+                rival.state().position().value,
             );
             fields.push(format!("{gap:.1}:{}", u8::from(self.camera.framing_ghost)));
         }
@@ -1375,7 +1375,10 @@ impl ReplayBackend {
         let duration = player.state().duration();
         let playing = player.state().playing();
         let mut stroke = stroke_pose_at(player.timeline(), time);
-        let distance = sampled.d;
+        // The scene is on the smooth curve. The figures of the HUD and the
+        // race gap are on the logged line (`sampled`).
+        let position = player.state().position();
+        let distance = position.value;
         // Water effects. A catch is a forward step of the stroke index during
         // playback.
         let budgets = quality_from_index(Some(self.effective_quality as u8)).budgets();
@@ -1392,11 +1395,8 @@ impl ReplayBackend {
             ));
         }
         self.water_last_stroke = Some(stroke);
-        let playback_rate = if playing {
-            SPEEDS[self.speed_index.clamp(0, SPEEDS.len() as i64 - 1) as usize].factor()
-        } else {
-            0.0
-        };
+        let chosen_rate = player.state().speed().factor();
+        let playback_rate = if playing { chosen_rate } else { 0.0 };
         let wake_budget = if water_on {
             budgets.wake_entry_capacity_per_participant
         } else {
@@ -1404,7 +1404,7 @@ impl ReplayBackend {
         };
         let wake = water::wake_emission(
             water::scene_speed(
-                water::speed_from_pace(sampled.pace),
+                position.slope,
                 playback_rate,
                 race.course().lane_scale(distance, Lane::Live),
             ),
@@ -1465,11 +1465,11 @@ impl ReplayBackend {
             self.reduce_motion,
         );
 
-        let advanced = distance - self.last_distance;
+        let course_moved = distance != self.last_distance;
         self.last_distance = distance;
         // Read the course position of the ghost before the camera frames the
         // pair. A paused replay renders no subsequent pass to correct it.
-        let ghost_distance = race.rival().map(|ghost| ghost.state().current_frame().d);
+        let ghost_distance = race.rival().map(|ghost| ghost.state().position().value);
         let ghost_placement = ghost_distance.and_then(|d| {
             let at = race.course().place(d, Lane::Ghost);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
@@ -1487,7 +1487,9 @@ impl ReplayBackend {
                 tangent_z: placement.tz,
                 normal_x: placement.nx,
                 normal_z: placement.nz,
-                advanced,
+                speed: position.slope,
+                playback_rate: chosen_rate,
+                moved: course_moved,
                 dt,
                 playing,
                 aspect: self.aspect,
@@ -1505,8 +1507,11 @@ impl ReplayBackend {
         self.frame_seq += 1;
         let f = &mut self.frame;
         f[frame::SEQUENCE] = f32::from_bits(self.frame_seq as u32);
-        f[frame::HUD_DISTANCE..=frame::HUD_PROGRESS]
-            .copy_from_slice(&hud_numbers(&sampled, duration));
+        f[frame::HUD_DISTANCE..=frame::HUD_PROGRESS].copy_from_slice(&hud_numbers(
+            &sampled,
+            position.slope,
+            duration,
+        ));
         // The chase view, or a camera of the capture walk.
         //
         // The close-up aims at the midpoint of the pelvis and the hands, in
@@ -1616,31 +1621,28 @@ impl ReplayBackend {
         {
             let g_time = ghost.state().time();
             let g_sampled = ghost.state().current_frame();
-            // No wake after the end of the ghost workout, where the sampled
-            // pace keeps its last value.
+            let g_position = ghost.state().position();
+            let g_distance = g_position.value;
+            // No wake after the end of the ghost workout, where the speed
+            // keeps its last value.
             let g_moving = g_time < ghost.state().duration();
-            let g_speed = if g_moving {
-                water::speed_from_pace(g_sampled.pace)
-            } else {
-                0.0
-            };
+            let g_speed = if g_moving { g_position.slope } else { 0.0 };
             let g_wake = water::wake_emission(
                 water::scene_speed(
                     g_speed,
                     playback_rate,
-                    race.course().lane_scale(g_sampled.d, Lane::Ghost),
+                    race.course().lane_scale(g_distance, Lane::Ghost),
                 ),
                 wake_budget,
             );
             self.water_frame[water::bundle::GHOST_WAKE_RATE] = g_wake.rate as f32;
             self.water_frame[water::bundle::GHOST_WAKE_LIFE_MS] = g_wake.life_ms as f32;
             self.ghost_wake_trail =
-                water::wake_trail(race.course(), g_sampled.d, Lane::Ghost, wake_budget);
+                water::wake_trail(race.course(), g_distance, Lane::Ghost, wake_budget);
             let mut g_stroke = stroke_pose_at(ghost.timeline(), g_time);
             if self.reduce_motion {
                 g_stroke = reduced_motion(&g_stroke);
             }
-            let g_distance = g_sampled.d;
 
             let g_rig = solve_rig_pose(sport, &g_stroke, g_distance, self.reduce_motion);
             let g_posed = self.solver.as_ref().map(|solver| {

@@ -58,7 +58,8 @@ equivalent.
 
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
-| `crates/rowplay-core/src/replay/engine.rs` | `engine.ts` | `Replay/ReplaySample.swift`, `Replay/ReplayState.swift` | Web math, Studio state machine. |
+| `crates/rowplay-core/src/replay/engine.rs` | `engine.ts` | `Replay/ReplaySample.swift`, `Replay/ReplayState.swift` | Web math, Studio state machine. The scene position has no source (ADR 0031). |
+| `crates/rowplay-core/src/replay/monotone_curve.rs` | — | — | rowplay-qt only. Steffen 1990 (ADR 0031). |
 | `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
 | `crates/rowplay-core/src/replay/stroke_model.rs` | `strokeModel.ts` | `Replay/ReplayStrokePose.swift`, `Replay/ReplayStrokePoseAggregates.swift` | |
 | `crates/rowplay-core/src/replay/motion_graph.rs` | `motionGraph.ts` | `Replay/ReplayMotionGraph.swift` | Web evaluation order. No `*Into` scratch samplers. |
@@ -114,7 +115,7 @@ equivalent.
 | `crates/rowplay-viewmodel/src/replay/materials.rs` | `renderer3dAssets.ts` (`ReplayAssetMaterialResolver`), `renderer3dV4Assets.ts` (`REPLAY_V4_SURFACE_ROLES`) | `ReplayAthleteMaterialLibrary.swift`, `ReplaySportRig.swift` | 15 roles. |
 | `crates/rowplay-viewmodel/src/replay/palette.rs` | `renderer3d.ts` (venue environments, `SUN_OFFSETS`, `SHADOW_TARGET_HEIGHT`) | `Replay3DSceneBuilder.swift`, `ReplayEnvironmentPlan.swift` | |
 | `crates/rowplay-viewmodel/src/replay/anchors.rs` | `static/replay-assets/README.md`, `renderer3dAssets.ts` (`setReplayAssetTemplateAnchor`) | `ReplayAssetCatalog.swift` | |
-| `crates/rowplay-viewmodel/src/replay/camera.rs` | `renderer3d.ts` (`CAMERA_RIGS`, `BASE_CAMERA_FOV`, `SPEED_CAMERA_FOV_GAIN`) | `ReplayCamera.swift`, `ReplayCameraController.swift` | `mirror_view` has no source. |
+| `crates/rowplay-viewmodel/src/replay/camera.rs` | `renderer3d.ts` (`CAMERA_RIGS`, `BASE_CAMERA_FOV`, `SPEED_CAMERA_FOV_GAIN`) | `ReplayCamera.swift`, `ReplayCameraController.swift` | `mirror_view` has no source. The lens follows the speed of the distance curve with no smoothing (ADR 0031). |
 | `crates/rowplay-viewmodel/src/replay/course.rs` | `renderer3d.ts` (`placeAvatar`, `SPORT_PROFILES`), `renderer3dAvatarKit.ts` | — | The RowErg's exported line and the velodrome's measuring line at a scale of 1; the SkiErg keeps the web's loop (30 m and 26 m) as a route with a scale of 0.19 and a lane offset of −4 m. |
 | `crates/rowplay-viewmodel/src/replay/route.rs` | — | — | rowplay-qt only (ADR 0030). |
 | `crates/rowplay-viewmodel/src/replay/velodrome.rs`, `qml/RowPlay/Replay/BikeCourse.qml`, `qml/RowPlay/Replay/velodrome-track.frag` | `renderer3d.ts` (`makeLaneGeometry`, `addBikeCourseDetails`) | — | The track is modelled in `assets/replay/authored/velodrome.blend` (ADR 0029); its geometry and markings follow the UCI sources, not the web. |

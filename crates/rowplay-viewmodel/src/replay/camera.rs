@@ -153,9 +153,14 @@ pub struct CameraInput {
     pub normal_x: f64,
     /// See `normal_x`.
     pub normal_z: f64,
-    /// Metres that the live athlete moved after the previous frame. A seek
-    /// gives a negative or very large value.
-    pub advanced: f64,
+    /// The speed of the live athlete in m/s, from the distance curve
+    /// (`ReplayState::position`).
+    pub speed: f64,
+    /// The replay seconds for each second of wall time.
+    pub playback_rate: f64,
+    /// `true` if the athlete moved after the previous frame. A paused scene
+    /// then had a seek.
+    pub moved: bool,
     /// Seconds after the previous frame.
     pub dt: f64,
     /// `true` during playback.
@@ -188,8 +193,6 @@ pub struct CameraState {
     pub aim: DVec3,
     /// Vertical field of view in degrees.
     pub fov: f64,
-    /// Smoothed live speed in m/s.
-    pub smoothed_speed: f64,
     /// `true` after the first frame.
     pub initialised: bool,
     /// The last layout mode. A change makes the camera snap.
@@ -208,7 +211,6 @@ impl CameraState {
             position: DVec3::ZERO,
             aim: DVec3::ZERO,
             fov: base_fov(sport),
-            smoothed_speed: 0.0,
             initialised: false,
             layout_mode: 0,
             framing_ghost: false,
@@ -242,37 +244,20 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
         u8::from(narrow) | (u8::from(input.reduce_motion) << 1) | (u8::from(ghost.is_some()) << 2);
     let layout_changed = layout_mode != prev.layout_mode;
     let dt = if input.dt.is_finite() { input.dt } else { 0.0 };
-    let advanced = if input.advanced.is_finite() {
-        input.advanced
+    let speed = if input.speed.is_finite() {
+        input.speed.max(0.0)
     } else {
         0.0
     };
 
-    // The field of view increases with the speed. The estimate ignores a
-    // jump as large as a seek. Reduced motion keeps the base FOV.
-    let mut smoothed = prev.smoothed_speed;
-    let mut fov = prev.fov;
-    let mut lens = base;
-    let mut blend = 1.0;
-    if input.reduce_motion {
-        smoothed = 0.0;
-        fov = base;
+    // The field of view increases with the speed of the athlete. The speed
+    // has no jump, thus the lens has no smoothing of its own and a seek
+    // gives the same lens as playback. Reduced motion keeps the base FOV.
+    let lens = if input.reduce_motion {
+        base
     } else {
-        if dt > 0.0 && advanced >= 0.0 && advanced < dt * 120.0 {
-            let inst = if advanced > 0.0 {
-                (advanced / dt).min(40.0)
-            } else {
-                0.0
-            };
-            smoothed += (inst - smoothed) * damp_factor(3.0, dt);
-        }
-        lens = base + ((smoothed - 3.0) / 6.0).clamp(0.0, 1.0) * SPEED_CAMERA_FOV_GAIN;
-        // A paused scene snaps the position on a change of layout, and the lens with it.
-        if prev.initialised && (input.playing || !layout_changed) {
-            blend = damp_factor(2.5, dt);
-        }
-        fov += (lens - fov) * blend;
-    }
+        base + ((speed - 3.0) / 6.0).clamp(0.0, 1.0) * SPEED_CAMERA_FOV_GAIN
+    };
 
     // A narrow stage and a ghost move the camera back. With a ghost, the
     // focus is the midpoint of the pair.
@@ -322,7 +307,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     // `COMPARISON_FILL` of the horizontal half-tangent. This is correct up
     // to the largest chord of the SkiErg loop. On the velodrome and on the
     // water the gate above holds the gap along the course to the release
-    // gap. The distance is that of the lens at the end of its change.
+    // gap.
     let vertical_half_fov = lens.to_radians() * 0.5;
     let horizontal_half_fov = (vertical_half_fov.tan() * input.aspect.max(0.01)).atan();
     let comparison_margin = if rower {
@@ -355,7 +340,6 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     let (back, lens) = if back > room {
         let half = (comparison_span * 0.5 + comparison_margin) / (room * COMPARISON_FILL);
         let open = 2.0 * (half / input.aspect.max(0.01)).atan().to_degrees();
-        fov += (open.max(lens) - lens) * blend;
         (room, open.max(lens))
     } else {
         (back, lens)
@@ -397,8 +381,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     let mut next = CameraState {
         position: prev.position,
         aim: prev.aim,
-        fov,
-        smoothed_speed: smoothed,
+        fov: lens,
         initialised: true,
         layout_mode,
         framing_ghost: ghost.is_some(),
@@ -410,7 +393,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     } else if input.playing {
         // The aim rate is lower than the position rate, so that the curve
         // of the course does not snap the horizon.
-        let speed_follow = (smoothed * 0.55).min(18.0);
+        let speed_follow = (speed * input.playback_rate.max(0.0) * 0.55).min(18.0);
         let position_rate = 8.0 + speed_follow;
         let aim_rate = 6.0 + speed_follow * 0.65;
         let fp = damp_factor(position_rate, dt);
@@ -419,14 +402,12 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
             next.position[i] = prev.position[i] + (chase[i] - prev.position[i]) * fp;
             next.aim[i] = prev.aim[i] + (look_at[i] - prev.aim[i]) * fa;
         }
-    } else if advanced != 0.0 || layout_changed || prev.position.distance_squared(chase) > 9.0 {
+    } else if input.moved || layout_changed || prev.position.distance_squared(chase) > 9.0 {
         // A paused scene renders on demand. Snap only when the target jumps
         // (seek, workout change). The small lag from the pause stays, which
-        // prevents a visible jump. The lens snaps too: the fit above is that
-        // of `lens`.
+        // prevents a visible jump.
         next.position = chase;
         next.aim = look_at;
-        next.fov = lens;
     } else if prev.aim.distance_squared(look_at) > 1.0 {
         next.aim = look_at;
     }
@@ -438,9 +419,6 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
     }
     for value in [&mut next.position, &mut next.aim] {
         *value = DVec3::select(value.is_finite_mask(), *value, DVec3::ZERO);
-    }
-    if !next.fov.is_finite() {
-        next.fov = base;
     }
     next
 }
@@ -590,7 +568,7 @@ mod tests {
     use super::*;
     use glam::{DMat4, DVec4};
 
-    fn input(playing: bool, dt: f64, advanced: f64) -> CameraInput {
+    fn input(playing: bool, dt: f64, speed: f64) -> CameraInput {
         CameraInput {
             focus_x: 0.0,
             focus_z: 30.0,
@@ -598,7 +576,9 @@ mod tests {
             tangent_z: 0.0,
             normal_x: 0.0,
             normal_z: 1.0,
-            advanced,
+            speed,
+            playback_rate: 1.0,
+            moved: false,
             dt,
             playing,
             aspect: 1.5,
@@ -657,7 +637,8 @@ mod tests {
         let course = super::super::course::Course::for_sport(Sport::Rower);
         let live = course.place(1000.0, super::super::course::Lane::Live);
         let ghost = course.place(1000.0, super::super::course::Lane::Ghost);
-        let mut pair = input(false, 0.0, 20.0);
+        let mut pair = input(false, 0.0, 0.0);
+        pair.moved = true;
         pair.focus_x = live.x;
         pair.focus_z = live.z;
         pair.tangent_x = live.tx;
@@ -696,7 +677,7 @@ mod tests {
         let mut playing = pair;
         playing.playing = true;
         playing.dt = 0.016;
-        playing.advanced = 0.016;
+        playing.speed = 1.0;
         playing.aspect = 1.5;
         let changing = chase(Sport::Rower, playing, state);
         assert_eq!(changing.fov, 20.0);
@@ -716,16 +697,14 @@ mod tests {
             CameraState::new(Sport::Bike),
         );
         // The focus moves 2 m ahead and the camera follows exponentially.
-        let mut moved = input(true, 0.1, 0.5);
+        let mut moved = input(true, 0.1, 5.0);
         moved.focus_x = 2.0;
         // The BikeErg lateral is across the direction of travel (+x), thus
         // it adds nothing on x.
         let target_x = 2.0 - rig(Sport::Bike).back;
         let before = state.position[0];
         state = chase(Sport::Bike, moved, state);
-        let smoothed = 5.0 * damp_factor(3.0, 0.1);
-        let expected =
-            before + (target_x - before) * damp_factor(8.0 + (smoothed * 0.55).min(18.0), 0.1);
+        let expected = before + (target_x - before) * damp_factor(8.0 + 5.0 * 0.55, 0.1);
         assert!(
             (state.position[0] - expected).abs() < 1e-9,
             "{} vs {expected}",
@@ -741,26 +720,38 @@ mod tests {
         assert!(aim_progress < position_progress);
     }
 
+    /// The lens is 2 degrees wider at 9 m/s than at 3 m/s, and it is a
+    /// function of the speed alone: the frames before do not change it.
     #[test]
     fn the_lens_breathes_with_speed_and_stays_flat_under_reduced_motion() {
-        let mut state = chase(
-            Sport::Rower,
-            input(true, 0.016, 0.0),
-            CameraState::new(Sport::Rower),
-        );
-        for _ in 0..600 {
-            state = chase(Sport::Rower, input(true, 0.016, 0.016 * 6.0), state);
+        let fresh = CameraState::new(Sport::Rower);
+        for (speed, fov) in [
+            (0.0, 20.0),
+            (3.0, 20.0),
+            (6.0, 21.0),
+            (9.0, 22.0),
+            (20.0, 22.0),
+        ] {
+            let first = chase(Sport::Rower, input(true, 0.016, speed), fresh);
+            assert!((first.fov - fov).abs() < 1e-12, "{speed}: {}", first.fov);
+            let mut state = chase(Sport::Rower, input(true, 0.016, 1.0), fresh);
+            for _ in 0..50 {
+                state = chase(Sport::Rower, input(true, 0.016, 8.0), state);
+            }
+            state = chase(Sport::Rower, input(true, 0.016, speed), state);
+            assert_eq!(state.fov, first.fov);
         }
-        assert!(state.smoothed_speed > 5.9 && state.smoothed_speed <= 6.0);
-        assert!(state.fov > 20.9 && state.fov <= 22.0, "{}", state.fov);
-        let mut reduced = input(true, 0.016, 0.1);
+        let mut reduced = input(true, 0.016, 6.0);
         reduced.reduce_motion = true;
-        let state = chase(Sport::Rower, reduced, state);
+        let state = chase(Sport::Rower, reduced, fresh);
         assert_eq!(state.fov, 20.0);
-        assert_eq!(state.smoothed_speed, 0.0);
         let solo = rig(Sport::Rower);
         assert!((state.position[0] + solo.back + 0.8).abs() < 1e-9);
         assert!((state.position[1] - (solo.height + 0.7)).abs() < 1e-9);
+        assert_eq!(
+            chase(Sport::Rower, input(true, 0.016, f64::NAN), fresh).fov,
+            20.0
+        );
     }
 
     #[test]
@@ -781,17 +772,16 @@ mod tests {
         // Pause without movement: no snap.
         let mut paused = ahead;
         paused.playing = false;
-        paused.advanced = 0.0;
         let held = chase(Sport::Skierg, paused, state);
         assert_eq!(held.position, lagging);
         // Pause after a seek: snap to the rig.
-        paused.advanced = 250.0;
+        paused.moved = true;
         paused.focus_x = 12.0;
         let snapped = chase(Sport::Skierg, paused, held);
         assert!((snapped.position[0] - rig_x(12.0)).abs() < 1e-9);
         // A difference of more than 3 m also snaps.
         let mut far = paused;
-        far.advanced = 0.0;
+        far.moved = false;
         far.focus_x = 40.0;
         let snapped_far = chase(Sport::Skierg, far, snapped);
         assert!((snapped_far.position[0] - rig_x(40.0)).abs() < 1e-9);
@@ -811,7 +801,6 @@ mod tests {
             "const speedFollow = Math.min(18, this.smoothedSpeed * 0.55);",
             "const positionRate = 8 + speedFollow;",
             "const aimRate = 6 + speedFollow * 0.65;",
-            "this.smoothedSpeed += (inst - this.smoothedSpeed) * dampFactor(3, dt);",
             "this.camera.position.distanceToSquared(this.chase) > 9",
             "this.cameraAim.distanceToSquared(this.lookAt) > 1",
             "const narrow = this.camera.aspect < 1.25;",
@@ -1185,7 +1174,7 @@ mod tests {
         for _ in 0..600 {
             let live = course.place(metres, Lane::Live);
             let ghost = course.place(metres, Lane::Ghost);
-            let mut pair = input(true, 1.0 / 60.0, 5.0 / 60.0);
+            let mut pair = input(true, 1.0 / 60.0, 5.0);
             pair.aspect = 0.45;
             pair.focus_x = live.x;
             pair.focus_z = live.z;
