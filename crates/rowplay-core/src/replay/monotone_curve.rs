@@ -150,6 +150,53 @@ impl MonotoneCurve {
         }
     }
 
+    /// Returns the rate at which the slope changes at `at`: an acceleration
+    /// for a distance over time. It is 0 outside the samples. At a sample it
+    /// is that of the interval after it, because the curve has a continuous
+    /// slope and not a continuous second derivative.
+    #[must_use]
+    pub fn curvature(&self, at: f64) -> f64 {
+        let next = self.knots.partition_point(|knot| knot.at <= at);
+        let (Some(lower), Some(upper)) =
+            (self.knots.get(next.wrapping_sub(1)), self.knots.get(next))
+        else {
+            return 0.0;
+        };
+        let span = upper.at - lower.at;
+        let u = (at - lower.at) / span;
+        let chord = (upper.value - lower.value) / span;
+        let (from, to) = (lower.slope - chord, upper.slope - chord);
+        (from * (6.0 * u - 4.0) + to * (6.0 * u - 2.0)) / span
+    }
+
+    /// Returns the first position at which the curve has `value`, or `None`
+    /// for a value that the curve does not reach. The curve does not
+    /// decrease, thus the position is between two samples, and 60 halvings
+    /// of that interval find it.
+    #[must_use]
+    pub fn position_of(&self, value: f64) -> Option<f64> {
+        let (first, last) = (self.knots.first()?, self.knots.last()?);
+        if value.is_nan() || value < first.value || value > last.value {
+            return None;
+        }
+        let upper = self.knots.partition_point(|knot| knot.value < value);
+        // The value of a sample is at that sample: where the curve comes to
+        // it with no slope, the halving would stop some nanoseconds before.
+        if upper == 0 || self.knots[upper].value == value {
+            return Some(self.knots[upper].at);
+        }
+        let (mut low, mut high) = (self.knots[upper - 1].at, self.knots[upper].at);
+        for _ in 0..60 {
+            let middle = f64::midpoint(low, high);
+            if self.at(middle).value < value {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        Some(high)
+    }
+
     /// Returns the positions and the values of the samples that the curve
     /// goes through.
     pub fn samples(&self) -> impl ExactSizeIterator<Item = (f64, f64)> + '_ {
@@ -250,6 +297,33 @@ mod tests {
         assert_eq!(two.at(4.0).slope, 5.0);
         assert_eq!(two.at(5.0).slope, 0.0);
         assert_eq!(two.at(f64::NAN).value, 7.0);
+    }
+
+    #[test]
+    fn a_value_has_its_first_position() {
+        let curve = MonotoneCurve::new([(0.0, 0.0), (2.0, 10.0), (5.0, 10.0), (6.0, 30.0)]);
+        for at in [0.0, 0.3, 1.0, 1.999, 5.5, 6.0] {
+            let found = curve.position_of(curve.at(at).value).expect("a position");
+            assert!((found - at).abs() < 1e-9, "{at}: {found}");
+        }
+        // The curve is level from 2 to 5: the first position is 2.
+        assert!((curve.position_of(10.0).expect("level") - 2.0).abs() < 1e-12);
+        assert_eq!(curve.position_of(-0.1), None);
+        assert_eq!(curve.position_of(30.1), None);
+        assert_eq!(curve.position_of(f64::NAN), None);
+        assert_eq!(MonotoneCurve::default().position_of(0.0), None);
+    }
+
+    #[test]
+    fn the_curvature_is_the_change_of_the_slope() {
+        let curve = MonotoneCurve::new([(0.0, 0.0), (2.0, 10.0), (5.0, 25.0), (6.0, 40.0)]);
+        for at in [0.4, 1.0, 1.7, 2.5, 4.0, 5.2, 5.9] {
+            let step = 1e-5;
+            let measured = (curve.at(at + step).slope - curve.at(at - step).slope) / (2.0 * step);
+            assert!((curve.curvature(at) - measured).abs() < 1e-6, "{at}");
+        }
+        assert_eq!(curve.curvature(-1.0), 0.0);
+        assert_eq!(curve.curvature(7.0), 0.0);
     }
 
     proptest! {

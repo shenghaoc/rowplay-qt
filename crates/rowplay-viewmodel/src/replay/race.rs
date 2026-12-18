@@ -11,14 +11,17 @@
 //! race sport. The race also keeps the rival on the clock of the player.
 //! Thus it gives no mutable playback: only the race controls the transport.
 
+use noise::Perlin;
 use rowplay_core::models::{Sport, WorkoutDetail};
 use rowplay_core::replay::engine::ReplayState;
+use rowplay_core::replay::monotone_curve::CurvePoint;
 use rowplay_core::replay::race_gap::ghost_elapsed_at;
 use rowplay_core::replay::stroke_model::{
     StrokePose, StrokeTimeline, build_stroke_timeline, stroke_pose_at,
 };
+use rowplay_core::replay::surge::Surge;
 
-use super::course::Course;
+use super::course::{AccentCues, Accents, Course, Lane, accents, roll_noise};
 
 /// The playback of one participant: its replay state and the stroke timeline
 /// that gives its pose. Only a [`Race`] builds a playback.
@@ -26,17 +29,25 @@ use super::course::Course;
 pub struct Playback {
     state: ReplayState,
     timeline: StrokeTimeline,
+    surge: Option<Surge>,
+    roll: Perlin,
 }
 
 impl Playback {
     fn new(workout: &WorkoutDetail) -> Self {
+        let state = ReplayState::new(workout.strokes.clone());
+        let timeline = build_stroke_timeline(
+            &workout.strokes,
+            workout.workout.sport,
+            workout.workout.has_stroke_data,
+        );
+        let id = workout.id();
         Playback {
-            state: ReplayState::new(workout.strokes.clone()),
-            timeline: build_stroke_timeline(
-                &workout.strokes,
-                workout.workout.sport,
-                workout.workout.has_stroke_data,
-            ),
+            surge: Surge::new(&timeline, &state),
+            // The low bits of the identifier, with the high bits mixed in.
+            roll: Perlin::new((id ^ (id >> 32)) as u32),
+            state,
+            timeline,
         }
     }
 
@@ -51,6 +62,41 @@ impl Playback {
     #[must_use]
     pub fn stroke_pose(&self) -> StrokePose {
         stroke_pose_at(&self.timeline, self.state.logged_time())
+    }
+
+    /// Returns the displacement from the mean distance (m) and its speed
+    /// (m/s) at the playback time. The position is the sum of
+    /// [`ReplayState::position`] and this.
+    #[must_use]
+    pub fn surge(&self) -> CurvePoint {
+        self.surge
+            .as_ref()
+            .map_or_else(CurvePoint::default, |surge| {
+                surge.at(self.state.logged_time())
+            })
+    }
+
+    /// Returns the accents of the rig at the playback time. `cues` are those
+    /// of the pose.
+    #[must_use]
+    pub fn accents(
+        &self,
+        cues: AccentCues,
+        course: &Course,
+        lane: Lane,
+        reduce_motion: bool,
+    ) -> Accents {
+        // The surge has the scale of the course, as the mean distance. With a
+        // larger one, the boat goes back on the course in each stroke.
+        let scale = course.lane_scale(self.state.position().value, lane);
+        let strokes = self.timeline.phase.at(self.state.logged_time()).value;
+        accents(
+            course.sport(),
+            cues,
+            self.surge().value * scale,
+            roll_noise(&self.roll, strokes),
+            reduce_motion,
+        )
     }
 
     /// Returns the stroke timeline that gives the pose.
@@ -208,6 +254,7 @@ impl Race {
 mod tests {
     use rowplay_core::demo::demo_details;
     use rowplay_core::replay::engine::sample_at;
+    use rowplay_core::replay::motion_graph::sample_motion_graph;
 
     use super::*;
 
@@ -395,6 +442,30 @@ mod tests {
         }
         println!("scene to figures: {largest:.3} m, and {at_the_end:.3} m at the last row");
         assert!(largest < 0.5, "{largest}");
+    }
+
+    /// Playback to a time and a seek to it give the same scene.
+    #[test]
+    fn a_seek_gives_the_frame_of_the_playback() {
+        for id in [1001, 1003, 1004] {
+            let scene = |race: &Race| {
+                let player = race.player();
+                let pose = player.stroke_pose();
+                let cues = AccentCues::from_graph(&sample_motion_graph(race.sport(), &pose));
+                let accents = player.accents(cues, race.course(), Lane::Live, false);
+                (player.state().position(), pose, player.surge(), accents)
+            };
+            let mut played = Race::new(&demo(id));
+            let mut sought = Race::new(&demo(id));
+            played.play();
+            for step in 1..=3_000 {
+                played.tick(f64::from(step % 7 + 1) * 0.004);
+                if step % 50 == 0 {
+                    sought.seek(played.player().state().time());
+                    assert_eq!(scene(&played), scene(&sought), "{id} {step}");
+                }
+            }
+        }
     }
 
     /// The catch of each stroke is on its logged sample, for the player and

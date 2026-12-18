@@ -44,7 +44,7 @@ pub const CAMERA_FOV: usize = 15;
 
 /// The course block: the x and z of the rig root on the loop and its yaw as
 /// a quaternion `x, y, z, w`. Then the profile accents: bob (m), surge (m)
-/// and the roll as a quaternion.
+/// and the roll with the pitch as a quaternion.
 pub const COURSE_X: usize = 16;
 /// See [`COURSE_X`].
 pub const COURSE_Z: usize = 17;

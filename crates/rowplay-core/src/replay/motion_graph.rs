@@ -11,10 +11,6 @@ const TAU: f64 = std::f64::consts::TAU;
 /// The tolerance at a curve landmark, for phase round-off.
 const CURVE_BOUNDARY_EPSILON: f64 = 1e-12;
 
-/// The pole-off of the SkiErg, as a cycle fraction. The surge accent changes
-/// direction there.
-pub(crate) const SKI_POLE_OFF_CYCLE: f64 = 0.29;
-
 /// One scalar channel at one time in a cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct MotionChannel {
@@ -55,7 +51,8 @@ pub struct MotionTiming {
     pub seconds_per_cycle: f64,
     /// In rad/s.
     pub phase_velocity: f64,
-    /// In rad/s². Always 0.
+    /// In rad/s². It is 0 for a pose with no clock
+    /// ([`StrokePose::clock`]).
     pub phase_acceleration: f64,
     /// The clamped drive fraction of a row or ski cycle.
     pub drive_fraction: f64,
@@ -108,8 +105,6 @@ pub struct RowerContactChannels {
 /// The accents of the rower.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowerAccents {
-    /// A signed propulsion cue, approximately −1..1.
-    pub surge: MotionChannel,
     /// A signed rise cue, approximately −0.18..0.18.
     pub vertical: MotionChannel,
 }
@@ -130,8 +125,6 @@ pub struct RowerMotionGraph {
 /// The accents of the SkiErg.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SkierAccents {
-    /// 0..1. Forward from the plant to the pole-off, then back.
-    pub surge: MotionChannel,
     /// 0..1. The rebound in the recovery.
     pub rebound: MotionChannel,
 }
@@ -354,6 +347,13 @@ impl Segment {
 //   body when the trunk starts to swing. The blade stays low until they are
 //   clear of it ([`BLADE_EXIT`]).
 const LEGS_DRIVE: Segment = Segment::new(-0.0479, 0.7956, Speed::Edged(0.2503, 0.5998));
+
+/// The part of their drive travel that the legs have made at the part
+/// `part` of the drive, negative before the catch: 0 before
+/// their start, 1 at the finish.
+pub(crate) fn legs_drive(part: f64) -> f64 {
+    LEGS_DRIVE.ramp(part, 0.0, 1.0).value
+}
 const TRUNK_DRIVE: Segment = Segment::new(0.0, 0.93, Speed::Late(1.4974));
 const ARMS_DRIVE: Segment = Segment::new(0.18, 1.0, Speed::Late(1.6016));
 const LEGS_RETURN: Segment = Segment::new(0.1957, 1.0, Speed::Edged(0.6368, 0.2332));
@@ -575,12 +575,15 @@ fn cosine(cycle: f64, phase_offset: f64) -> Curve {
     sine(cycle, phase_offset + std::f64::consts::FRAC_PI_2)
 }
 
+/// The chain rule: the curve is a function of the cycle, and the cycle is
+/// a function of the time with the speed and the acceleration of `timing`.
 fn to_channel(sample: &Curve, timing: &MotionTiming) -> MotionChannel {
-    let cycles_per_second = 1.0 / timing.seconds_per_cycle;
+    let cycles_per_second = timing.phase_velocity / TAU;
     MotionChannel {
         value: sample.value,
         velocity: sample.d_cycle * cycles_per_second,
-        acceleration: sample.dd_cycle * cycles_per_second * cycles_per_second,
+        acceleration: sample.dd_cycle * cycles_per_second * cycles_per_second
+            + sample.d_cycle * timing.phase_acceleration / TAU,
     }
 }
 
@@ -610,8 +613,14 @@ fn timing_for(sport: Sport, pose: &StrokePose) -> MotionTiming {
         cycle,
         phase: cycle * TAU,
         seconds_per_cycle,
-        phase_velocity: TAU / seconds_per_cycle,
-        phase_acceleration: 0.0,
+        // The phase of a logged stroke has the speed of the replay clock.
+        // With no clock it has the one speed of the stroke duration.
+        phase_velocity: pose.clock.map_or(TAU / seconds_per_cycle, |clock| {
+            TAU * finite(clock.cycles_per_second, 0.0)
+        }),
+        phase_acceleration: pose
+            .clock
+            .map_or(0.0, |clock| TAU * finite(clock.cycles_per_second_rate, 0.0)),
         drive_fraction: drive_share,
         drive_progress: if in_drive { cycle / drive_share } else { 1.0 },
         recovery_progress: if in_drive {
@@ -638,6 +647,17 @@ fn blade_in_the_water(drive: f64) -> (f64, f64) {
         drive * BLADE_CENTRE_WET.0,
         drive + recovery * (BLADE_EXIT.0 + (BLADE_EXIT.1 - BLADE_EXIT.0) * (1.0 - BLADE_SURFACE)),
     )
+}
+
+/// Returns the part of the cycle at which the blade of `sport` is out of
+/// the water: the start of the feather on the RowErg, and the end of the
+/// drive for the other sports.
+pub(crate) fn blade_release(sport: Sport, drive: f64) -> f64 {
+    if sport == Sport::Rower {
+        blade_in_the_water(drive).1
+    } else {
+        drive
+    }
 }
 
 fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
@@ -683,15 +703,35 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
     // the centre of the blade leaves the water, and the blade is square at
     // the catch. At a very high rate it keeps one half of the time out of
     // the water.
-    let (_, out_of_water) = blade_in_the_water(drive);
-    let longest = (1.0 - out_of_water) * 0.5;
-    let blade_feather = pulse(
-        cycle,
-        out_of_water,
-        out_of_water + (FEATHERING_SECONDS / timing.seconds_per_cycle).min(longest),
-        1.0 - (SQUARING_SECONDS / timing.seconds_per_cycle).min(longest),
-        1.0,
-    );
+    // On the replay clock the two times are elapsed seconds, and the
+    // derivatives of the ramps are derivatives by the time.
+    let blade_feather = if let Some(clock) = pose.clock {
+        let in_the_air = clock.since_release + clock.to_catch;
+        let longest = in_the_air.max(0.0) * 0.5;
+        let turn = pulse(
+            clock.since_release,
+            0.0,
+            FEATHERING_SECONDS.min(longest),
+            in_the_air - SQUARING_SECONDS.min(longest),
+            in_the_air,
+        );
+        MotionChannel {
+            value: turn.value,
+            velocity: turn.d_cycle,
+            acceleration: turn.dd_cycle,
+        }
+    } else {
+        let (_, out_of_water) = blade_in_the_water(drive);
+        let longest = (1.0 - out_of_water) * 0.5;
+        let turn = pulse(
+            cycle,
+            out_of_water,
+            out_of_water + (FEATHERING_SECONDS / timing.seconds_per_cycle).min(longest),
+            1.0 - (SQUARING_SECONDS / timing.seconds_per_cycle).min(longest),
+            1.0,
+        );
+        to_channel(&turn, timing)
+    };
     let foot_pressure = pulse(
         cycle,
         drive * 0.02,
@@ -726,29 +766,21 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
             foot_pressure: to_channel(&foot_pressure, timing),
             handle_grip: to_channel(&constant(1.0), timing),
             blade_water: to_channel(&blade_water, timing),
-            blade_feather: to_channel(&blade_feather, timing),
+            blade_feather,
             oarlock_load: to_channel(&oarlock_load, timing),
         },
         accents: RowerAccents {
-            surge: to_channel(&scale(&centered(&handle), effort), timing),
             vertical: to_channel(&scale(&vertical, effort), timing),
         },
     }
 }
 
-fn sample_skier(timing: &MotionTiming, pose: &StrokePose) -> SkierMotionGraph {
+fn sample_skier(timing: &MotionTiming) -> SkierMotionGraph {
     let cycle = timing.cycle;
-    // Forward to the pole-off, then back.
-    let pole_sweep = add2(
-        &edged_ramp(cycle, 0.0, SKI_POLE_OFF_CYCLE, 0.15, 0.15),
-        &scale(&quintic_ramp(cycle, SKI_POLE_OFF_CYCLE, 1.0), -1.0),
-    );
     let rebound = bump(cycle, 0.32, 0.9);
-    let effort = intensity_scale(pose);
     SkierMotionGraph {
         timing: *timing,
         accents: SkierAccents {
-            surge: to_channel(&scale(&pole_sweep, effort), timing),
             rebound: to_channel(&rebound, timing),
         },
     }
@@ -829,7 +861,7 @@ fn sample_bike(timing: &MotionTiming) -> BikeMotionGraph {
 pub fn sample_motion_graph(sport: Sport, pose: &StrokePose) -> ReplayMotionGraph {
     let timing = timing_for(sport, pose);
     match sport {
-        Sport::Skierg => ReplayMotionGraph::Skierg(sample_skier(&timing, pose)),
+        Sport::Skierg => ReplayMotionGraph::Skierg(sample_skier(&timing)),
         Sport::Bike => ReplayMotionGraph::Bike(sample_bike(&timing)),
         Sport::Rower => ReplayMotionGraph::Rower(sample_rower(&timing, pose)),
     }
@@ -843,7 +875,7 @@ pub(crate) fn sample_rower_motion_graph(pose: &StrokePose) -> RowerMotionGraph {
 /// Samples the SkiErg graph.
 #[cfg(test)]
 fn sample_skier_motion_graph(pose: &StrokePose) -> SkierMotionGraph {
-    sample_skier(&timing_for(Sport::Skierg, pose), pose)
+    sample_skier(&timing_for(Sport::Skierg, pose))
 }
 
 #[must_use]
@@ -857,6 +889,7 @@ mod tests {
 
     fn pose(sport: Sport, cycle: f64, intensity: f64) -> StrokePose {
         StrokePose {
+            clock: None,
             index: 0,
             phase: cycle * TAU,
             warped_phase: cycle * TAU,
@@ -1112,14 +1145,11 @@ mod tests {
 
     /// The rebound starts at 0.32 of the cycle, thus it is 0 in the push.
     #[test]
-    fn skier_surges_through_the_push_and_rebounds_in_the_recovery() {
+    fn skier_rebounds_in_the_recovery() {
         let push = sample_skier_motion_graph(&pose(Sport::Skierg, 0.2, 0.5));
         let recovery = sample_skier_motion_graph(&pose(Sport::Skierg, 0.7, 0.5));
-        assert!(push.accents.surge.value > recovery.accents.surge.value);
         assert!(push.accents.rebound.value.abs() < 1e-12);
         assert!(recovery.accents.rebound.value > 0.0);
-        let hard = sample_skier_motion_graph(&pose(Sport::Skierg, 0.2, 1.0));
-        assert!(hard.accents.surge.value > push.accents.surge.value);
     }
 
     #[test]
@@ -1144,7 +1174,7 @@ mod tests {
     fn intensity_only_scales_accents() {
         let low = sample_rower_motion_graph(&pose(Sport::Rower, 0.3, 0.0));
         let high = sample_rower_motion_graph(&pose(Sport::Rower, 0.3, 1.0));
-        assert!(high.accents.surge.value > low.accents.surge.value);
+        assert!(high.accents.vertical.value.abs() > low.accents.vertical.value.abs());
         assert_eq!(low.body.seat_travel, high.body.seat_travel);
         assert_eq!(low.contacts.blade_water, high.contacts.blade_water);
     }
@@ -1160,7 +1190,7 @@ mod tests {
                     (b.body.handle_travel, a.body.handle_travel)
                 }
                 (ReplayMotionGraph::Skierg(b), ReplayMotionGraph::Skierg(a)) => {
-                    (b.accents.surge, a.accents.surge)
+                    (b.accents.rebound, a.accents.rebound)
                 }
                 (ReplayMotionGraph::Bike(b), ReplayMotionGraph::Bike(a)) => {
                     (b.body.torso_sway, a.body.torso_sway)
@@ -1176,10 +1206,5 @@ mod tests {
                 "{sport:?}: velocity seam {b:?} {a:?}"
             );
         }
-    }
-
-    #[test]
-    fn the_ski_accent_landmark_is_stable() {
-        assert_eq!(SKI_POLE_OFF_CYCLE, 0.29);
     }
 }

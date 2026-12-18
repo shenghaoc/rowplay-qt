@@ -2376,8 +2376,10 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         );
         // Each wake starts at the stern of its hull: on the centre line,
         // `row_equipment::HULL_STERN` astern of the rig origin, 0.02 m above the
-        // water plus the bob of the hull, which stays below 0.02 m. Where Qt
+        // water plus the bob of the hull, which stays below 0.02 m. The pitch
+        // puts the bow down by 0.4° at most, which lifts the stern. Where Qt
         // Quick 3D does not draw, the hull has no bounds.
+        let highest = 0.045 + HULL_STERN * 0.4_f64.to_radians().sin();
         let at_in = |line: &str, key: &str| -> [f64; 3] {
             line.split(", ")
                 .find_map(|part| part.strip_prefix(key))
@@ -2398,9 +2400,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         for key in sterns {
             let [x, y, z] = at_in(&walk, key);
             assert!(
-                x.abs() < 0.01 && (z - HULL_STERN).abs() < 0.01 && y > 0.0 && y <= 0.045,
+                x.abs() < 0.01 && (z - HULL_STERN).abs() < 0.01 && y > 0.0 && y <= highest,
                 "the {key}{x},{y},{z} is not on the hull's stern ({HULL_STERN} m astern, \
-                 on the centre line, 0.02 m over the water plus the bob): {walk:?}"
+                 on the centre line, 0.02 m over the water plus the bob and the pitch): {walk:?}"
             );
         }
         // The walk pauses in the middle of the drive with the mist on. The two
