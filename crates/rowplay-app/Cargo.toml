@@ -67,7 +67,7 @@ strum.workspace = true
 # the crate. `cfg(false)` makes it only a limit on the resolver (Cargo's
 # `unused_dependencies` lint).
 [target.'cfg(false)'.build-dependencies]
-cxx-gen = "=0.7.198"
+cxx-gen = "=0.7.206"
 
 # The QML component tests: `main` is rowplay-quicktest's, which runs each
 # tests/quick/tst_*.qml file on the main thread of its own process.
