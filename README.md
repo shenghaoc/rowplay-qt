@@ -244,8 +244,8 @@ crates/rowplay-platform/   services with mocks: token store, cache, Concept2 cli
 crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options, screen view models
 crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
-crates/rowplay-quicktest/  Qt Quick Test for the QML component tests (development only)
-crates/xtask/              cargo xtask: assets, hero-fit, qmltypes
+crates/rowplay-quicktest/  Qt Quick Test and the qmltypes reader, for the tests of the app (development only)
+crates/xtask/              cargo xtask: assets, hero-fit
 qml/                       QML modules and rowplay.qrc
 assets/                    vendored .glb files, textures and icons (ASSET_PROVENANCE.md)
 packaging/                 macOS Info.plist, Linux .desktop and AppStream, Windows Inno Setup script

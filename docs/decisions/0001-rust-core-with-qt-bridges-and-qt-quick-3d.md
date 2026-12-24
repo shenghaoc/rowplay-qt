@@ -19,16 +19,23 @@ and rowplay-studio show that the domain logic fits a typed core.
   compact properties. Rust does the mathematics of each frame.
 - Qt Quick 3D renders the replay. Qt Graphs renders the charts. Qt 6.12 is
   the baseline.
-- The repository contains no C++, with one test-only exception:
-  `crates/rowplay-quicktest/src/quick_test.h` has one function that calls
-  `quick_test_main` of Qt. The bridge cannot give that function its
-  `char **argv`
-  ([qt-bridges-notes.md](../qt-bridges-notes.md), "No Qt Quick Test entry
-  point"). The function is header-only, with no `.cpp` file, no moc and no
-  `QObject`. `cxx-qt-build` builds it. The application does not link it:
-  only the dev-dependencies of `rowplay-app` name the crate. The crate has
-  its own lint table without
-  `unsafe_code = "forbid"`, because the CXX bridge declares the function in
+- The repository contains no C++, with one test-only exception, the crate
+  `rowplay-quicktest`. Each of its two headers gives Rust one function:
+  - `src/quick_test.h` calls `quick_test_main` of Qt. The bridge cannot give
+    that function its `char **argv`
+    ([qt-bridges-notes.md](../qt-bridges-notes.md), "No Qt Quick Test entry
+    point").
+  - `src/qmltypes.h` writes `qml/RowPlay/backend.qmltypes` from the
+    `QMetaObject` of each registered singleton
+    ([qt-bridges-notes.md](../qt-bridges-notes.md), "An unregistered
+    property reads as `undefined`"). The bridge gives Rust no access to a
+    `QMetaObject`. Only the private header of `QQmlMetaType` lists the
+    registered types, thus a new version of Qt can change it.
+- This C++ is header-only, with no `.cpp` file, no moc and no `QObject`.
+  `cxx-qt-build` builds it. The application does not link it: only the
+  dev-dependencies of `rowplay-app` name the crate. The crate has its own lint
+  table without
+  `unsafe_code = "forbid"`, because the CXX bridge declares the functions in
   an `unsafe extern` block.
 - If a different feature must have a Qt API that only C++ can use, stop and
   write an ADR that gives the options.

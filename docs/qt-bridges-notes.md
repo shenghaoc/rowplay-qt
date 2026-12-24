@@ -84,12 +84,13 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
 - Problem: qtbridge writes no `.qmltypes` file. Thus `qmllint` and `qmlls`
   cannot see Rust types. A property that QML reads but that has no
   `qproperty!` gives `undefined`, with no error and no warning.
-- Workaround: `cargo xtask qmltypes` writes `qml/RowPlay/backend.qmltypes`
-  from the Rust sources (`syn`), and the `typeinfo` line of
-  `qml/RowPlay/qmldir` names it. qmllint then knows each member of each
-  singleton (`just qmllint`). A test of `xtask` fails if the
-  file is not the output of the sources. The file gives each property as
-  read-only, although a `Notify` property has a WRITE accessor (above):
+- Workaround: `just qmltypes` writes `qml/RowPlay/backend.qmltypes`, and the
+  `typeinfo` line of `qml/RowPlay/qmldir` names it. The text comes from the
+  `QMetaObject` that qtbridge builds for each registered singleton
+  (`rowplay_quicktest::qmltypes`). qmllint then knows each member of each
+  singleton (`just qmllint`). The `qmltypes` test of `rowplay-app` fails if
+  the file is not current. The file gives each property as read-only,
+  although a `Notify` property has a WRITE accessor (above):
   qmllint then refuses a write from QML. The gate test also finds each
   `Singleton.member` reference in `qml/` for the names in `SINGLETONS`
   (`Library`, `Detail`, `Settings`, `Sync` and `Replay`) and passes the
@@ -99,12 +100,12 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
   `Live`; qmllint does.
 - Constraint: add each new Rust singleton to `SINGLETONS` in the test and
   to the registry object of `checkGateMembers`, and run
-  `cargo xtask qmltypes` after a change to a singleton. The task maps the
-  Rust types of qtbridge to Qt types. A scalar type has its Qt type, for
-  example `bool`, `i32` (`int`), `i64` (`qlonglong`), `f64` (`double`) and
-  `String` (`QString`). `Vec<String>` is `QStringList`, and each other
-  `Vec<T>` is `QVariantList`. Each other type is `QVariant`.
-- Code: `crates/xtask/src/qmltypes.rs`,
+  `just qmltypes` after a change to a singleton. The `QMetaObject` has no
+  names of slot parameters and no source file, thus the file has neither.
+  The file gives a `serde_json::Value` as `QVariant`: its metatype is
+  `QJsonValue`, for which qmllint knows no members.
+- Code: `crates/rowplay-quicktest/src/qmltypes.h`,
+  `crates/rowplay-app/tests/qmltypes.rs`,
   `crates/rowplay-app/tests/qml_runtime_gate.rs`, `checkGateMembers` in
   `qml/RowPlay/GateHarness.qml`.
 

@@ -20,7 +20,7 @@ mod smoke;
 
 use std::process::ExitCode;
 
-use qtbridge::QApp;
+use qtbridge::{QApp, QmlElement};
 use rowplay_platform::logging::{self, StderrEcho};
 use rowplay_platform::paths;
 
@@ -96,6 +96,20 @@ fn install_panic_hook() {
     }));
 }
 
+/// Registers the `RowPlay` QML singletons, one time in a process: a second
+/// registration of a type is an error. [`run`], the QML tests and
+/// `tests/qmltypes.rs` call it, thus each one has the same types. QML makes
+/// the instance of a singleton at its first use.
+pub fn register_singletons() {
+    smoke::SmokeBackend::register();
+    backend::library::LibraryBackend::register();
+    backend::detail::DetailBackend::register();
+    backend::settings::SettingsBackend::register();
+    backend::sync::SyncBackend::register();
+    backend::live::LiveBackend::register();
+    backend::replay::ReplayBackend::register();
+}
+
 /// Starts the app and runs it to its end: the `main` of the `rowplay-app`
 /// binary.
 pub fn run() -> ExitCode {
@@ -130,15 +144,8 @@ pub fn run() -> ExitCode {
         "qrc:/qt/qml/RowPlay/Main.qml"
     };
 
-    app.register::<smoke::SmokeBackend>()
-        .register::<backend::library::LibraryBackend>()
-        .register::<backend::detail::DetailBackend>()
-        .register::<backend::settings::SettingsBackend>()
-        .register::<backend::sync::SyncBackend>()
-        .register::<backend::live::LiveBackend>()
-        .register::<backend::replay::ReplayBackend>()
-        .add_import_path("qrc:/qt/qml")
-        .load_qml_from_file(root);
+    register_singletons();
+    app.add_import_path("qrc:/qt/qml").load_qml_from_file(root);
     backend::trace::mark("app.qml-loaded", "");
     let code = app.run();
     logging::logger("app").info("rowplay-qt exited with status", &[&code]);
@@ -155,14 +162,13 @@ pub fn run() -> ExitCode {
 }
 
 /// Prepares this process for Qt Quick Test (`tests/quick.rs`): opens the
-/// services in memory, mounts the QML module and registers the singletons
-/// that the tested QML uses.
+/// services in memory, mounts the QML module and registers the singletons.
 ///
 /// `quick_test_main` loads each test file in its own QML engine, and the
 /// `RowPlay` QML files use the singletons by their type names. Thus the
-/// types must be registered before the call, as [`run`] registers them, and
-/// one time only: a second registration of a type is an error. Each test
-/// process calls this function one time.
+/// types must be registered before the call, and one time only
+/// ([`register_singletons`]). Each test process calls this function one
+/// time.
 ///
 /// # Panics
 ///
@@ -189,15 +195,9 @@ pub fn set_up_quick_test_with_cache_file(cache_file: &std::path::Path) {
 
 #[cfg(feature = "quick-test")]
 fn register_for_quick_test() {
-    use qtbridge::QmlElement;
-
     assert!(qtbridge::qresource::register_bytes(RESOURCES));
     assert!(qtbridge::qresource::register_bytes(I18N_RESOURCES));
-    <backend::settings::SettingsBackend as QmlElement>::register();
-    <backend::sync::SyncBackend as QmlElement>::register();
-    <backend::library::LibraryBackend as QmlElement>::register();
-    <backend::detail::DetailBackend as QmlElement>::register();
-    <backend::live::LiveBackend as QmlElement>::register();
+    register_singletons();
 }
 
 #[cfg(test)]
