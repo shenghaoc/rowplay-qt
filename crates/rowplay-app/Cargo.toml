@@ -42,6 +42,10 @@ rowplay-fixtures.workspace = true
 percent-encoding.workspace = true
 # The WHATWG URL parser splits the `file:` URLs that the runtime gate checks.
 url.workspace = true
+# tests/qmllint.rs: the JSON report of qmllint, and the import directory of
+# the generated QML module.
+serde.workspace = true
+tempfile.workspace = true
 # Qt Quick Test for the QML component tests (tests/quick.rs).
 rowplay-quicktest.workspace = true
 # The crate itself with `quick-test`: only test builds have the QML tests'

@@ -87,7 +87,7 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
 - Workaround: `cargo xtask qmltypes` writes `qml/RowPlay/backend.qmltypes`
   from the Rust sources (`syn`), and the `typeinfo` line of
   `qml/RowPlay/qmldir` names it. qmllint then knows each member of each
-  singleton (`cargo xtask qmllint`). A test of `xtask` fails if the
+  singleton (`just qmllint`). A test of `xtask` fails if the
   file is not the output of the sources. The file gives each property as
   read-only, although a `Notify` property has a WRITE accessor (above):
   qmllint then refuses a write from QML. The gate test also finds each
