@@ -72,6 +72,14 @@ test-xvfb *args:
 test-keyring:
     cargo test -p rowplay-platform
 
+# Download the pinned CC0 sources into .cache/cc0/ and compare each SHA-256.
+assets-fetch:
+    cargo run --quiet --locked -p rowplay-cc0 -- fetch
+
+# Make assets/replay/materials/ from the downloads; `--set snow005` makes one set.
+assets-materials *args:
+    cargo run --quiet --locked -p rowplay-cc0 -- materials {{ args }}
+
 # Blender: `BLENDER`, or the usual install location. The scripts refuse a
 # release other than 5.x. PowerShell runs a quoted path only with `&`.
 

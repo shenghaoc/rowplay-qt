@@ -10,7 +10,7 @@ numbers. The references were photographs of rowing venues, which are not in
 the repository. No building is a copy of a real one.
 
 ```text
-cargo xtask assets fetch
+just assets-fetch
 blender -b --factory-startup --python-exit-code 1 \
     --python tools/blender/rowing_venue_steps/model.py -- --look DIR
 just blender dressing

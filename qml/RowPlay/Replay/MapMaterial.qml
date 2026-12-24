@@ -32,7 +32,7 @@ CustomMaterial {
     property real detail: maps ? 1.0 : 0.0
     property real colorDetail: maps && colorMap ? 1.0 : 0.0
     // The mean of the colour map in linear light, which
-    // `cargo xtask assets materials` prints.
+    // `just assets-materials` prints.
     property vector3d colorMean: Qt.vector3d(1, 1, 1)
     // The mean of the occlusion map, which the same task prints.
     property real occlusionMean: 1.0

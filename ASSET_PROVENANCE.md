@@ -306,7 +306,7 @@ bytes of the pinned Git object of rowplay. The extraction records Dan Ulrich
 
 ## CC0 material maps
 
-`cargo xtask assets materials` makes the files in `assets/replay/materials/`
+`just assets-materials` makes the files in `assets/replay/materials/`
 from the downloads that `assets/cc0-sources.json` pins (ADR 0028). The
 sources are not in the repository. Each map keeps the CC0-1.0 licence of its
 source, because the task changes only the encoding and the channel layout.

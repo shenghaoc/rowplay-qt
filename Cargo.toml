@@ -8,6 +8,7 @@ members = [
     "crates/rowplay-app",
     "crates/rowplay-fixtures",
     "crates/rowplay-quicktest",
+    "crates/rowplay-cc0",
     "crates/xtask",
 ]
 
@@ -89,10 +90,6 @@ hex = "0.4.3"
 # The PNM decoder only (no default features): the gate walk reads the P6 PPM
 # that it saves with each capture.
 image = { version = "0.25.10", default-features = false, features = ["pnm"] }
-# xtask only: the reader of the source archives of the CC0 materials.
-zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
-# xtask only: the BC1 and BC3 encoders of the material maps, in Rust only.
-texpresso = "2.0.2"
 # Derives the variant tables and string ids of the enums.
 strum = { version = "0.28.0", features = ["derive"] }
 # For tests only. It percent-encodes the `file:` URL of the keyboard helper
@@ -134,7 +131,7 @@ manual_midpoint = "allow"
 # `clippy --fix` cannot apply it: its `[] as [T; 0]` rewrite names unresolved types.
 assert_is_empty = "allow"
 
-# `cargo xtask assets materials` encodes a million texels for each map. The
+# `just assets-materials` encodes a million texels for each map. The
 # block encoder is too slow without optimisation.
 [profile.dev.package.texpresso]
 opt-level = 3

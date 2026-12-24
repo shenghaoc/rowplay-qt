@@ -19,7 +19,7 @@ Related documents:
 | `rowplay-rigs-v3.glb` | The equipment rigs, 29,292 triangles, no textures | Vendored |
 | `venues/` | 4 baked venues (the SkiErg, four tiers), each a GLB with a contract JSON, and two procedural PNG maps. The rower and the BikeErg have none: `authored/` draws their scenes. | Vendored |
 | `environments/` | 6 material sets, each with a diffuse, a normal and a roughness JPEG of 512 px | Vendored |
-| `materials/` | The CC0 material sets, each with a colour, a normal and an occlusion-roughness-metalness KTX map | Made by `cargo xtask assets materials` from pinned downloads |
+| `materials/` | The CC0 material sets, each with a colour, a normal and an occlusion-roughness-metalness KTX map | Made by `just assets-materials` from pinned downloads |
 
 `assets/replay/venues/README.md` and `assets/replay/environments/README.md`
 describe the vendored groups. `assets/replay/materials/README.md` describes
