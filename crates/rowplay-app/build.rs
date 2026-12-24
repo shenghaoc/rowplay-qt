@@ -1297,7 +1297,7 @@ fn build_environment(
     rowplay_viewmodel::replay::environment::validate_environment(&bytes).unwrap_or_else(|error| {
         panic!(
             "authored/rowing-environment.glb fails its contract: {error}; \
-             re-export it with `cargo xtask blender environment`"
+             re-export it with `just blender environment`"
         )
     });
     assert_eq!(
@@ -1345,7 +1345,7 @@ fn build_environment(
     rowplay_viewmodel::replay::environment::validate_cards(&bytes).unwrap_or_else(|error| {
         panic!(
             "authored/impostor-cards.glb fails its contract: {error}; \
-             write it again with `cargo xtask blender impostors`"
+             write it again with `just blender impostors`"
         )
     });
     let card_names: Vec<String> = rowplay_viewmodel::replay::environment::card_meshes(
@@ -1651,7 +1651,7 @@ fn build_velodrome(
     velodrome::validate(&bytes).unwrap_or_else(|error| {
         panic!(
             "authored/velodrome.glb fails its contract: {error}; \
-             re-export it with `cargo xtask blender velodrome`"
+             re-export it with `just blender velodrome`"
         )
     });
     // The route and the probe box of the hall come from the line, which
@@ -1659,7 +1659,7 @@ fn build_velodrome(
     velodrome::check_line(&bytes).unwrap_or_else(|error| {
         panic!(
             "authored/velodrome-line.json does not match authored/velodrome.glb: \
-             {error}; re-export both with `cargo xtask blender velodrome`"
+             {error}; re-export both with `just blender velodrome`"
         )
     });
     let names: Vec<String> = velodrome::MESHES
@@ -1749,7 +1749,7 @@ fn build_ski_environment(
     environment::validate_ski_environment(&bytes).unwrap_or_else(|error| {
         panic!(
             "authored/ski-environment.glb fails its contract: {error}; \
-             re-export it with `cargo xtask blender ski-environment`"
+             re-export it with `just blender ski-environment`"
         )
     });
     let names: Vec<String> = environment::ski_environment_meshes()
@@ -1772,7 +1772,7 @@ fn build_ski_environment(
     environment::validate_ski_cards(&bytes).unwrap_or_else(|error| {
         panic!(
             "authored/impostor-ski-cards.glb fails its contract: {error}; \
-             write it again with `cargo xtask blender ski-impostors`"
+             write it again with `just blender ski-impostors`"
         )
     });
     let card_names: Vec<String> = environment::card_meshes(&environment::SKI_ENVIRONMENT_CARDS)
@@ -1880,7 +1880,7 @@ struct DressingPack {
     /// The directory of its meshes in the module, and the stem of its
     /// instance tables (`<stem>-<variant>`).
     stem: &'static str,
-    /// The part of `cargo xtask blender` that exports it.
+    /// The part of `just blender` that exports it.
     part: &'static str,
 }
 
@@ -1935,7 +1935,7 @@ fn build_dressing(
         .unwrap_or_else(|error| {
             panic!(
                 "authored/{glb_name} fails its contract: {error}; \
-                 re-export it with `cargo xtask blender {part}`"
+                 re-export it with `just blender {part}`"
             )
         });
 

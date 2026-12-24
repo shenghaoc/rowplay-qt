@@ -26,33 +26,33 @@ make them.
 
 ## Build
 
-Blender 5 is necessary, in any 5.x release. The scripts and
-`cargo xtask blender` refuse a different major version. Source `.envrc` for
-Qt 6.12.1. Then run one of these commands:
+Blender 5 is necessary, in any 5.x release. The scripts refuse a different
+major version. Source `.envrc` for Qt 6.12.1. Then run one of these
+commands:
 
 ```sh
-cargo xtask blender assets        # the full authored pack
-cargo xtask blender shell         # the shell and oars
-cargo xtask blender ski-pole      # the SkiErg pole
-cargo xtask blender bike          # the BikeErg bicycle
-cargo xtask blender water         # the water normal
-cargo xtask blender environment   # export the rowing environment from its .blend
-cargo xtask blender buoys         # the near and the far course buoy
-cargo xtask blender impostors     # the cards of the far plants, from the environment's .blend
-cargo xtask blender dressing      # export the course dressing from its .blend
-cargo xtask blender ski-environment   # export the SkiErg environment from its .blend
-cargo xtask blender ski-impostors     # the SkiErg ridge cards, from the same .blend
-cargo xtask blender ski-dressing      # export the SkiErg structures from their .blend
-cargo xtask blender velodrome         # export the BikeErg velodrome from its .blend
-cargo xtask blender athlete --source-sha256 ...   # the athlete from its reviewed .blend
+just blender all              # the full authored pack
+just blender shell            # the shell and oars
+just blender ski-pole         # the SkiErg pole
+just blender bike             # the BikeErg bicycle
+just blender water            # the water normal
+just blender environment      # export the rowing environment from its .blend
+just blender buoys            # the near and the far course buoy
+just blender impostors        # the cards of the far plants, from the environment's .blend
+just blender dressing         # export the course dressing from its .blend
+just blender ski-environment  # export the SkiErg environment from its .blend
+just blender ski-impostors    # the SkiErg ridge cards, from the same .blend
+just blender ski-dressing     # export the SkiErg structures from their .blend
+just blender velodrome        # export the BikeErg velodrome from its .blend
+just blender-athlete --source-sha256 ...  # the athlete from its reviewed .blend
 ```
 
-The task looks for Blender in this sequence:
+The recipes run the Blender of the `BLENDER` environment variable. Without
+it, they use the usual location:
 
-1. The `BLENDER` environment variable.
-2. `blender` on `PATH`.
-3. On Windows, `Blender Foundation\Blender 5*` in Program Files. On macOS,
-   `/Applications/Blender.app/Contents/MacOS/Blender`.
+- Linux: `blender` on `PATH`.
+- macOS: `/Applications/Blender.app/Contents/MacOS/Blender`.
+- Windows: the newest `Blender Foundation\Blender 5*` in Program Files.
 
 Each command runs Blender in the background with factory startup,
 `PYTHONHASHSEED=0` and `--python-exit-code 1`. Thus a Python exception fails
@@ -195,8 +195,8 @@ To change the environment:
 1. Change a step or a table in `rowing_environment_steps/` and run
    `model.py` of that directory. [rowing-environment.md](rowing-environment.md)
    gives the sequence.
-2. Run `cargo xtask blender environment`.
-3. Run `cargo xtask blender impostors`.
+2. Run `just blender environment`.
+3. Run `just blender impostors`.
 
 The `environment` section of the manifest records the SHA-256 of the file,
 the triangle counts, the instance counts and the budgets. The asset tests
@@ -250,10 +250,10 @@ variants, and `ski-forest-<tier>` holds the trees that the tier adds, as
 linked duplicates. The mesh checks, the instance checks and the GLB writer
 are those of `export_environment.py`.
 
-The course is not in the script. `cargo xtask blender` reads
+The course is not in the script. `just blender` reads
 `piste::environment_contract` (the snow edge, the height of the snow and the
 gates of each tier) and gives it to `build_all.py` as `--ski-course`. Thus
-run this part through `cargo xtask blender`.
+run this part through `just blender`.
 
 The exporter refuses these conditions:
 
@@ -305,8 +305,8 @@ The exporter refuses these conditions:
 To change the environment:
 
 1. Open the file in Blender, change each tier and save it.
-2. Run `cargo xtask blender ski-environment`.
-3. Run `cargo xtask blender ski-impostors`.
+2. Run `just blender ski-environment`.
+3. Run `just blender ski-impostors`.
 
 The `skiEnvironment` section of the manifest records the SHA-256 of the
 file, the triangle counts, the budgets and the course. The asset tests
@@ -335,7 +335,7 @@ far-bank tree line. It writes `impostor-ski-<variant>.png` and
   breaks the rule. The ground is the terrain triangles of
   `ski-environment.glb`. The script refuses a GLB whose terrain triangles
   are not the triangles of the open file. Thus run
-  `cargo xtask blender ski-environment` first.
+  `just blender ski-environment` first.
 - **Rectangles.** The script writes `impostor-ski-cards.glb`: one rectangle
   for each variant, with the size of its image in metres, as the cards of
   the far bank. `build.rs` examines the GLB through
@@ -406,7 +406,7 @@ To change the velodrome:
    use them.
 2. After a change to the hall, to a luminaire or to the vertices of a
    mesh, bake the light again: step 22 of `tools/blender/velodrome.md`.
-3. Run `cargo xtask blender velodrome`.
+3. Run `just blender velodrome`.
 
 `build.rs` examines the GLB through `replay::velodrome::validate`, and the
 tests of `velodrome.rs` examine the line against the GLB.
@@ -443,7 +443,7 @@ To change the dressing:
 
 1. Change the step in `rowing_venue_steps/` and look at its renders.
 2. Run `model.py` without `--only`. It writes the `.blend` file.
-3. Run `cargo xtask blender dressing`, then `cargo xtask blender environment`.
+3. Run `just blender dressing`, then `just blender environment`.
 
 The `dressing` section of the manifest records the SHA-256 of the file, the
 triangle counts, the instance counts and the budgets. The asset tests
@@ -482,13 +482,13 @@ The exporter refuses these conditions:
   tier. The ground of a tier is the highest of the snow plain at -0.02 m,
   its terrain and its drifts, in the triangles of the exported
   `ski-environment.glb` (as for the forest), not the quads of the `.blend`.
-  `cargo xtask blender ski-dressing` reads the GLB in `authored/`.
+  `just blender ski-dressing` reads the GLB in `authored/`.
 - a floodlight in the course or in the plan of a structure
 
 To change the dressing:
 
 1. Open the file in Blender, change it and save it.
-2. Run `cargo xtask blender ski-dressing`, which gives the course.
+2. Run `just blender ski-dressing`, which gives the course.
 
 The `skiDressing` section of the manifest records the SHA-256 of the file,
 the triangle counts, the instance counts, the budgets and the course.
@@ -515,8 +515,7 @@ the GLB, the measurements and the rules.
 ### Export
 
 ```sh
-cargo xtask blender athlete \
-  --source-sha256 81a3380ecb966477e6978745d15131d2f6babfb02ca17467a8178929e975e6b4
+just blender-athlete --source-sha256 SHA
 ```
 
 The command does these steps:
@@ -528,8 +527,9 @@ The command does these steps:
    replay.
 4. It copies the GLB to the tracked path.
 
-Give the SHA-256 of the reviewed source. Do not compute it from a file that
-you did not review. To examine the committed GLB, run `export_athlete.py`
+Give the SHA-256 of the reviewed source. For the tracked source,
+`MANIFEST.json` pins it (`files`). Do not compute it from a file that you
+did not review. To examine the committed GLB, run `export_athlete.py`
 with `--output build/athlete-check/rowplay-athlete.glb` and compare the
 result with the tracked file with `cmp`.
 

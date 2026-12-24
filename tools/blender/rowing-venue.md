@@ -13,8 +13,8 @@ the repository. No building is a copy of a real one.
 cargo xtask assets fetch
 blender -b --factory-startup --python-exit-code 1 \
     --python tools/blender/rowing_venue_steps/model.py -- --look DIR
-cargo xtask blender dressing
-cargo xtask blender environment
+just blender dressing
+just blender environment
 ```
 
 The second command makes the `.blend` file again and writes the renders to

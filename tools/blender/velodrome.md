@@ -573,7 +573,7 @@ print([ob.name for ob in bpy.data.collections["velodrome-track"].objects])
 
 ## Step 15: try export
 
-The first run of `export_velodrome.py` inside the live session failed: the glTF exporter needs a window context that the server's timer does not have. The export runs in background Blender, as `cargo xtask blender velodrome` runs it.
+The first run of `export_velodrome.py` inside the live session failed: the glTF exporter needs a window context that the server's timer does not have. The export runs in background Blender, as `just blender velodrome` runs it.
 
 ```python
 import sys, importlib
@@ -1388,7 +1388,7 @@ result = report
 
 ## Step 23: save
 
-The step saves the file. `cargo xtask blender velodrome` then exports it.
+The step saves the file. `just blender velodrome` then exports it.
 
 ```python
 import bpy

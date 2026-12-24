@@ -76,7 +76,7 @@ def _ground_trees(environment):
     (`export_ski_environment.exported_grounds`)."""
     if not environment.is_file():
         raise ContractError(f"{environment} is not there; export the environment first "
-                            "(cargo xtask blender ski-environment)")
+                            "(just blender ski-environment)")
     grounds = []
     for tier in TIERS:
         parts = []

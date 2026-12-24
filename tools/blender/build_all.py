@@ -117,12 +117,12 @@ def main():
                              "ridges), ski-dressing, velodrome")
     parser.add_argument("--ski-course", type=json.loads,
                         help="the SkiErg course as JSON (piste::environment_contract); "
-                             "`cargo xtask blender` gives it")
+                             "`just blender` gives it")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if bpy.app.version[0] != 5:
         sys.exit("Blender 5 is required (any 5.x release); this is " + bpy.app.version_string)
     if args.only in ("all", "ski-environment", "ski-dressing") and args.ski_course is None:
-        sys.exit("the ski environment and the ski dressing need --ski-course: run `cargo xtask blender`, which gives it from piste.rs")
+        sys.exit("the ski environment and the ski dressing need --ski-course: run `just blender`, which gives it from piste.rs")
     args.output.mkdir(parents=True, exist_ok=True)
     print("Blender", bpy.app.version_string, "seed", SEED)
     if args.only != "all":
