@@ -34,7 +34,7 @@ hex = { workspace = true }
 # qmltypes parses the Rust sources of the QML singletons.
 syn = { workspace = true }
 quote = { workspace = true }
-# qmllint reads the JSON report of Qt's qmllint.
+# `assets` reads the pins in assets/cc0-sources.json.
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `assets materials` reads the source archives, decodes their JPEG maps and

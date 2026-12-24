@@ -2024,8 +2024,10 @@ dependencies = [
  "rowplay-platform",
  "rowplay-quicktest",
  "rowplay-viewmodel",
+ "serde",
  "serde_json",
  "strum",
+ "tempfile",
  "url",
 ]
 

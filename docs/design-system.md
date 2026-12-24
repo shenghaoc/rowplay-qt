@@ -165,11 +165,11 @@ rules for the letters, the contexts that have access keys and the checks.
 
 ### qmllint
 
-`cargo xtask qmllint` runs Qt's qmllint over `qml/` with
-`qml/.qmllint.ini`, and CI fails on a warning. Build `rowplay-app` before
-you run it: the replay imports the `RowPlay.ReplayAssets` module that
-`build.rs` generates. The task uses the qmllint beside `qmake` (`QMAKE`, or
-`qmake` on `PATH`), or the binary that `QMLLINT` names.
+`just qmllint` runs Qt's qmllint over `qml/` with `qml/.qmllint.ini`, and CI
+fails on a warning. It is a test of `rowplay-app` (`tests/qmllint.rs`), thus
+Cargo first builds the `RowPlay.ReplayAssets` module that the replay
+imports. The test uses the qmllint beside `qmake` (`QMAKE`, or `qmake` on
+`PATH`), or the binary that `QMLLINT` names.
 
 - Put `pragma ComponentBehavior: Bound` in each file with a delegate or an
   inline `Component`. Give a delegate a `required property` for each model
@@ -185,7 +185,7 @@ you run it: the replay imports the `RowPlay.ReplayAssets` module that
   `// qmllint disable missing-property` and `// qmllint enable
   missing-property` around the reads, with a comment that gives the
   reason.
-- The second run of the task turns on the compiler category and lists
+- The second run of the test turns on the compiler category and lists
   each function and binding that qmlsc cannot compile, with the line and
   column of each compiler message. It is a report:
   `build.rs` stores the QML source with `rcc --binary`, thus the

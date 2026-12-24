@@ -23,7 +23,7 @@ just test --workspace --exclude rowplay-app   # all tests but those of the app
 just test-keyring                 # opt-in OS keychain round trip
 just fmt --check
 just clippy
-cargo xtask qmllint               # qmllint over qml/, after the app build
+just qmllint                      # qmllint over qml/
 cargo xtask qmltypes              # after a change to a Rust QML singleton
 just run                          # the app (demo data by default)
 just gate                         # QML runtime-error gate (any QPA)

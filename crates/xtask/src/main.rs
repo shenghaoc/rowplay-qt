@@ -9,7 +9,6 @@
 mod assets;
 mod hero_fit;
 mod launch_check;
-mod qmllint;
 mod qmltypes;
 mod util;
 
@@ -42,9 +41,6 @@ enum Task {
     /// Write qml/RowPlay/backend.qmltypes, the members of the Rust QML
     /// singletons, for qmllint.
     Qmltypes(qmltypes::Args),
-    /// Run Qt's qmllint over qml/, after a build of rowplay-app. A warning
-    /// fails it. A second run reports what the QML compiler cannot compile.
-    Qmllint(qmllint::Args),
 }
 
 impl Task {
@@ -55,7 +51,6 @@ impl Task {
             Self::Assets(_) => "assets",
             Self::HeroFit => "hero-fit",
             Self::Qmltypes(_) => "qmltypes",
-            Self::Qmllint(_) => "qmllint",
         }
     }
 }
@@ -68,7 +63,6 @@ fn main() -> ExitCode {
         Task::Assets(args) => assets::run(&args),
         Task::HeroFit => hero_fit::run(),
         Task::Qmltypes(args) => qmltypes::run(&args),
-        Task::Qmllint(args) => qmllint::run(&args),
     };
     match result {
         Ok(code) => code,

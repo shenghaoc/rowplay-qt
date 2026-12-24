@@ -245,7 +245,7 @@ crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options,
 crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
 crates/rowplay-quicktest/  Qt Quick Test for the QML component tests (development only)
-crates/xtask/              cargo xtask: launch-check, assets, hero-fit, qmltypes, qmllint
+crates/xtask/              cargo xtask: launch-check, assets, hero-fit, qmltypes
 qml/                       QML modules and rowplay.qrc
 assets/                    vendored .glb files, textures and icons (ASSET_PROVENANCE.md)
 packaging/                 macOS Info.plist, Linux .desktop and AppStream, Windows Inno Setup script
