@@ -8,7 +8,6 @@
 
 mod assets;
 mod hero_fit;
-mod launch_check;
 mod qmltypes;
 mod util;
 
@@ -30,8 +29,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Task {
-    /// Launch a packaged binary from a clean environment; require a clean exit.
-    LaunchCheck(launch_check::Args),
     /// Fetch the pinned CC0 sources, or make the material maps from them.
     Assets(assets::Args),
     /// Measure the athlete against the single scull. Pose it at the phases of
@@ -47,7 +44,6 @@ impl Task {
     #[must_use]
     fn name(&self) -> &'static str {
         match self {
-            Self::LaunchCheck(_) => "launch-check",
             Self::Assets(_) => "assets",
             Self::HeroFit => "hero-fit",
             Self::Qmltypes(_) => "qmltypes",
@@ -59,7 +55,6 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let name = cli.task.name();
     let result = match cli.task {
-        Task::LaunchCheck(args) => launch_check::run(&args),
         Task::Assets(args) => assets::run(&args),
         Task::HeroFit => hero_fit::run(),
         Task::Qmltypes(args) => qmltypes::run(&args),

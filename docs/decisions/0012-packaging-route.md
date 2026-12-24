@@ -45,8 +45,9 @@ each package.
 
 ### Launch check
 
-- Each script runs `cargo xtask launch-check` on its package on the runner
-  that built it.
+- Each script runs the `launch_check` example of `rowplay-platform` on its
+  package on the runner that built it. It runs it through Cargo, thus a
+  package build does not need just.
 - The check starts the deployed binary with `ROWPLAY_EXIT_AFTER_FRAMES=30`
   and a temporary `ROWPLAY_DATA_DIR`. Its environment has only the system
   directories in `PATH` and no `DYLD_*`, `LD_LIBRARY_PATH` or `QML*`

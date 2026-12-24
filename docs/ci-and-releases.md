@@ -191,9 +191,9 @@ gives the contents of a release and the checks of each platform.
 - On dispatch.
 - On a `v*` tag. It then makes a draft GitHub release.
 - On a pull request that touches `release.yml`, `tools/package/**`,
-  `crates/xtask/**`, `packaging/**`, `assets/icon/**`,
-  `crates/rowplay-app/build.rs`, `Cargo.toml` or `Cargo.lock`. Such a pull
-  request packages Linux only.
+  `crates/rowplay-platform/Cargo.toml` and its `examples/launch_check.rs`,
+  `packaging/**`, `assets/icon/**`, `crates/rowplay-app/build.rs`,
+  `Cargo.toml` or `Cargo.lock`. Such a pull request packages Linux only.
 
 Rules:
 
