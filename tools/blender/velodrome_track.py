@@ -37,8 +37,8 @@ home straight is at -Y and the riders go towards +X on it, thus they turn
 left (anticlockwise from above). The finish line is at lap distance 0, at
 the middle of the home straight. glTF gives (x, z, -y).
 
-The module uses `math` only, thus `cargo xtask` and the tests can run it
-without Blender.
+The module uses `math` only, thus the tests can run it without
+Blender.
 """
 
 import math

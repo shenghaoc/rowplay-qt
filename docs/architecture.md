@@ -84,7 +84,7 @@ layer (ADR 0017).
   (ADR 0025).
 - Rust poses the athlete from the proportions of the athlete (ADR 0022,
   [athlete.md](athlete.md), [athlete-motion.md](athlete-motion.md)).
-- The boat fits the athlete. `cargo xtask hero-fit` measures the fit
+- The boat fits the athlete. `just hero-fit` measures the fit
   ([hero-fit.md](hero-fit.md)).
 - Rust supplies the meaning and the timing of the water effects, and Qt
   Quick 3D Particles draws them

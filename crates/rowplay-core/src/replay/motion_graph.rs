@@ -386,7 +386,7 @@ const BLADE_DEEP: f64 = 0.162;
 
 /// The ramp of the blade out of the water, in parts of the recovery time.
 /// No source: it is fitted to this athlete in this boat with
-/// `cargo xtask hero-fit`.
+/// `just hero-fit`.
 ///
 /// The published exit cannot be drawn. In real sculling the blade starts to
 /// come up at `1 − 0.155·√(18.5 / 6.5) = 0.739` of the drive and its centre
