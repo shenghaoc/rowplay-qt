@@ -39,7 +39,7 @@ pub(crate) fn texel_srgb() -> [u8; 3] {
 
 /// A KTX 1 file of one 4 × 4 level of BC1 (`GL_COMPRESSED_RGB_S3TC_DXT1_EXT`)
 /// or BC3 (`GL_COMPRESSED_RGBA_S3TC_DXT5_EXT`), the two formats that
-/// `cargo xtask assets materials` writes.
+/// `just assets-materials` writes.
 fn ktx(bc3: bool, block: &[u8]) -> Vec<u8> {
     let (internal, base): (u32, u32) = if bc3 {
         (0x83F3, 0x1908)

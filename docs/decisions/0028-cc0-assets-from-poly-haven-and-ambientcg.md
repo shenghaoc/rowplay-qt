@@ -50,12 +50,12 @@ Haven maps, which rowplay downloaded.
 - `assets/cc0-sources.json` pins each source: the site, the asset
   identifier, the page, the download address, the resolution, the byte
   count and the SHA-256.
-- `cargo xtask assets fetch` downloads the sources into `.cache/cc0/`. Git
+- `just assets-fetch` downloads the sources into `.cache/cc0/`. Git
   ignores this directory. The task refuses a source from a different site,
   a licence that is not `CC0-1.0`, and a file with different bytes.
 - The task follows a redirect only to an https address on a host of the
   site or on a file server of the site. `SITES` in
-  `crates/xtask/src/assets.rs` lists the file servers. The only one is
+  `crates/rowplay-cc0/src/main.rs` lists the file servers. The only one is
   `acg-download.struffelproductions.com`, the file server to which
   `https://ambientcg.com/get` redirects. Examine a host before you add it.
 - No source file goes into the repository. The repository has only the
@@ -64,7 +64,7 @@ Haven maps, which rowplay downloaded.
 ### Outputs and licences
 
 - A reviewed script or task makes each output from the pinned sources:
-  `cargo xtask assets materials` for material maps, and the Blender
+  `just assets-materials` for material maps, and the Blender
   scripts of `tools/blender/` for models. The changes (the resize, the
   channel layout, the retopology, the fit and the trim) are in that code,
   thus a rebuild gives the output again.
@@ -114,7 +114,7 @@ Thus:
   `PrincipledMaterial` cannot do these two operations. Thus a
   `PrincipledMaterial` gets its colour map and its normal map as JPEG or
   PNG, and can get its occlusion, roughness and metalness map as BC1.
-- `cargo xtask assets materials` writes only BC1 RGB and BC3, the formats
+- `just assets-materials` writes only BC1 RGB and BC3, the formats
   that do not stop Qt.
 - The limit of `assets/replay/materials/` is 32 MiB (ADR 0011). A KTX set
   is 0.67 MiB at 512 px, 2.67 MiB at 1,024 px and 10.67 MiB at 2,048 px.

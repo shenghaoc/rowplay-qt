@@ -34,7 +34,7 @@ repository.
 
 ## The boughs (`ski-bough`)
 
-1. `cargo xtask assets fetch` puts three maps of the Poly Haven model
+1. `just assets-fetch` puts three maps of the Poly Haven model
    `fir_tree_01` (CC0) in `.cache/cc0/`: the colour and the alpha of the
    twigs, and the colour of the bark. The file refers to them there.
 2. In `ski-bough-source`, make a rectangle for each of the seven twigs of

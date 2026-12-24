@@ -6,8 +6,8 @@ The licence of each map is
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The
 application loads no asset from the network.
 
-`cargo xtask assets fetch` downloads the sources that
-`assets/cc0-sources.json` pins. `cargo xtask assets materials` makes the
+`just assets-fetch` downloads the sources that
+`assets/cc0-sources.json` pins. `just assets-materials` makes the
 maps from them. The rows in `ASSET_PROVENANCE.md` and the pins in
 `crates/rowplay-app/tests/asset_hashes.rs` cover each file.
 
