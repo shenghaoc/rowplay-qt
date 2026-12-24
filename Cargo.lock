@@ -2090,6 +2090,7 @@ dependencies = [
  "cxx",
  "cxx-qt-build",
  "libtest-mimic",
+ "qtbridge-build-utils",
 ]
 
 [[package]]
@@ -2992,14 +2993,12 @@ dependencies = [
  "gltf",
  "hex",
  "image",
- "quote",
  "rowplay-core",
  "rowplay-viewmodel",
  "serde",
  "serde_json",
  "sha2",
  "strum",
- "syn 2.0.119",
  "tempfile",
  "texpresso",
  "ureq",

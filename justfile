@@ -50,6 +50,11 @@ quick *args:
 qmllint:
     cargo test -p rowplay-app --test qmllint -- --nocapture
 
+# Write qml/RowPlay/backend.qmltypes from the registered QML singletons, for qmllint.
+[env("ROWPLAY_WRITE_QMLTYPES", "1")]
+qmltypes:
+    cargo test -p rowplay-app --test qmltypes the_backend_qmltypes_are_current
+
 # Test the app without a display (Xvfb and Mesa), with its captures in artifacts/.
 [env("LIBGL_ALWAYS_SOFTWARE", "1")]
 [env("QSG_RHI_BACKEND", "opengl")]
