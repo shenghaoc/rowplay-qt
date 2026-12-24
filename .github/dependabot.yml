@@ -5,6 +5,27 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Dependabot puts a dependency in the first group that matches it. Thus
+    # the catch-all is last.
+    groups:
+      # The two exact pins of the CXX ABI change together
+      # (docs/qt-bridges-notes.md).
+      cxx:
+        patterns:
+          - "cxx"
+          - "cxx-gen"
+      # qtbridge locks the release of CXX-Qt.
+      qt-bindings:
+        patterns:
+          - "qtbridge*"
+          - "cxx-qt*"
+      # A major update of each other dependency gets its own pull request.
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
