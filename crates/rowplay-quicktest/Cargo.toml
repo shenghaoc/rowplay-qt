@@ -12,7 +12,7 @@ authors.workspace = true
 
 [dependencies]
 # The exact pin of rowplay-app: one CXX in the build (docs/qt-bridges-notes.md).
-cxx = "=1.0.198"
+cxx = "=1.0.206"
 # libtest's command line for a `harness = false` test: filters, `--list`,
 # `--exact`, thus `cargo test` and `cargo nextest run`.
 libtest-mimic = "0.8.2"

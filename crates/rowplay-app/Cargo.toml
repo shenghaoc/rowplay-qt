@@ -26,7 +26,7 @@ cxx-qt-lib.workspace = true
 # Cargo resolves cxx-gen apart from cxx. C++ from a cxx-gen with a different
 # patch number cannot link (docs/qt-bridges-notes.md). Change the two exact
 # pins together: cxx 1.0.N and cxx-gen 0.7.N.
-cxx = "=1.0.198"
+cxx = "=1.0.206"
 serde_json.workspace = true
 chrono.workspace = true
 # Decodes the PPM of each gate capture (`capture_check`, tests/common).
@@ -67,7 +67,7 @@ strum.workspace = true
 # the crate. `cfg(false)` makes it only a limit on the resolver (Cargo's
 # `unused_dependencies` lint).
 [target.'cfg(false)'.build-dependencies]
-cxx-gen = "=0.7.198"
+cxx-gen = "=0.7.206"
 
 # The QML component tests: `main` is rowplay-quicktest's, which runs each
 # tests/quick/tst_*.qml file on the main thread of its own process.

@@ -7,7 +7,7 @@ and of Qt that the code works around. The findings apply to these versions:
 |---|---|
 | qtbridge | 0.4.1 (Technology Preview) |
 | CXX-Qt and cxx-qt-lib | 0.10.0 |
-| cxx and cxx-gen | 1.0.198 and 0.7.198 |
+| cxx and cxx-gen | 1.0.206 and 0.7.206 |
 | Qt | 6.12.1 |
 
 A finding that names Qt 6.11 comes from the source of that version, or from a
