@@ -25,6 +25,13 @@ url.workspace = true
 [dev-dependencies]
 # The sport table of the round-trip test (`Sport::VARIANTS`).
 strum.workspace = true
+# The command line of examples/launch_check.rs.
+clap.workspace = true
+
+# `cargo test` runs the test in the example.
+[[example]]
+name = "launch_check"
+test = true
 
 [lints]
 workspace = true

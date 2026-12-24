@@ -22,8 +22,7 @@ strum = { workspace = true }
 gltf = { workspace = true, features = ["utils"] }
 # The command line: tasks, flags, help and usage errors.
 clap = { workspace = true }
-# The hermetic data directory of launch-check, and the cache files of
-# `assets fetch`.
+# The cache files of `assets fetch`.
 tempfile = { workspace = true }
 # `assets fetch` downloads the pinned CC0 sources and compares their SHA-256.
 # It follows each redirect itself (`url` resolves the location).

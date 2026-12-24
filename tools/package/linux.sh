@@ -142,7 +142,8 @@ export LDAI_OUTPUT="$DIST/$OUTPUT_NAME" OUTPUT="$DIST/$OUTPUT_NAME"
 [ -f "$DIST/$OUTPUT_NAME" ] || { echo "linuxdeploy produced no $OUTPUT_NAME in $DIST" >&2; ls -la "$DIST" >&2; exit 1; }
 
 # 4. Launch check (xcb, with Xvfb and software Mesa if headless)
-check=(cargo xtask launch-check "$DIST/$OUTPUT_NAME" --platform xcb
+check=(cargo run --release --quiet -p rowplay-platform --example launch_check --
+       "$DIST/$OUTPUT_NAME" --platform xcb
        --env APPIMAGE_EXTRACT_AND_RUN=1)
 if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
     command -v xvfb-run >/dev/null || { echo "no display and no xvfb-run for the launch check" >&2; exit 1; }
