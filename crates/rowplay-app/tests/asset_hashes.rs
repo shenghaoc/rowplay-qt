@@ -489,7 +489,7 @@ fn the_ski_environment_matches_its_source_and_budgets() {
     assert_eq!(
         environment["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "ski-environment.blend changed without a re-export (cargo xtask blender ski-environment)"
+        "ski-environment.blend changed without a re-export (just blender ski-environment)"
     );
     let triangles = environment["triangles"].as_object().unwrap();
     // Compare the counts of the exporter with the accessors of the GLB.
@@ -603,7 +603,7 @@ fn the_environment_matches_its_source_and_budgets() {
     assert_eq!(
         environment["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "rowing-environment.blend changed without a re-export (cargo xtask blender environment)"
+        "rowing-environment.blend changed without a re-export (just blender environment)"
     );
     let budget = &environment["budget"];
     let triangles = environment["triangles"].as_object().unwrap();
@@ -812,13 +812,13 @@ fn the_plant_cards_match_their_source_and_budgets() {
     assert_eq!(
         impostors["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "rowing-environment.blend changed without new cards (cargo xtask blender impostors)"
+        "rowing-environment.blend changed without new cards (just blender impostors)"
     );
     let foliage = std::fs::read(dir.join("rowing-foliage.png")).unwrap();
     assert_eq!(
         impostors["foliageSha256"].as_str(),
         Some(sha256_hex(&foliage).as_str()),
-        "rowing-foliage.png changed without new cards (cargo xtask blender impostors)"
+        "rowing-foliage.png changed without new cards (just blender impostors)"
     );
     assert_eq!(impostors["budget"]["texels"].as_u64(), Some(196_608));
     assert_eq!(impostors["budget"]["bytes"].as_u64(), Some(262_144));
@@ -875,7 +875,7 @@ struct CardSet<'a> {
     section: &'a str,
     /// The source file in `authored/`.
     source: &'a str,
-    /// The part of `cargo xtask blender` that writes the cards.
+    /// The part of `just blender` that writes the cards.
     task: &'a str,
     /// The prefix of the image and table names.
     prefix: &'a str,
@@ -908,7 +908,7 @@ fn check_cards(contract: &CardSet<'_>) {
     assert_eq!(
         impostors["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "{} changed without new cards (cargo xtask blender {})",
+        "{} changed without new cards (just blender {})",
         contract.source,
         contract.task
     );
@@ -1055,7 +1055,7 @@ fn the_dressing_matches_its_source_and_budgets() {
     assert_eq!(
         dressing["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "rowing-dressing.blend changed without a re-export (cargo xtask blender dressing)"
+        "rowing-dressing.blend changed without a re-export (just blender dressing)"
     );
     let budget = &dressing["budget"];
     assert_eq!(budget["structure"].as_u64(), Some(STRUCTURE_BUDGET));
@@ -1346,7 +1346,7 @@ fn the_ski_dressing_matches_its_source_and_budgets() {
     assert_eq!(
         dressing["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "ski-dressing.blend changed without a re-export (cargo xtask blender ski-dressing)"
+        "ski-dressing.blend changed without a re-export (just blender ski-dressing)"
     );
     // The exporter examined the structures against this course.
     assert_eq!(dressing["course"]["innerR"].as_f64(), Some(INSIDE_EDGE));
@@ -1760,7 +1760,7 @@ fn the_velodrome_export_matches_its_source() {
     assert_eq!(
         velodrome["sourceSha256"].as_str(),
         Some(sha256_hex(&blend).as_str()),
-        "velodrome.blend changed without a re-export (cargo xtask blender velodrome)"
+        "velodrome.blend changed without a re-export (just blender velodrome)"
     );
     let total: u64 = velodrome["triangles"]
         .as_object()

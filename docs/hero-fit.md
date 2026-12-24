@@ -236,7 +236,7 @@ sports:
 - `the_rower_oar_yaw_is_solved_with_the_arm`.
 
 The drawn pole is `assets/replay/authored/ski-pole.glb`
-(`ski-equipment.blend`, `cargo xtask blender ski-pole`).
+(`ski-equipment.blend`, `just blender ski-pole`).
 `ski_pole::validate_ski_pole` does a check of it in `build.rs`. Its length
 from the tip to the strap attachment is 85 % of stature (`ski_equipment`). The basket is 0.026 m above
 the tip (`POLE_BASKET_RISE`).

@@ -16,10 +16,10 @@ ENV=assets/replay/authored/rowing-environment.blend
 STEPS=tools/blender/rowing_environment_steps
 $B $ENV --python $STEPS/model.py -- --land --save
 $B --factory-startup --python tools/blender/rowing_venue_steps/model.py
-cargo xtask blender dressing
+just blender dressing
 $B $ENV --python $STEPS/model.py -- --save
-cargo xtask blender environment
-cargo xtask blender impostors
+just blender environment
+just blender impostors
 ```
 
 The structures stand on the land, thus the land is first. The planting reads

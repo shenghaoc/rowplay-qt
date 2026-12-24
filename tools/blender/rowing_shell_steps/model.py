@@ -11,7 +11,7 @@ makes. Look at them and correct the step before you go to the next one.
 `--look` writes the renders to DIR. Without it, the steps render nothing.
 `--until` takes the number of a step, stops after that step and does not
 write the file. The script refuses a number that no step has before it runs
-a step. After the last step, `cargo xtask blender shell` exports the GLB.
+a step. After the last step, `just blender shell` exports the GLB.
 """
 
 import argparse

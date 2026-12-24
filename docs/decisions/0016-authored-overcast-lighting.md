@@ -164,7 +164,7 @@ assets from Poly Haven and ambientCG.
 - Each tier has one terrain mesh and one snowdrift mesh. The scene draws
   the two meshes of the tier, with no instancing.
 - `tools/blender/export_ski_environment.py` examines the meshes against the
-  course of `rowplay_viewmodel::replay::piste`, which `cargo xtask blender`
+  course of `rowplay_viewmodel::replay::piste`, which `just blender`
   gives to it.
 - The terrain casts and receives no shadow. The snowdrifts receive the
   key-light shadow at High and Ultra.
