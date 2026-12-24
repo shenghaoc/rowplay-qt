@@ -21,6 +21,8 @@ libtest-mimic = "0.8.2"
 # The CXX-Qt build of qtbridge 0.4.1: it generates the bridge, finds Qt
 # through qmake and links the QuickTest module.
 cxx-qt-build = "=0.10.0"
+# The directories of Qt's private headers, as qtbridge finds them.
+qtbridge-build-utils = "=0.4.1"
 
 # The workspace's lints without `unsafe_code = "forbid"`: the CXX bridge
 # declares the C++ function in an `unsafe extern` block.

@@ -57,9 +57,9 @@ Rules for all layers:
 - A crate of any layer can use Qt (ADR 0006).
 - Do not write C++ (ADR 0001). `build.rs` can run the Qt tools `rcc`,
   `balsam`, `instancer` and `lupdate`.
-- The one exception is the test-only function in
-  `crates/rowplay-quicktest/src/quick_test.h` (ADR 0001). It starts Qt
-  Quick Test, and the application does not link it.
+- The one exception is the test-only C++ of `crates/rowplay-quicktest`
+  (ADR 0001). It starts Qt Quick Test and writes the type description of
+  the QML singletons. The application does not link it.
 - qtbridge has an exact version pin. Before you use an API, read the crate
   sources (`qtbridge`, `qtbridge-runtime`, `qtbridge-interfaces`,
   `qtbridge-gen`) and `github.com/qt/qtbridge-rust-examples`.
