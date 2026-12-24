@@ -11,8 +11,7 @@ description = "Development tasks for this repository: cargo xtask <task>"
 publish = false
 
 [dependencies]
-# The export check reads the athlete export as the app reads it. hero-fit
-# poses the athlete as the app does.
+# hero-fit poses the athlete as the app does.
 rowplay-core = { workspace = true }
 rowplay-viewmodel = { workspace = true }
 # hero-fit measures the posed athlete with the replay maths' types.
@@ -35,8 +34,7 @@ hex = { workspace = true }
 # qmltypes parses the Rust sources of the QML singletons.
 syn = { workspace = true }
 quote = { workspace = true }
-# qmllint reads the JSON report of Qt's qmllint. The test of the export
-# check edits the JSON chunk of the athlete GLB.
+# qmllint reads the JSON report of Qt's qmllint.
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `assets materials` reads the source archives, decodes their JPEG maps and

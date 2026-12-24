@@ -7,7 +7,6 @@
 //! usage error exits with code 2.
 
 mod assets;
-mod blender;
 mod hero_fit;
 mod launch_check;
 mod qmllint;
@@ -36,8 +35,6 @@ enum Task {
     LaunchCheck(launch_check::Args),
     /// Fetch the pinned CC0 sources, or make the material maps from them.
     Assets(assets::Args),
-    /// Run the Blender asset pipeline (tools/blender/).
-    Blender(blender::Args),
     /// Measure the athlete against the single scull. Pose it at the phases of
     /// the RowErg and print the hero-fit table (docs/hero-fit.md) from the
     /// committed GLB files.
@@ -56,7 +53,6 @@ impl Task {
         match self {
             Self::LaunchCheck(_) => "launch-check",
             Self::Assets(_) => "assets",
-            Self::Blender(_) => "blender",
             Self::HeroFit => "hero-fit",
             Self::Qmltypes(_) => "qmltypes",
             Self::Qmllint(_) => "qmllint",
@@ -70,7 +66,6 @@ fn main() -> ExitCode {
     let result = match cli.task {
         Task::LaunchCheck(args) => launch_check::run(&args),
         Task::Assets(args) => assets::run(&args),
-        Task::Blender(args) => blender::run(&args),
         Task::HeroFit => hero_fit::run(),
         Task::Qmltypes(args) => qmltypes::run(&args),
         Task::Qmllint(args) => qmllint::run(&args),
