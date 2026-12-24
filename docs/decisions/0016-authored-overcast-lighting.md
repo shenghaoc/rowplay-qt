@@ -26,7 +26,7 @@ assets from Poly Haven and ambientCG.
   deterministic script exports it and does the budget and contract checks.
   Each new hero asset is a modelled asset.
 - A CC0 asset has a pinned download as its source (ADR 0028). The source
-  is not in the repository. `cargo xtask assets fetch` puts it into a
+  is not in the repository. `just assets-fetch` puts it into a
   cache, and a reviewed script or task makes the output from it.
 - A rebuild gives each committed output byte for byte. An application
   build uses the committed outputs and does not run Blender.

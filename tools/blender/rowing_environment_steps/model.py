@@ -4,8 +4,8 @@
     blender --background assets/replay/authored/rowing-environment.blend \\
         --python-exit-code 1 --python tools/blender/rowing_environment_steps/model.py -- [--image] [--land] [--save]
 
-`--image` renders the foliage image again. It needs `cargo xtask assets
-fetch`. `--land` makes the ground
+`--image` renders the foliage image again. It needs
+`just assets-fetch`. `--land` makes the ground
 only: the venue stands on it, and the planting needs the footprints of the
 venue (`rowing-environment.md` gives the sequence). `--save` writes the file.
 """

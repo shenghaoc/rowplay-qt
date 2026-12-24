@@ -9,7 +9,7 @@ at them and correct the step before you go to the next one.
         --python tools/blender/rowing_venue_steps/model.py -- [--look DIR] [--only 01,03]
 
 `--look` writes the renders to DIR. They show the CC0 maps of `.cache/cc0/`
-(`cargo xtask assets fetch`). Without it, the steps render nothing. `--only`
+(`just assets-fetch`). Without it, the steps render nothing. `--only`
 runs the given steps and does not write the file. After the last step,
 `just blender dressing` exports the GLB.
 """

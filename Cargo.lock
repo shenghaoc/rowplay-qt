@@ -2032,6 +2032,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rowplay-cc0"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "hex",
+ "image",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "texpresso",
+ "ureq",
+ "url",
+ "zip",
+]
+
+[[package]]
 name = "rowplay-core"
 version = "0.1.0"
 dependencies = [
@@ -2992,19 +3009,9 @@ dependencies = [
  "clap",
  "glam",
  "gltf",
- "hex",
- "image",
  "rowplay-core",
  "rowplay-viewmodel",
- "serde",
- "serde_json",
- "sha2",
  "strum",
- "tempfile",
- "texpresso",
- "ureq",
- "url",
- "zip",
 ]
 
 [[package]]
