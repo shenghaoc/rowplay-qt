@@ -219,8 +219,7 @@ All builds read these variables:
   in this directory.
 
 - `ROWPLAY_EXIT_AFTER_FRAMES=N` stops the application with status 0 after N
-  rendered frames. `cargo xtask launch-check` uses it to make sure that a
-  package starts.
+  rendered frames. The launch check of a package uses it (ADR 0012).
 - `ROWPLAY_REPLAY_TRACE=1` writes `rowplay-trace <ms> <event> [key=value …]`
   lines to stderr (`backend::trace`). The lines give the times of the
   replay entry: the Replay press, the route switch, the load, the scene

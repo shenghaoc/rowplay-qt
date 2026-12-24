@@ -2069,6 +2069,7 @@ name = "rowplay-platform"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "clap",
  "directories",
  "keyring",
  "rowplay-core",

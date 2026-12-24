@@ -87,7 +87,8 @@ echo "== otool scan: no Mach-O references $QT_LIBS"
 # 5. Launch check with cocoa, the only platform plugin in the bundle
 # (macdeployqt deploys no offscreen plugin). A window shows for
 # approximately 2 seconds. ROWPLAY_LAUNCH_PLATFORM overrides the platform.
-cargo xtask launch-check "$APP/Contents/MacOS/rowplay-qt" \
+cargo run --release --quiet -p rowplay-platform --example launch_check -- \
+    "$APP/Contents/MacOS/rowplay-qt" \
     ${ROWPLAY_LAUNCH_PLATFORM:+--platform "$ROWPLAY_LAUNCH_PLATFORM"}
 
 # 6. Disk image and checksum
