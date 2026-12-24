@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Measures the athlete against the single scull (`cargo xtask hero-fit`).
+//! Measures the athlete against the single scull (`just hero-fit`).
 //!
-//! `docs/hero-fit.md` gives the frame, the phases, the bounds and the exit
-//! status.
+//! `docs/hero-fit.md` gives the frame, the phases and the bounds.
 
 #![expect(
     clippy::many_single_char_names,
@@ -11,7 +10,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::process::ExitCode;
+use std::path::PathBuf;
 
 use rowplay_core::models::Sport;
 use rowplay_core::replay::rig_pose::{
@@ -30,9 +29,10 @@ use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycl
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::rowing_shell::HullSections;
 
-use crate::util::{self, Result};
 use glam::{DMat4, DQuat, DVec3};
 use strum::VariantArray as _;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 type V3 = DVec3;
 
@@ -680,7 +680,7 @@ struct Rig {
 
 impl Rig {
     fn load() -> Result<Self> {
-        let root = util::repo_root();
+        let root = repo_root();
         let bytes = std::fs::read(root.join(ATHLETE))?;
         let shell = std::fs::read(root.join(SHELL))?;
         let athlete = read_athlete(&bytes)?;
@@ -2199,32 +2199,29 @@ fn tabulate() -> Result<Table> {
     Ok(table)
 }
 
-pub(crate) fn run() -> Result<ExitCode> {
+/// Prints the table. Returns a message for each row outside its bound.
+fn run() -> Result<Vec<String>> {
     let table = tabulate()?;
     print!("{}", table.markdown(&PHASES.map(|(name, _)| name)));
-    let failing = table.failing();
-    if failing.is_empty() {
-        Ok(ExitCode::SUCCESS)
-    } else {
-        for row in failing {
-            let when = if row.values.len() < PHASES.len() {
-                "over the stroke".to_owned()
-            } else {
-                let phases: Vec<&str> = row
-                    .failures()
-                    .iter()
-                    .map(|&phase| PHASES[phase].0)
-                    .collect();
-                format!("at the {}", phases.join(", "))
-            };
-            eprintln!(
-                "hero-fit: {} is outside {} {when}",
-                row.measure,
-                row.bound.text(),
-            );
-        }
-        Ok(ExitCode::FAILURE)
-    }
+    let message = |row: &Row| {
+        let when = if row.values.len() < PHASES.len() {
+            "over the stroke".to_owned()
+        } else {
+            let phases: Vec<&str> = row
+                .failures()
+                .iter()
+                .map(|&phase| PHASES[phase].0)
+                .collect();
+            format!("at the {}", phases.join(", "))
+        };
+        format!("{} is outside {} {when}", row.measure, row.bound.text())
+    };
+    Ok(table.failing().into_iter().map(message).collect())
+}
+
+/// Returns the repository root, 2 levels above this crate.
+fn repo_root() -> PathBuf {
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
 #[cfg(test)]
@@ -2483,7 +2480,7 @@ mod tests {
     /// and the rail overlap.
     #[test]
     fn a_point_where_a_rail_and_its_stand_overlap_is_inside() {
-        let rig_shell = std::fs::read(util::repo_root().join(SHELL)).expect("the shell");
+        let rig_shell = std::fs::read(repo_root().join(SHELL)).expect("the shell");
         let mesh = node_triangles(&rig_shell, &format!("{BOAT}slide-rails")).expect("the rails");
         let solids = Solids::new(&mesh).expect("closed");
         // The seat is 0.10 m above the water, not the 0.05 m of the first
@@ -2553,7 +2550,7 @@ mod tests {
     /// [`CLOSED_OBSTACLES`] is closed and each other leg obstacle is open.
     #[test]
     fn the_closed_parts_are_the_ones_expected() {
-        let shell = std::fs::read(util::repo_root().join(SHELL)).expect("the shell");
+        let shell = std::fs::read(repo_root().join(SHELL)).expect("the shell");
         for name in LEG_OBSTACLES {
             let mesh = node_triangles(&shell, &format!("{BOAT}{name}")).expect(name);
             assert_eq!(
@@ -2566,18 +2563,10 @@ mod tests {
 
     /// Each row is in its bound. A debug build takes minutes for the full
     /// stroke, thus the test runs only in a release build.
-    #[cfg_attr(
-        debug_assertions,
-        ignore = "a release-build test: cargo test --release -p xtask"
-    )]
+    #[cfg_attr(debug_assertions, ignore = "a release-build test: just hero-fit")]
     #[test]
     fn the_athlete_fits_the_boat_inside_every_bound() {
-        let table = tabulate().expect("the committed GLBs measure");
-        let failing: Vec<&str> = table.failing().iter().map(|row| row.measure).collect();
-        assert!(
-            failing.is_empty(),
-            "outside their bounds: {failing:?}\n{}",
-            table.markdown(&PHASES.map(|(name, _)| name))
-        );
+        let failing = run().expect("the committed GLBs measure");
+        assert!(failing.is_empty(), "{}", failing.join("\n"));
     }
 }

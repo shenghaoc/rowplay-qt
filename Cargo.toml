@@ -9,7 +9,6 @@ members = [
     "crates/rowplay-fixtures",
     "crates/rowplay-quicktest",
     "crates/rowplay-cc0",
-    "crates/xtask",
 ]
 
 [workspace.package]
@@ -47,7 +46,7 @@ glam = { version = "0.34.3", features = ["serde"] }
 # solver runs without the executor's timer, thus it reads no clock.
 argmin = { version = "0.11.0", default-features = false }
 argmin-math = { version = "0.5.1", default-features = false, features = ["primitives"] }
-# xtask's command line (ADR 0007's dependency rule).
+# The command lines of the development tools (ADR 0007's dependency rule).
 clap = { version = "4.6.6", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
