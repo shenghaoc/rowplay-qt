@@ -498,9 +498,6 @@ Module {
             name: "logOut"
         }
         Method {
-            name: "pumpEvents"
-        }
-        Method {
             name: "setQualityIndex"
             Parameter { name: "index"; type: "int" }
         }
