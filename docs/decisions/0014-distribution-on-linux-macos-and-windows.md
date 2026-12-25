@@ -31,7 +31,7 @@ CI does these checks:
 
 CI does not do these checks on Windows:
 
-- The tests of the crates without Qt, which run on Linux only. The test that
+- The tests of the other crates, which run on Linux only. The test that
   prevents the `keyring` mock store does not run on Windows. In the gate
   walk, a keychain failure changes to a store in memory and does not fail.
 - All that is on the screen or uses input: the rendered image, the fonts and

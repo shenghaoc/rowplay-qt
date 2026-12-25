@@ -2,7 +2,7 @@
 //! Non-UI services for rowplay-qt.
 //!
 //! Each external boundary is a trait with a production implementation and an
-//! in-memory mock. The crate does not depend on Qt or on tokio.
+//! in-memory mock. The crate does not depend on tokio.
 //!
 //! | Boundary | Trait | Production | Test / demo |
 //! | --- | --- | --- | --- |

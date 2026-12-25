@@ -11,14 +11,14 @@ The dependency direction is app → viewmodel → platform → core (ADR 0006).
 
 `rowplay-core` contains the domain logic.
 
-- No Qt and no file or network I/O. It reads the clock only through
+- No file or network I/O. It reads the clock only through
   `datetime::now_*`.
 - ADR 0007 gives the crates that it can use.
 
 `rowplay-platform` contains the services. Each service is a trait with a
 production implementation and a mock.
 
-- No Qt and no tokio.
+- No tokio.
 - The services are `TokenStore` (`KeyringTokenStore`), `WorkoutCache`
   (`SqliteWorkoutCache`), `Concept2Client` (`Concept2HttpClient`) and
   `PreferencesStore` (`FilePreferencesStore`, JSON). The crate also
@@ -29,7 +29,7 @@ production implementation and a mock.
 display strings, date display, chart series, settings validation and
 navigation state.
 
-- No Qt and no I/O.
+- No I/O.
 - It can use `serde`, `serde_json`, `chrono`, `chrono-tz`, `thiserror`,
   `strum`, `glam` and `gltf`. `strum` derives the variant tables and string
   ids of the enums. `glam` gives the vector and quaternion types of the
@@ -40,8 +40,8 @@ navigation state.
   `toLocaleString` and no JS `Date`.
 
 `rowplay-app` is the application: a library and a thin binary, whose `main`
-calls `rowplay_app::run`. It is the only crate of the application that links
-Qt. `rowplay-quicktest` also links Qt, for the tests only.
+calls `rowplay_app::run`. `rowplay-quicktest` starts Qt Quick Test, for the
+tests only.
 
 - The backend objects (the `Library`, `Detail`, `Settings` and `Sync` QML
   singletons, with the `RowPlay` URI) are adapters for the view model. They
@@ -54,6 +54,7 @@ Qt. `rowplay-quicktest` also links Qt, for the tests only.
 
 Rules for all layers:
 
+- A crate of any layer can use Qt (ADR 0006).
 - Do not write C++ (ADR 0001). `build.rs` can run the Qt tools `rcc`,
   `balsam`, `instancer` and `lupdate`.
 - The one exception is the test-only function in
