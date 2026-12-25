@@ -318,7 +318,7 @@ impl LibraryBackend {
     #[qslot]
     fn reload(&mut self) {
         self.reload_data();
-        self.notify_model_reset();
+        self.reset();
         self.library_changed();
         self.selection_changed();
     }
@@ -354,7 +354,7 @@ impl LibraryBackend {
         // The set of personal bests depends on the sport filter.
         self.pb_ids = pb_workout_ids(&self.summaries, self.query.sport);
         self.rebuild();
-        self.notify_model_reset();
+        self.reset();
         self.library_changed();
     }
 
@@ -367,7 +367,7 @@ impl LibraryBackend {
             Some(text)
         };
         self.rebuild();
-        self.notify_model_reset();
+        self.reset();
         self.library_changed();
     }
 
@@ -397,7 +397,7 @@ impl LibraryBackend {
         self.date_from = from;
         self.date_to = to;
         self.rebuild();
-        self.notify_model_reset();
+        self.reset();
         self.library_changed();
         true
     }
@@ -414,7 +414,7 @@ impl LibraryBackend {
         self.sort_field_index = field_index;
         self.sort_ascending = self.query.dir == SortDir::Asc;
         self.rebuild();
-        self.notify_model_reset();
+        self.reset();
         self.library_changed();
     }
 
@@ -422,7 +422,7 @@ impl LibraryBackend {
     #[qslot]
     fn refresh(&mut self) {
         self.rebuild();
-        self.notify_model_reset();
+        self.reset();
         self.library_changed();
     }
 
@@ -478,7 +478,7 @@ impl LibraryBackend {
         self.selected_workout_id = DASHBOARD_SELECTION;
         self.replay_block_reason = 0;
         self.reload_data();
-        self.notify_model_reset();
+        self.reset();
         self.library_changed();
         self.selection_changed();
     }
@@ -622,15 +622,6 @@ impl LibraryBackend {
         let axis = pace_axis_labels(domain, 4);
         self.pace_axis_values = axis.iter().map(|(value, _)| *value).collect();
         self.pace_axis_labels = axis.into_iter().map(|(_, label)| label).collect();
-    }
-
-    /// Resets the model only after the singleton has its Rust proxy. Before
-    /// that, a rebuild changes data only (docs/qt-bridges-notes.md).
-    fn notify_model_reset(&mut self) {
-        use qtbridge::QObjectHolder;
-        if self.try_get_rust_proxy_ptr().is_some() {
-            self.reset();
-        }
     }
 
     fn selected_detail(&self) -> Option<&WorkoutDetail> {
