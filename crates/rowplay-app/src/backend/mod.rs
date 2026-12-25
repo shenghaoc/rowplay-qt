@@ -327,24 +327,6 @@ fn catch_panic<T>(body: impl FnOnce() -> T) -> Option<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).ok()
 }
 
-/// Takes every queued event of a worker. Returns `None` when there is no
-/// receiver. When the worker has stopped, the receiver is dropped.
-fn drain_events<T>(events: &mut Option<std::sync::mpsc::Receiver<T>>) -> Option<Vec<T>> {
-    let receiver = events.take()?;
-    let mut drained = Vec::new();
-    loop {
-        match receiver.try_recv() {
-            Ok(event) => drained.push(event),
-            Err(std::sync::mpsc::TryRecvError::Empty) => {
-                *events = Some(receiver);
-                break;
-            }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
-        }
-    }
-    Some(drained)
-}
-
 /// Returns true if a token-store call reached the keychain, that is, for
 /// each result other than `Unavailable`.
 fn keychain_answered<T>(result: &Result<T, TokenStoreError>) -> bool {

@@ -3,9 +3,8 @@
 //! thread.
 //!
 //! As in [`crate::backend::sync`], `LiveSession` decides the timing on the Qt
-//! thread and `poll_recent` runs on the worker. The result goes through
-//! `mpsc`, and a `QThreadHandle` call makes `pump_events` read it. A QML
-//! `Timer` calls `pump_events` and `tick` also.
+//! thread and `poll_recent` runs on the worker, which posts the result to the
+//! Qt thread through a `QThreadHandle`. A QML `Timer` calls `tick`.
 //!
 //! Live mode polls the logbook. It does not use PM5, Bluetooth or FTMS.
 //!
@@ -14,17 +13,13 @@
 //! out. After a log out, `resetForSignOut` starts a new session and keeps
 //! the live-mode preferences.
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::mpsc::{Receiver, Sender, channel};
 
 use qtbridge::qobject;
-use qtbridge::{QThreadHandle, QmlElement, QmlObject};
+use qtbridge::{QmlElement, QmlObject};
+use rowplay_platform::account::WriteLease;
 use rowplay_platform::concept2::http::Concept2HttpClient;
 use rowplay_platform::live::{LivePollError, LivePollResult, poll_recent};
-use rowplay_platform::token_store::SecretToken;
-use rowplay_platform::workout_cache::WorkoutCache;
 use rowplay_viewmodel::dates::fmt_time_from_epoch_millis;
 use rowplay_viewmodel::live::{
     DEFAULT_LIVE_INTERVAL_SEC, InstantSource, LiveAction, LiveFailureKind, LiveSession,
@@ -32,15 +27,6 @@ use rowplay_viewmodel::live::{
 };
 
 use crate::backend::AppState;
-
-/// The message from the worker thread to the Qt thread.
-enum LiveEvent {
-    Finished {
-        outcome: Result<LivePollResult, LivePollError>,
-        /// `false` after a manual refresh, which does not move `next_poll_at`.
-        reschedule: bool,
-    },
-}
 
 /// The backend for the live-mode panel of the settings screen.
 pub(crate) struct LiveBackend {
@@ -59,7 +45,9 @@ pub(crate) struct LiveBackend {
     can_enable: bool,
 
     session: LiveSession,
-    events: Option<Receiver<LiveEvent>>,
+    /// Identifies the poll whose result the backend waits for. `poll_ended`
+    /// ignores the results of all others.
+    poll: Option<Arc<()>>,
 }
 
 impl Default for LiveBackend {
@@ -75,7 +63,7 @@ impl Default for LiveBackend {
             interval_sec: DEFAULT_LIVE_INTERVAL_SEC as i32,
             can_enable: false,
             session: LiveSession::default(),
-            events: None,
+            poll: None,
         };
         backend.start_fresh_session();
         backend
@@ -201,98 +189,6 @@ impl LiveBackend {
         self.live_changed();
     }
 
-    /// Reads the events of the worker. The worker queues the call, and a QML
-    /// timer calls it also while `polling` is true.
-    #[qslot]
-    fn pump_events(&mut self) {
-        let Some(drained) = super::drain_events(&mut self.events) else {
-            return;
-        };
-        let disconnected = self.events.is_none();
-
-        let now = SystemClock.now_ms();
-        for event in drained {
-            match event {
-                LiveEvent::Finished {
-                    outcome,
-                    reschedule,
-                } => {
-                    self.polling = false;
-                    self.events = None;
-                    match outcome {
-                        // Only a log out cancels a poll. The workouts that a
-                        // cancelled poll saved are new, and the subsequent poll
-                        // imports the others.
-                        Ok(result) => {
-                            self.session.on_poll_ok(now, &result.new_ids, reschedule);
-                            self.status_id.clear();
-                            self.status_retry_secs = 0;
-                            self.update_last_poll_text(now);
-                            if !result.new_ids.is_empty() {
-                                self.library_refresh_requested();
-                            }
-                        }
-                        Err(LivePollError::Unauthorized) => {
-                            let _ = self.session.on_poll_err(now, LiveFailureKind::Unauthorized);
-                            "liveMode.reauth".clone_into(&mut self.status_id);
-                            self.status_retry_secs = 0;
-                            self.update_last_poll_text(now);
-                            let _ = AppState::get().update_prefs(|prefs| {
-                                prefs.live_mode_enabled = false;
-                            });
-                        }
-                        Err(LivePollError::RateLimited { retry_after_secs }) => {
-                            let _ = self.session.on_poll_err(
-                                now,
-                                LiveFailureKind::RateLimited { retry_after_secs },
-                            );
-                            if let Some(secs) = retry_after_secs {
-                                "liveMode.rateLimitRetry".clone_into(&mut self.status_id);
-                                self.status_retry_secs = secs as i64;
-                            } else {
-                                "liveMode.rateLimit".clone_into(&mut self.status_id);
-                                self.status_retry_secs = 0;
-                            }
-                            self.update_last_poll_text(now);
-                        }
-                        Err(LivePollError::NotImplemented) => {
-                            // Demo mode has no poll, and this is not a success.
-                            let _ = self.session.on_poll_err(now, LiveFailureKind::Transient);
-                            "liveMode.notImplemented".clone_into(&mut self.status_id);
-                            self.status_retry_secs = 0;
-                            self.update_last_poll_text(now);
-                        }
-                        Err(_) => {
-                            let _ = self.session.on_poll_err(now, LiveFailureKind::Transient);
-                            // Each transient failure schedules a retry.
-                            // `hasWarning` shows three or more failures.
-                            if self.session.state.has_warning() {
-                                "liveMode.error".clone_into(&mut self.status_id);
-                            } else {
-                                "liveMode.errorRetry".clone_into(&mut self.status_id);
-                            }
-                            self.status_retry_secs = 0;
-                            self.update_last_poll_text(now);
-                        }
-                    }
-                    self.sync_from_session();
-                    self.live_changed();
-                }
-            }
-        }
-
-        if disconnected && self.polling {
-            self.polling = false;
-            self.events = None;
-            let _ = self
-                .session
-                .on_poll_err(SystemClock.now_ms(), LiveFailureKind::Transient);
-            "liveMode.error".clone_into(&mut self.status_id);
-            self.sync_from_session();
-            self.live_changed();
-        }
-    }
-
     /// Starts a new session after a log out emptied the cache
     /// (`Settings.accountDataCleared`).
     #[qslot]
@@ -305,7 +201,7 @@ impl LiveBackend {
 impl LiveBackend {
     /// Starts the session of a launch: the live-mode preferences, the ids of
     /// the cache as the known set, no poll and no status. After a log out the
-    /// worker is gone, thus the receiver drops a result that was not read.
+    /// worker is gone, and a result that was not applied has no effect.
     fn start_fresh_session(&mut self) {
         let state = AppState::get();
         let prefs = state.prefs();
@@ -315,7 +211,7 @@ impl LiveBackend {
         };
         self.session.state.interval_sec = parse_interval(prefs.live_interval_sec);
         self.seed_known_ids();
-        self.events = None;
+        self.poll = None;
         self.status_id.clear();
         self.status_retry_secs = 0;
         self.last_poll_text.clear();
@@ -363,9 +259,10 @@ impl LiveBackend {
             fmt_time_from_epoch_millis(epoch_ms as f64, language, prefs.home_timezone.as_deref());
     }
 
-    /// Starts the worker. `on_poll_ok` gets `reschedule`.
+    /// Starts a poll. `on_poll_ok` gets `reschedule`, which is false for a
+    /// manual refresh.
     fn start_poll_worker(&mut self, reschedule: bool) {
-        if self.events.is_some() {
+        if self.poll.is_some() {
             // A worker runs already.
             return;
         }
@@ -374,36 +271,16 @@ impl LiveBackend {
         self.live_changed();
 
         let state = AppState::get();
-        let demo = self.session.demo || state.prefs().demo_mode_enabled;
-        let known_ids = self.session.known_ids.clone();
-        let (sender, receiver) = channel::<LiveEvent>();
-        self.events = Some(receiver);
-
-        let invoker = self.get_thread_handle();
-        let cache = Arc::clone(&state.cache);
-
-        if demo {
+        if self.session.demo || state.prefs().demo_mode_enabled {
             // Demo mode does no HTTP and has no mock workout generator. Thus
             // the poll gives a not-implemented error and not an empty success.
-            std::thread::Builder::new()
-                .name("rowplay-live".to_owned())
-                .spawn(move || {
-                    let _ = known_ids;
-                    finish(
-                        &sender,
-                        &invoker,
-                        Err(LivePollError::NotImplemented),
-                        reschedule,
-                    );
-                })
-                .expect("spawn the live worker");
+            self.spawn_poll(None, reschedule, || Err(LivePollError::NotImplemented));
             return;
         }
 
         // A log out refuses the lease, but `tick` and `refresh` do not start
         // a poll during a log out. A refused poll is a transient failure.
         let Some(lease) = state.writers.lease() else {
-            self.events = None;
             self.polling = false;
             let _ = self
                 .session
@@ -418,7 +295,6 @@ impl LiveBackend {
             Ok(Some(token)) => token,
             Ok(None) => {
                 // No token outside demo mode: show the reauth status and stop.
-                self.events = None;
                 self.polling = false;
                 let now = SystemClock.now_ms();
                 let _ = self.session.on_poll_err(now, LiveFailureKind::Unauthorized);
@@ -431,7 +307,6 @@ impl LiveBackend {
                 return;
             }
             Err(_) => {
-                self.events = None;
                 self.polling = false;
                 let now = SystemClock.now_ms();
                 let _ = self.session.on_poll_err(now, LiveFailureKind::Transient);
@@ -444,56 +319,125 @@ impl LiveBackend {
 
         // A log out sets the flag, and the poll stops before its next detail.
         let cancel = lease.cancel_flag();
+        let cache = Arc::clone(&state.cache);
+        let known_ids = self.session.known_ids.clone();
+        self.spawn_poll(Some(lease), reschedule, move || {
+            let client = Concept2HttpClient::new(token)
+                .map_err(|_| LivePollError::Client("client init failed".into()))?;
+            poll_recent(&client, cache.as_ref(), &known_ids, &cancel)
+        });
+    }
+
+    /// Runs `poll` on a worker, which posts the result to `poll_ended` and
+    /// then releases the lease.
+    fn spawn_poll(
+        &mut self,
+        lease: Option<WriteLease>,
+        reschedule: bool,
+        poll: impl FnOnce() -> Result<LivePollResult, LivePollError> + Send + 'static,
+    ) {
+        let run = Arc::new(());
+        self.poll = Some(Arc::clone(&run));
+        // `invoke_mut` aborts if the backend is already borrowed, which only a
+        // nested event loop in a `LiveBackend` slot can cause. No code in
+        // `src/` or `qml/` runs one (docs/qt-bridges-notes.md).
+        let invoker = self.get_thread_handle();
         std::thread::Builder::new()
             .name("rowplay-live".to_owned())
             .spawn(move || {
-                run_live_poll(
-                    token, &cache, &known_ids, &cancel, reschedule, &sender, &invoker,
-                );
-                // Release the lease after the writes and the `Finished` event.
+                let outcome = super::catch_panic(poll);
+                invoker.invoke_mut(move |live| live.poll_ended(&run, outcome, reschedule));
+                // Release the lease after the writes and the result.
                 drop(lease);
             })
             .expect("spawn the live worker");
     }
-}
 
-fn finish(
-    sender: &Sender<LiveEvent>,
-    invoker: &QThreadHandle<LiveBackend>,
-    outcome: Result<LivePollResult, LivePollError>,
-    reschedule: bool,
-) {
-    let _ = sender.send(LiveEvent::Finished {
-        outcome,
-        reschedule,
-    });
-    // `invoke_mut` aborts if the backend is already borrowed, which only a
-    // nested event loop in a `LiveBackend` slot can cause. No code in `src/`
-    // or `qml/` runs one (see `sync::poke`). `pump_events` mutates the
-    // session, thus a shared `invoke` is not sufficient.
-    invoker.invoke_mut(LiveBackend::pump_events);
-}
-
-fn run_live_poll(
-    token: SecretToken,
-    cache: &Arc<dyn WorkoutCache>,
-    known_ids: &BTreeSet<i64>,
-    cancel: &AtomicBool,
-    reschedule: bool,
-    sender: &Sender<LiveEvent>,
-    invoker: &QThreadHandle<LiveBackend>,
-) {
-    let Ok(client) = Concept2HttpClient::new(token) else {
-        finish(
-            sender,
-            invoker,
-            Err(LivePollError::Client("client init failed".into())),
-            reschedule,
-        );
-        return;
-    };
-    let outcome = poll_recent(&client, cache.as_ref(), known_ids, cancel);
-    finish(sender, invoker, outcome, reschedule);
+    /// Applies the result of the poll `run`, or `None` if its worker panicked.
+    /// The result of a poll that is not the current poll has no effect.
+    fn poll_ended(
+        &mut self,
+        run: &Arc<()>,
+        outcome: Option<Result<LivePollResult, LivePollError>>,
+        reschedule: bool,
+    ) {
+        if !self
+            .poll
+            .as_ref()
+            .is_some_and(|poll| Arc::ptr_eq(poll, run))
+        {
+            return;
+        }
+        self.poll = None;
+        let now = SystemClock.now_ms();
+        let Some(outcome) = outcome else {
+            // Without live mode there is no poll to report.
+            if self.polling {
+                let _ = self.session.on_poll_err(now, LiveFailureKind::Transient);
+                "liveMode.error".clone_into(&mut self.status_id);
+                self.sync_from_session();
+                self.live_changed();
+            }
+            return;
+        };
+        self.polling = false;
+        match outcome {
+            // Only a log out cancels a poll. The workouts that a cancelled
+            // poll saved are new, and the subsequent poll imports the others.
+            Ok(result) => {
+                self.session.on_poll_ok(now, &result.new_ids, reschedule);
+                self.status_id.clear();
+                self.status_retry_secs = 0;
+                self.update_last_poll_text(now);
+                if !result.new_ids.is_empty() {
+                    self.library_refresh_requested();
+                }
+            }
+            Err(LivePollError::Unauthorized) => {
+                let _ = self.session.on_poll_err(now, LiveFailureKind::Unauthorized);
+                "liveMode.reauth".clone_into(&mut self.status_id);
+                self.status_retry_secs = 0;
+                self.update_last_poll_text(now);
+                let _ = AppState::get().update_prefs(|prefs| {
+                    prefs.live_mode_enabled = false;
+                });
+            }
+            Err(LivePollError::RateLimited { retry_after_secs }) => {
+                let _ = self
+                    .session
+                    .on_poll_err(now, LiveFailureKind::RateLimited { retry_after_secs });
+                if let Some(secs) = retry_after_secs {
+                    "liveMode.rateLimitRetry".clone_into(&mut self.status_id);
+                    self.status_retry_secs = secs as i64;
+                } else {
+                    "liveMode.rateLimit".clone_into(&mut self.status_id);
+                    self.status_retry_secs = 0;
+                }
+                self.update_last_poll_text(now);
+            }
+            Err(LivePollError::NotImplemented) => {
+                // Demo mode has no poll, and this is not a success.
+                let _ = self.session.on_poll_err(now, LiveFailureKind::Transient);
+                "liveMode.notImplemented".clone_into(&mut self.status_id);
+                self.status_retry_secs = 0;
+                self.update_last_poll_text(now);
+            }
+            Err(_) => {
+                let _ = self.session.on_poll_err(now, LiveFailureKind::Transient);
+                // Each transient failure schedules a retry. `hasWarning` shows
+                // three or more failures.
+                if self.session.state.has_warning() {
+                    "liveMode.error".clone_into(&mut self.status_id);
+                } else {
+                    "liveMode.errorRetry".clone_into(&mut self.status_id);
+                }
+                self.status_retry_secs = 0;
+                self.update_last_poll_text(now);
+            }
+        }
+        self.sync_from_session();
+        self.live_changed();
+    }
 }
 
 // Manual registration keeps the `RowPlay` URI (docs/qt-bridges-notes.md).
@@ -503,4 +447,59 @@ impl QmlElement for LiveBackend {
     const MAJOR_VERSION: u8 = 1;
     const MINOR_VERSION: u8 = 0;
     const IS_SINGLETON: bool = true;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A backend that waits for the result of a due poll.
+    fn polling() -> (LiveBackend, Arc<()>) {
+        let run = Arc::new(());
+        let mut live = LiveBackend::default();
+        live.session.demo = true;
+        live.session.enable(0);
+        assert_eq!(live.session.on_tick(i64::MAX), LiveAction::StartPoll);
+        live.poll = Some(Arc::clone(&run));
+        live.sync_from_session();
+        assert!(live.polling);
+        (live, run)
+    }
+
+    #[test]
+    fn a_result_ends_its_poll() {
+        let (mut live, run) = polling();
+        live.poll_ended(&run, Some(Err(LivePollError::NotImplemented)), true);
+        assert!(!live.polling);
+        assert!(live.poll.is_none(), "the next poll can start");
+        assert_eq!(live.status_id, "liveMode.notImplemented");
+        assert_eq!(live.failure_count, 1);
+    }
+
+    #[test]
+    fn a_worker_that_panics_reports_a_failed_poll() {
+        let (mut live, run) = polling();
+        let outcome = crate::backend::catch_panic(|| panic!("a panic in the worker"));
+        live.poll_ended(&run, outcome, true);
+        assert!(!live.polling);
+        assert!(live.poll.is_none(), "the next poll can start");
+        assert_eq!(live.status_id, "liveMode.error");
+        assert_eq!(live.failure_count, 1);
+    }
+
+    /// The result of a poll from before a log out, or of a poll that a new
+    /// poll replaced, changes nothing.
+    #[test]
+    fn the_result_of_a_replaced_poll_is_ignored() {
+        let (mut live, old) = polling();
+        live.reset_for_sign_out();
+        live.poll_ended(&old, Some(Err(LivePollError::NotImplemented)), true);
+        assert_eq!(live.status_id, "");
+        assert_eq!(live.failure_count, 0);
+
+        let (mut live, _run) = polling();
+        live.poll_ended(&old, None, true);
+        assert!(live.polling);
+        assert_eq!(live.failure_count, 0);
+    }
 }

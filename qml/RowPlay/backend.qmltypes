@@ -184,9 +184,6 @@ Module {
             name: "tick"
         }
         Method {
-            name: "pumpEvents"
-        }
-        Method {
             name: "resetForSignOut"
         }
     }

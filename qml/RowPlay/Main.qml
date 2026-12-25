@@ -748,16 +748,8 @@ ApplicationWindow {
         }
     }
 
-    // A fallback for the worker thread's cross-thread events: while a
-    // live-mode poll runs, a timer also drains the event pump
-    // (docs/qt-bridges-notes.md).
-    Timer {
-        interval: 50
-        repeat: true
-        running: Live.polling
-        onTriggered: Live.pumpEvents()
-    }
-    // The same for the log-out worker.
+    // A fallback for the worker thread's cross-thread events: during a log
+    // out, a timer also drains the event pump (docs/qt-bridges-notes.md).
     Timer {
         interval: 50
         repeat: true
