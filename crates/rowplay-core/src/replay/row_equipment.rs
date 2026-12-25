@@ -2,7 +2,7 @@
 //! Equipment contract of the rowing shell: contact landmarks and
 //! closed-chain solves.
 //!
-//! Geometry only, no Qt, no I/O. The shell (`rowing-shell.blend`,
+//! Geometry only, no I/O. The shell (`rowing-shell.blend`,
 //! `tools/blender/rowing-shell.md`) owns the floor, footboard and heel cups. The foot target is
 //! `pose::geometry::ROW_FOOT`.
 

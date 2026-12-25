@@ -9,8 +9,7 @@
 //! - The POSITION bounds are finite and the world extent is plausible.
 //! - The names agree with the inventory of the contract.
 //!
-//! `build.rs` runs the validator on each vendored pair. The reader does
-//! not use Qt.
+//! `build.rs` runs the validator on each vendored pair.
 
 use std::collections::BTreeSet;
 

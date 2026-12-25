@@ -237,9 +237,9 @@ application menu.
 ## Layout
 
 ```
-crates/rowplay-core/       domain logic: no Qt, no I/O
+crates/rowplay-core/       domain logic: no I/O
 crates/rowplay-platform/   services with mocks: token store, cache, Concept2 client, preferences, sync, paths
-crates/rowplay-viewmodel/  UI logic without Qt: navigation, date display, settings options, screen view models
+crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options, screen view models
 crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
 crates/rowplay-quicktest/  Qt Quick Test for the QML component tests (development only)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [package]
 name = "rowplay-viewmodel"
-description = "Qt-free UI logic for rowplay-qt: navigation state, locale date display, settings options, library/dashboard/detail/stroke view models. No Qt, no I/O."
+description = "UI logic for rowplay-qt: navigation state, locale date display, settings options, library/dashboard/detail/stroke view models. No I/O."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
