@@ -102,6 +102,10 @@ its design is in [athlete.md](athlete.md).
   local edits.
 - **Single-scull rig in rowplay.** The rig and the cockpit of the real
   single scull are not ported back to the web application.
+- **Workout clock in rowplay.** The workout clock, the exact race gap and
+  the ghost on the shared clock (ADR 0034) are not ported back to the web
+  application. The fixtures `replay-race-gap-parity.json` and
+  `replay-race-result-parity.json` hold the new values.
 
 ### Logbook and analytics
 

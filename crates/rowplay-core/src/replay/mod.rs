@@ -35,8 +35,7 @@ pub use motion::{PerfGovernor, damp_factor};
 pub use motion_graph::{ReplayMotionGraph, sample_motion_graph};
 pub use quality::{QualityBudgets, RenderQuality};
 pub use race_gap::{
-    ghost_distance, ghost_elapsed_at, ghost_frame, race_gap_metres, race_gap_seconds,
-    relative_duration,
+    ghost_distance, ghost_frame, race_gap_metres, race_gap_seconds, workout_duration,
 };
 pub use race_result::{RaceOutcome, race_result};
 pub use rivals::{ParsedTrace, constant_pace_strokes, parse_rival_file};

@@ -1,12 +1,18 @@
 {
-  "description": "Parity fixture for ReplayRaceGap helpers. Expected values match the verified web replayGap.ts computations. No user information, tokens, account identifiers, or real workout data.",
+  "description": "Parity fixture for the race gap helpers. The metres are those of the web replayGap.ts. rowplay-qt changed the seconds and the ghost alignment to the workout clock: the gap is the time since the leader was at the trailer's logged distance, and the ghost has no first-stroke offset (docs/parity-coverage.md, a fix to port back to rowplay). No user information, tokens, account identifiers, or real workout data.",
   "cases": [
     {
       "label": "player ahead by 42m at 2:00/500m pace",
       "playerD": 1520,
       "ghostD": 1478,
       "expectedGapM": 42,
-      "playerPacePer500m": 120,
+      "t": 364.8,
+      "playerStrokes": [
+        {"t": 364.8, "d": 1520, "pace": 120, "cadence": 30, "watts": 200}
+      ],
+      "ghostStrokes": [
+        {"t": 364.8, "d": 1478, "pace": 120, "cadence": 30, "watts": 200}
+      ],
       "expectedGapSec": 10.08
     },
     {
@@ -14,7 +20,13 @@
       "playerD": 1478,
       "ghostD": 1520,
       "expectedGapM": -42,
-      "playerPacePer500m": 120,
+      "t": 364.8,
+      "playerStrokes": [
+        {"t": 364.8, "d": 1478, "pace": 120, "cadence": 30, "watts": 200}
+      ],
+      "ghostStrokes": [
+        {"t": 364.8, "d": 1520, "pace": 120, "cadence": 30, "watts": 200}
+      ],
       "expectedGapSec": -10.08
     },
     {
@@ -22,56 +34,81 @@
       "playerD": 1500,
       "ghostD": 1500,
       "expectedGapM": 0,
-      "playerPacePer500m": 120,
+      "t": 360,
+      "playerStrokes": [
+        {"t": 360, "d": 1500, "pace": 120, "cadence": 30, "watts": 200}
+      ],
+      "ghostStrokes": [
+        {"t": 360, "d": 1500, "pace": 120, "cadence": 30, "watts": 200}
+      ],
       "expectedGapSec": 0
     },
     {
-      "label": "zero pace produces zero seconds",
-      "playerD": 1600,
-      "ghostD": 1500,
-      "expectedGapM": 100,
-      "playerPacePer500m": 0,
-      "expectedGapSec": 0
+      "label": "the leader changed pace: the time since it was at the trailer's distance",
+      "playerD": 1000,
+      "ghostD": 300,
+      "expectedGapM": 700,
+      "t": 200,
+      "playerStrokes": [
+        {"t": 100, "d": 400, "pace": 125, "cadence": 30, "watts": 200},
+        {"t": 200, "d": 1000, "pace": 83.3, "cadence": 30, "watts": 200}
+      ],
+      "ghostStrokes": [
+        {"t": 200, "d": 300, "pace": 333.3, "cadence": 30, "watts": 200}
+      ],
+      "expectedGapSec": 125
+    },
+    {
+      "label": "the gap holds after the two finish",
+      "playerD": 2000,
+      "ghostD": 2000,
+      "expectedGapM": 0,
+      "t": 413,
+      "playerStrokes": [
+        {"t": 200, "d": 1000, "pace": 100, "cadence": 30, "watts": 200},
+        {"t": 400, "d": 2000, "pace": 100, "cadence": 30, "watts": 200}
+      ],
+      "ghostStrokes": [
+        {"t": 205, "d": 1000, "pace": 102.5, "cadence": 30, "watts": 200},
+        {"t": 410, "d": 2000, "pace": 102.5, "cadence": 30, "watts": 200}
+      ],
+      "expectedGapSec": 10
     },
     {
       "label": "non-finite player distance",
       "playerD": "Infinity",
       "ghostD": 1500,
-      "expectedGapM": -1500,
-      "playerPacePer500m": 120,
-      "expectedGapSec": -360
+      "expectedGapM": -1500
     },
     {
       "label": "non-finite ghost distance",
       "playerD": 1500,
       "ghostD": "Infinity",
-      "expectedGapM": 1500,
-      "playerPacePer500m": 120,
-      "expectedGapSec": 360
+      "expectedGapM": 1500
     },
     {
       "label": "ghost interpolation midway between samples",
-      "elapsed": 30,
+      "t": 30,
       "ghostStrokes": [
         {"t": 10, "d": 100, "pace": 120, "cadence": 30, "heartRate": 140, "watts": 200},
         {"t": 20, "d": 200, "pace": 120, "cadence": 30, "heartRate": 142, "watts": 200},
         {"t": 30, "d": 300, "pace": 120, "cadence": 30, "heartRate": 144, "watts": 200},
         {"t": 40, "d": 400, "pace": 120, "cadence": 30, "heartRate": 146, "watts": 200}
       ],
-      "expectedGhostDistance": 400
+      "expectedGhostDistance": 300
     },
     {
-      "label": "clamp before ghost start",
-      "elapsed": -10,
+      "label": "clamp before the workout start",
+      "t": -10,
       "ghostStrokes": [
         {"t": 10, "d": 100, "pace": 120, "cadence": 30, "heartRate": 140, "watts": 200},
         {"t": 20, "d": 200, "pace": 120, "cadence": 30, "heartRate": 142, "watts": 200}
       ],
-      "expectedGhostDistance": 100
+      "expectedGhostDistance": 0
     },
     {
       "label": "clamp after ghost finish",
-      "elapsed": 100,
+      "t": 100,
       "ghostStrokes": [
         {"t": 10, "d": 100, "pace": 120, "cadence": 30, "heartRate": 140, "watts": 200},
         {"t": 20, "d": 200, "pace": 120, "cadence": 30, "heartRate": 142, "watts": 200}
@@ -79,22 +116,22 @@
       "expectedGhostDistance": 200
     },
     {
-      "label": "native non-zero timestamp origin",
-      "elapsed": 15,
+      "label": "a first row after the start is on the workout clock",
+      "t": 15,
       "ghostStrokes": [
         {"t": 5, "d": 50, "pace": 120, "cadence": 30, "heartRate": 140, "watts": 200},
         {"t": 15, "d": 150, "pace": 120, "cadence": 30, "heartRate": 142, "watts": 200},
         {"t": 25, "d": 250, "pace": 120, "cadence": 30, "heartRate": 144, "watts": 200}
       ],
-      "expectedGhostDistance": 200
+      "expectedGhostDistance": 150
     },
     {
-      "label": "relative duration with non-zero timestamp origin",
+      "label": "the workout duration is the logbook time",
       "ghostStrokes": [
         {"t": 5, "d": 50, "pace": 120, "cadence": 30, "heartRate": 140, "watts": 200},
         {"t": 65, "d": 650, "pace": 120, "cadence": 30, "heartRate": 144, "watts": 200}
       ],
-      "expectedRelativeDuration": 60
+      "expectedWorkoutDuration": 65
     }
   ]
 }

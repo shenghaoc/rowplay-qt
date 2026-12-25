@@ -6,7 +6,7 @@ use rowplay_core::formatting::{fmt_distance_in, fmt_pace_bare, fmt_time};
 use rowplay_core::models::DistanceUnit;
 use rowplay_core::num::{js_round, js_to_fixed};
 use rowplay_core::replay::engine::Frame;
-use rowplay_core::replay::race_gap::{race_gap_metres, race_gap_seconds};
+use rowplay_core::replay::race_gap::race_gap_metres;
 
 /// The formatted HUD values for one frame.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -60,8 +60,8 @@ pub fn hud_bundle(strings: &HudStrings) -> String {
 
 /// Returns the numeric HUD block of the frame bundle (`frame::HUD_DISTANCE`
 /// to `frame::HUD_PROGRESS`), in the order and units of the layout.
-/// `speed` (m/s) is that of the distance curve
-/// (`ReplayState::position`). The ghost gap is NaN.
+/// `speed` (m/s) is that of the scene (`ReplayState::position`), and
+/// `total_seconds` the logbook time. The ghost gap is NaN.
 #[must_use]
 pub fn hud_numbers(frame: &Frame, speed: f64, total_seconds: f64) -> [f32; 8] {
     let remaining = if total_seconds.is_finite() {
@@ -84,13 +84,21 @@ pub fn hud_numbers(frame: &Frame, speed: f64, total_seconds: f64) -> [f32; 8] {
 /// Returns the race gap between the player and the ghost for the bridge, as
 /// `ahead|<metres>|<seconds>` or `behind|<metres>|<seconds>`.
 ///
-/// A gap of zero is `ahead`. The function rounds the two numbers as
-/// JavaScript does and adds the `s` to the seconds.
+/// `seconds` is the exact gap on the workout clock, positive when the player
+/// leads (`race_gap::race_gap_seconds`). The side is that of the metres; at
+/// one distance, as after the two finish, it is that of the seconds, and a
+/// gap of zero is `ahead`. The function rounds the two numbers as JavaScript
+/// does and adds the `s` to the seconds.
 #[must_use]
-pub fn race_gap_bundle(player: &Frame, ghost: &Frame) -> String {
+pub fn race_gap_bundle(player: &Frame, ghost: &Frame, seconds: f64) -> String {
     let metres = race_gap_metres(player.d, ghost.d);
-    let seconds = race_gap_seconds(metres, player.pace);
-    let side = if metres >= 0.0 { "ahead" } else { "behind" };
+    let ahead = if metres == 0.0 {
+        seconds >= 0.0 || seconds.is_nan()
+    } else {
+        metres > 0.0
+    };
+    let side = if ahead { "ahead" } else { "behind" };
+    let seconds = if seconds.is_finite() { seconds } else { 0.0 };
     format!(
         "{side}|{}|{}s",
         js_round(metres).abs(),
@@ -112,10 +120,11 @@ pub(crate) const RACE_FINISH_TOLERANCE_SECONDS: f64 = 0.05;
 
 /// Returns true if the replay of the player is at its finish line, where the
 /// race verdict shows. The caller examines the ghost.
-/// The two times are those of the player, from its first stroke.
+/// The two times are on the workout clock: `finish_seconds` is the logbook
+/// time of the player.
 #[must_use]
-pub fn race_finished(elapsed_seconds: f64, duration_seconds: f64) -> bool {
-    duration_seconds > 0.0 && elapsed_seconds >= duration_seconds - RACE_FINISH_TOLERANCE_SECONDS
+pub fn race_finished(elapsed_seconds: f64, finish_seconds: f64) -> bool {
+    finish_seconds > 0.0 && elapsed_seconds >= finish_seconds - RACE_FINISH_TOLERANCE_SECONDS
 }
 
 #[cfg(test)]
@@ -173,30 +182,51 @@ mod tests {
         assert!((numbers[6] - (1200.0 - frame().t) as f32).abs() < 1e-3);
     }
 
-    /// The expected strings are golden outputs from Node. The comparison has
-    /// no tolerance.
+    /// The expected strings are golden outputs from Node: the side and the
+    /// rounding. The seconds are inputs, the web estimate of each case (the
+    /// metres at the pace of the player); the exact gap comes from the core.
+    /// The comparison has no tolerance.
     #[test]
     fn the_race_gap_follows_the_webs_side_and_rounding() {
-        let at = |d: f64, pace: f64| Frame { d, pace, ..frame() };
-        for (player, ghost, expected) in [
-            (at(520.4, 120.0), at(500.0, 120.0), "ahead|20|4.9s"),
-            (at(485.0, 120.0), at(500.0, 120.0), "behind|15|3.6s"),
+        let at = |d: f64| Frame { d, ..frame() };
+        for (player, ghost, seconds, expected) in [
+            (at(520.4), at(500.0), 20.4 * 120.0 / 500.0, "ahead|20|4.9s"),
+            (
+                at(485.0),
+                at(500.0),
+                -15.0 * 120.0 / 500.0,
+                "behind|15|3.6s",
+            ),
             // A gap of zero is `ahead`, also at the start line.
-            (at(0.0, 120.0), at(0.0, 120.0), "ahead|0|0.0s"),
+            (at(0.0), at(0.0), 0.0, "ahead|0|0.0s"),
             // A gap of less than 0.5 m keeps its side.
-            (at(499.7, 120.0), at(500.0, 120.0), "behind|0|0.1s"),
+            (at(499.7), at(500.0), -0.3 * 120.0 / 500.0, "behind|0|0.1s"),
             // `Math.round` rounds a half up: -2.5 m is 2 m behind.
-            (at(502.5, 120.0), at(500.0, 120.0), "ahead|3|0.6s"),
-            (at(497.5, 120.0), at(500.0, 120.0), "behind|2|0.6s"),
-            (at(100.0, 110.0), at(1350.5, 110.0), "behind|1250|275.1s"),
+            (at(502.5), at(500.0), 2.5 * 120.0 / 500.0, "ahead|3|0.6s"),
+            (at(497.5), at(500.0), -2.5 * 120.0 / 500.0, "behind|2|0.6s"),
+            (
+                at(100.0),
+                at(1350.5),
+                -1250.5 * 110.0 / 500.0,
+                "behind|1250|275.1s",
+            ),
             // `toFixed` rounds an exact tie away from zero: 0.25 s is 0.3.
-            (at(501.25, 100.0), at(500.0, 100.0), "ahead|1|0.3s"),
-            // With no pace, the seconds are zero.
-            (at(510.0, 0.0), at(500.0, 120.0), "ahead|10|0.0s"),
-            (at(2000.0, 105.2), at(1987.95, 105.2), "ahead|12|2.5s"),
+            (at(501.25), at(500.0), 0.25, "ahead|1|0.3s"),
+            (at(510.0), at(500.0), 0.0, "ahead|10|0.0s"),
+            (
+                at(2000.0),
+                at(1987.95),
+                12.05 * 105.2 / 500.0,
+                "ahead|12|2.5s",
+            ),
+            // After the two finish the distances are equal and the gap holds:
+            // the seconds give the side.
+            (at(2000.0), at(2000.0), -10.0, "behind|0|10.0s"),
+            (at(2000.0), at(2000.0), 10.0, "ahead|0|10.0s"),
+            (at(500.0), at(500.0), f64::NAN, "ahead|0|0.0s"),
         ] {
             assert_eq!(
-                race_gap_bundle(&player, &ghost),
+                race_gap_bundle(&player, &ghost, seconds),
                 expected,
                 "player at {} m, ghost at {} m",
                 player.d,
@@ -227,7 +257,7 @@ mod tests {
         assert!(!race_finished(419.9, 420.0), "a tenth short");
         assert!(race_finished(419.95, 420.0), "within 0.05 s");
         assert!(race_finished(420.0, 420.0), "the end");
-        assert!(!race_finished(0.0, 0.0), "no duration, no race");
+        assert!(!race_finished(0.0, 0.0), "no finish, no race");
         assert!(!race_finished(f64::NAN, 420.0), "no clock, no finish");
     }
 }

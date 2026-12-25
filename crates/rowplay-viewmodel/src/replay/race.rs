@@ -15,7 +15,6 @@ use noise::Perlin;
 use rowplay_core::models::{Sport, WorkoutDetail};
 use rowplay_core::replay::engine::ReplayState;
 use rowplay_core::replay::monotone_curve::CurvePoint;
-use rowplay_core::replay::race_gap::ghost_elapsed_at;
 use rowplay_core::replay::stroke_model::{
     StrokePose, StrokeTimeline, build_stroke_timeline, stroke_pose_at,
 };
@@ -35,9 +34,13 @@ pub struct Playback {
 
 impl Playback {
     fn new(workout: &WorkoutDetail) -> Self {
-        let state = ReplayState::new(workout.strokes.clone());
+        let state = ReplayState::for_workout(
+            workout.strokes.clone(),
+            workout.workout.time,
+            workout.workout.distance,
+        );
         let timeline = build_stroke_timeline(
-            &workout.strokes,
+            state.line(),
             workout.workout.sport,
             workout.workout.has_stroke_data,
         );
@@ -61,7 +64,7 @@ impl Playback {
     /// its logged sample.
     #[must_use]
     pub fn stroke_pose(&self) -> StrokePose {
-        stroke_pose_at(&self.timeline, self.state.logged_time())
+        stroke_pose_at(&self.timeline, self.state.time())
     }
 
     /// Returns the displacement from the mean distance (m) and its speed
@@ -71,9 +74,7 @@ impl Playback {
     pub fn surge(&self) -> CurvePoint {
         self.surge
             .as_ref()
-            .map_or_else(CurvePoint::default, |surge| {
-                surge.at(self.state.logged_time())
-            })
+            .map_or_else(CurvePoint::default, |surge| surge.at(self.state.time()))
     }
 
     /// Returns the accents of the rig at the playback time. `cues` are those
@@ -89,7 +90,7 @@ impl Playback {
         // The surge has the scale of the course, as the mean distance. With a
         // larger one, the boat goes back on the course in each stroke.
         let scale = course.lane_scale(self.state.position().value, lane);
-        let strokes = self.timeline.phase.at(self.state.logged_time()).value;
+        let strokes = self.timeline.phase.at(self.state.time()).value;
         accents(
             course.sport(),
             cues,
@@ -236,16 +237,14 @@ impl Race {
         moved
     }
 
-    /// Puts the rival at the absolute frame time of the player, not at a time
-    /// from the first stroke of the rival.
+    /// Puts the rival at the time of the player on the shared workout
+    /// clock.
     ///
     /// The rival state gets a seek only, not a play. After the end of a
     /// shorter rival, the rival stays at its last stroke.
     fn sync_rival(&mut self) {
         if let Some(rival) = &mut self.rival {
-            let player = &self.player.state;
-            let at = ghost_elapsed_at(player.time(), player.strokes(), rival.state.strokes());
-            rival.state.seek(at);
+            rival.state.seek(self.player.state.time());
         }
     }
 }
@@ -362,9 +361,8 @@ mod tests {
         assert_eq!(race.set_rival(&demo(1016)), Ok(()));
     }
 
-    /// The expected value comes from `sample_at` and not from
-    /// `ghost_elapsed_at`. The tolerance is for the rounding difference
-    /// between the two calculations.
+    /// The rival is at the time of the player on the shared workout clock,
+    /// and its figures stop at the end of its line.
     #[test]
     fn the_rival_stays_at_the_players_instant() {
         let (player, rival) = (demo(1001), demo(1002));
@@ -373,10 +371,10 @@ mod tests {
         race.set_rival(&rival).expect("its own sport");
 
         let check = |checked: &Race, what: &str| {
-            let state = checked.player().state();
-            let at = state.strokes()[0].t + state.time();
-            let expected = sample_at(&rival.strokes, at).d;
-            let d = checked.rival().expect("a rival").state().current_frame().d;
+            let time = checked.player().state().time();
+            let ghost = checked.rival().expect("a rival").state();
+            let expected = sample_at(ghost.line(), time.min(ghost.duration())).d;
+            let d = ghost.current_frame().d;
             assert!((d - expected).abs() < 1e-9, "{what}: {d} vs {expected}");
         };
         check(&race, "joining mid-race");
@@ -405,7 +403,7 @@ mod tests {
 
     /// The largest distance between the scene (the curve) and the figures
     /// (the logged line) in the demo workouts with stroke data. The curve is
-    /// that of the playback, through each row.
+    /// that of the playback, from the start line through each row.
     ///
     /// In each interval the scene is at most one quarter of the distance of
     /// the interval from the figures (ADR 0031). The last row of a demo
@@ -419,15 +417,15 @@ mod tests {
             if !detail.workout.has_stroke_data {
                 continue;
             }
-            let rows = &detail.strokes;
-            let full = rows[rows.len() - 3].t - rows[0].t;
             let mut race = Race::new(&detail);
+            let rows = race.player().state().line().to_vec();
+            let full = rows[rows.len() - 3].t;
             let duration = race.player().state().duration();
             for step in 0..=20_000 {
                 race.seek(duration * f64::from(step) / 20_000.0);
                 let state = race.player().state();
                 let gap = (state.position().value - state.current_frame().d).abs();
-                let t = state.time() + rows[0].t;
+                let t = state.time();
                 let next = rows
                     .partition_point(|row| row.t <= t)
                     .clamp(1, rows.len() - 1);
@@ -468,17 +466,16 @@ mod tests {
         }
     }
 
-    /// The catch of each stroke is on its logged sample, for the player and
-    /// the ghost, also where the first sample is not at 0 s.
+    /// The catch of each stroke is on its logged sample on the workout
+    /// clock, for the player and the ghost.
     #[test]
     fn each_catch_is_on_its_logged_sample() {
         let mut race = Race::new(&demo(1001));
         race.set_rival(&demo(1002)).expect("a RowErg rival");
-        let origin = race.player().state().logged_time();
-        assert!(origin > 0.0, "the first sample is the end of a stroke");
         let entries = race.player().timeline().entries.clone();
+        assert!(entries[0].start_t == 0.0 && entries[0].end_t > 0.0);
         for pair in entries.windows(2).step_by(9) {
-            race.seek(pair[0].end_t - origin + 1e-6);
+            race.seek(pair[0].end_t + 1e-6);
             let pose = race.player().stroke_pose();
             assert_eq!(pose.index, pair[1].index);
             assert!(pose.cycle_frac < 1e-5, "{pose:?}");

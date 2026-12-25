@@ -274,7 +274,8 @@ in the Rust column shows that the port follows Studio.
 | RowErg drive share | 0.38, with changes for rate, power and duration | The same | `rower_drive_share`, 39 % at 20 spm to 54 % at 40 spm | ADR 0032. Kleshnev 2012. |
 | RowErg sequence and blade | Authored windows | The same | Published start and peak times of the legs, the trunk and the arms in the drive; the blade windows and the arms' return of the single scull, which keep the hands out of the body and reach the catch angle (`motion_graph`) | ADR 0032. Kleshnev, RBN 2007 to 2012. |
 | Playback clock | `requestAnimationFrame` loop | Tick-driven state | Studio. The clock runs only while the replay plays. | A `FrameAnimation` renders at display rate. A change while paused renders its own frame. |
-| Ghost clock | Sampled at the player's frame time | Elapsed from the ghost's first stroke | Web (`race_gap::ghost_elapsed_at`) | The two agree only for equal start times. |
+| Ghost clock | Sampled at the player's frame time | Elapsed from the ghost's first stroke | The shared workout clock from 0 s (`race_gap::ghost_frame`) | ADR 0034. A fix to port back to rowplay. |
+| Race gap in seconds | Difference of elapsed times | The same | The time since the leader was at the trailer's distance (`race_gap::race_gap_seconds`) | ADR 0034. A fix to port back to rowplay. |
 | Rival's sport | `areComparable`: sport, axis, band | The same | `race::Race` takes a rival of the same sport only | The scene draws one sport. The axis rule stays in `comparability`. |
 | Verdict time | `frame.t >= duration - 0.05` | From the target crossing | Web (`hud::race_finished`) | |
 | `sample_at`, non-finite `t` | `NaN` | Zero frame | Studio | |

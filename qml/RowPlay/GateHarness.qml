@@ -1435,7 +1435,7 @@ Item {
             case 68: harness.seekTo(208.404); harness.grabSettledScene("phase-row-catch"); break
             case 69: harness.seekTo(208.884); harness.grabSettledScene("phase-row-middrive"); break
             case 70: harness.seekTo(209.371); harness.grabSettledScene("phase-row-finish"); break
-            case 71: harness.seekTo(209.884); harness.grabSettledScene("phase-row-midrecovery"); break
+            case 71: harness.seekTo(209.941); harness.grabSettledScene("phase-row-midrecovery"); break
             case 72: Replay.loadWorkout(1003); Replay.loadGhost(1008); break
             case 73: harness.seekTo(117.202); harness.grabSettledScene("phase-ski-catch"); break
             case 74: harness.seekTo(117.399); harness.grabSettledScene("phase-ski-middrive"); break
