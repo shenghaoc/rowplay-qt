@@ -15,7 +15,8 @@
 //! The curve is a cubic Hermite for each segment. `glam` gives the vectors.
 //! The code is in the project because no established crate puts an
 //! arc-length table, an up direction and the two continuations on a curve
-//! (ADR 0007).
+//! (ADR 0007). `ndarray-interp` fits a closed cubic spline, but it gives no
+//! derivative of the curve, which is the direction of travel.
 
 use glam::DVec3;
 
@@ -113,6 +114,10 @@ const LENGTH_DEPTH: u32 = 16;
 /// The largest number of steps to find a parameter. Newton's method needs
 /// three or four; 60 halvings find each parameter without it.
 const PARAMETER_STEPS: usize = 60;
+
+/// The sweeps that solve a spline: each makes the error at least two times
+/// smaller, and 2⁻⁶⁰ is less than the resolution of a number.
+const SPLINE_SWEEPS: usize = 60;
 
 /// The smallest sine of the angle between the line and the up direction at
 /// which the surface has a frame.
@@ -250,6 +255,32 @@ impl Segment {
     }
 }
 
+/// The derivatives at the points of a closed cubic spline: for the spans
+/// `h` of the parameter and the steps of the value from each point to the
+/// next, the slopes `m` at which the second derivative has no jump at a point
+/// (C. de Boor, *A Practical Guide to Splines*, 1978, chapter IV):
+///
+/// `h[i] m[i-1] + 2 (h[i-1] + h[i]) m[i] + h[i-1] m[i+1]
+///  = 3 (h[i] d[i-1] + h[i-1] d[i])`, with `d = step / h`.
+///
+/// The diagonal is twice the sum of the other two coefficients, thus each
+/// sweep of the Gauss-Seidel method makes the error at least two times
+/// smaller, and [`SPLINE_SWEEPS`] sweeps give it to the last digit.
+fn spline_slopes(h: &[f64], steps: &[DVec3]) -> Vec<DVec3> {
+    let count = h.len();
+    let mut slopes: Vec<DVec3> = (0..count).map(|at| steps[at] / h[at]).collect();
+    for _ in 0..SPLINE_SWEEPS {
+        for at in 0..count {
+            let before = (at + count - 1) % count;
+            let after = (at + 1) % count;
+            let (h0, h1) = (h[before], h[at]);
+            let value = 3.0 * (steps[before] * (h1 / h0) + steps[at] * (h0 / h1));
+            slopes[at] = (value - slopes[before] * h1 - slopes[after] * h0) / (2.0 * (h0 + h1));
+        }
+    }
+    slopes
+}
+
 /// A line on the ground with a table of its cumulative length.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Route {
@@ -271,6 +302,31 @@ impl Route {
     /// Returns a [`RouteError`] for a line that has no direction or no
     /// surface at a point.
     pub fn new(nodes: &[RouteNode], continuation: Continuation) -> Result<Self, RouteError> {
+        Self::fit(nodes, continuation, false)
+    }
+
+    /// Makes a closed route through `nodes` whose curvature has no jump at a
+    /// point: the closed cubic spline through the points, and through their
+    /// up directions, with the chord as the parameter. A lane at an offset
+    /// has then no jump of its curvature either.
+    ///
+    /// Use it for a line whose own curvature has no jump, as that of a track
+    /// with transition curves. Where a straight meets an arc, the spline
+    /// waves on the two sides, and [`Route::new`] is the better curve.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RouteError`] for a line that has no direction or no
+    /// surface at a point.
+    pub fn spline(nodes: &[RouteNode]) -> Result<Self, RouteError> {
+        Self::fit(nodes, Continuation::Closed, true)
+    }
+
+    fn fit(
+        nodes: &[RouteNode],
+        continuation: Continuation,
+        spline: bool,
+    ) -> Result<Self, RouteError> {
         let count = nodes.len();
         // The point that the last point joins, if the route goes round.
         let join = match continuation {
@@ -320,7 +376,13 @@ impl Route {
                 (None, None) => DVec3::ZERO,
             }
         };
-        let tangents: Vec<DVec3> = (0..count).map(tangent).collect();
+        let spacing: Vec<f64> = chords.iter().map(|chord| chord.length()).collect();
+        // The derivative at each point for each metre of the parameter.
+        let tangents: Vec<DVec3> = if spline {
+            spline_slopes(&spacing, &chords)
+        } else {
+            (0..count).map(tangent).collect()
+        };
         let mut ups = Vec::with_capacity(count);
         for (at, node) in nodes.iter().enumerate() {
             let up = node.up.normalize_or_zero();
@@ -354,7 +416,12 @@ impl Route {
                 (None, None) => DVec3::ZERO,
             }
         };
-        let turns: Vec<DVec3> = (0..count).map(turn).collect();
+        let turns: Vec<DVec3> = if spline {
+            let steps: Vec<DVec3> = (0..spans).map(|at| ups[following(at)] - ups[at]).collect();
+            spline_slopes(&spacing, &steps)
+        } else {
+            (0..count).map(turn).collect()
+        };
 
         let mut lengths = Vec::with_capacity(spans + 1);
         let mut total = 0.0;
@@ -374,8 +441,13 @@ impl Route {
                     up_arrive: DVec3::ZERO,
                 };
                 // The derivative is the arc length and not the chord, thus
-                // the parameter runs at an almost constant speed.
-                let arc = segment.length(1.0);
+                // the parameter runs at an almost constant speed. The spline
+                // has the chord as its parameter.
+                let arc = if spline {
+                    chord.length()
+                } else {
+                    segment.length(1.0)
+                };
                 segment.leave = tangents[at] * arc;
                 segment.arrive = tangents[next] * arc;
                 segment.up_leave = turns[at] * arc;
@@ -623,6 +695,87 @@ mod tests {
             })
             .collect();
         Route::new(&nodes, Continuation::Closed).expect("a banked circle")
+    }
+
+    /// A closed line with points at different distances on a surface whose
+    /// banking changes: an oval of 40 m by 25 m.
+    fn oval() -> Vec<RouteNode> {
+        (0..60)
+            .map(|at| {
+                let turn = f64::from(at) / 60.0 * TAU;
+                let angle = turn + 0.05 * (3.0 * turn).sin();
+                let (sin, cos) = angle.sin_cos();
+                let bank = 0.5 + 0.2 * (2.0 * angle).cos();
+                let out = DVec3::new(25.0 * sin, 0.0, 40.0 * cos).normalize();
+                RouteNode {
+                    position: DVec3::new(40.0 * sin, 0.0, 25.0 * cos),
+                    up: DVec3::Y * bank.cos() - out * bank.sin(),
+                }
+            })
+            .collect()
+    }
+
+    /// The curvature of a spline has no jump at a point, on the line and in
+    /// a lane across the banking. That of the other curve has one.
+    #[test]
+    fn the_curvature_of_a_spline_has_no_jump() {
+        // The largest change of the curvature across a point of the line, of
+        // the circle through three points 1 mm apart on each side of it.
+        let jump = |route: &Route, offset: f64| {
+            let curvature = |s: f64| {
+                let [a, b, c] = [s - 1e-3, s, s + 1e-3].map(|s| route.at(s).across(offset));
+                ((c - b).normalize() - (b - a).normalize()).length() / (0.5 * (c - a).length())
+            };
+            route
+                .lengths
+                .iter()
+                .map(|s| (curvature(s + 1.1e-3) - curvature(s - 1.1e-3)).abs())
+                .fold(0.0, f64::max)
+        };
+        let nodes = oval();
+        let spline = Route::spline(&nodes).expect("a spline");
+        let other = Route::new(&nodes, Continuation::Closed).expect("a route");
+        for offset in [0.0, 2.3] {
+            let (smooth, steps) = (jump(&spline, offset), jump(&other, offset));
+            assert!(smooth < 2e-4, "{offset}: {smooth}");
+            assert!(steps > 1e-3, "{offset}: {steps}");
+        }
+        // It goes through each point.
+        for (node, s) in nodes.iter().zip(&spline.lengths) {
+            assert!(spline.at(*s).position.distance(node.position) < 1e-9);
+        }
+        // The slopes are the solution of the equations, not near it: on a
+        // circle with equal steps they have one length, sin(a) / a of a
+        // circle times 3 / (2 + cos(a)) for the angle a of one step.
+        let step = TAU / 12.0;
+        let points: Vec<DVec3> = (0..12)
+            .map(|at| {
+                DVec3::new(
+                    (f64::from(at) * step).sin(),
+                    0.0,
+                    (f64::from(at) * step).cos(),
+                )
+            })
+            .collect();
+        let steps: Vec<DVec3> = (0..12)
+            .map(|at| points[(at + 1) % 12] - points[at])
+            .collect();
+        for slope in spline_slopes(&[step; 12], &steps) {
+            let exact = 3.0 * step.sin() / (step * (2.0 + step.cos()));
+            assert!((slope.length() - exact).abs() < 1e-14, "{}", slope.length());
+        }
+    }
+
+    #[test]
+    fn a_spline_refuses_the_lines_that_a_route_refuses() {
+        let nodes = oval();
+        assert_eq!(Route::spline(&nodes[..2]), Err(RouteError::TooFewPoints(2)));
+        let mut twice = nodes.clone();
+        twice[8] = twice[7];
+        assert_eq!(Route::spline(&twice), Err(RouteError::Repeated(7)));
+        let mut flat = nodes;
+        flat[5].up = DVec3::ZERO;
+        assert_eq!(Route::spline(&flat), Err(RouteError::NoUp(5)));
     }
 
     /// A course with a bend: the first part is straight.

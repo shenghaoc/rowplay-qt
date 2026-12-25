@@ -72,8 +72,11 @@ INNER, OUTER = 0.0, vt.TRACK_WIDTH
 
 
 def _gltf(point):
-    """Blender axes (z up) to glTF axes (y up, -z forward)."""
-    return [round(point[0], 4), round(point[2], 4), round(-point[1], 4)]
+    """Blender axes (z up) to glTF axes (y up, -z forward), to the micrometre.
+    The curvature of the route comes from second differences of these points,
+    0.5 m apart. Rounded to 0.1 mm, they change the lean of a rider at
+    11 m/s by 0.28 degrees in 0.1 m, and not by 0.11."""
+    return [round(point[0], 6), round(point[2], 6), round(-point[1], 6)]
 
 
 def _is_identity(obj):

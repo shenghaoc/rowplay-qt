@@ -282,10 +282,11 @@ impl Course {
     }
 
     /// Returns the velodrome at the true scale: the measuring line of the
-    /// exported track ([`velodrome::point`]), one node for each metre of the
-    /// lap, with the up direction of the banking. The scale makes one lap of
-    /// the route [`velodrome::LAP`] logged metres; it is 1 within the
-    /// smoothing of the route. The ghost is on the stayers' line, across the
+    /// exported track ([`velodrome::point`]), one node for each column of the
+    /// track mesh, with the up direction of the banking. The curve is a
+    /// spline ([`Route::spline`]), thus the curvature of each lane, and the
+    /// lean, has no jump at a node. The scale makes one lap of the route
+    /// [`velodrome::LAP`] logged metres. The ghost is on the stayers' line, across the
     /// banking from the live rider.
     ///
     /// # Errors
@@ -293,9 +294,9 @@ impl Course {
     /// A [`RouteError`] if the exported line has no direction or no surface
     /// at a node.
     pub fn velodrome() -> Result<Self, RouteError> {
-        let nodes: Vec<RouteNode> = (0..velodrome::LAP as u32)
+        let nodes: Vec<RouteNode> = velodrome::column_laps()
             .map(|lap| {
-                let point = velodrome::point(f64::from(lap), velodrome::LIVE_RULING);
+                let point = velodrome::point(lap, velodrome::LIVE_RULING);
                 let [tx, tz] = point.tangent;
                 let tangent = DVec3::new(tx, 0.0, tz);
                 // Across the track, to the right of the direction of travel,
@@ -309,7 +310,7 @@ impl Course {
                 }
             })
             .collect();
-        let route = Route::new(&nodes, Continuation::Closed)?;
+        let route = Route::spline(&nodes)?;
         let scale = route.length() / velodrome::LAP;
         Ok(Self::new(
             Sport::Bike,
@@ -1117,11 +1118,9 @@ mod tests {
 
     /// The lean has no step round the lap, in either lane: a step of half
     /// the length changes it by about half as much. The largest change in 0.1 m
-    /// at 11 m/s is 0.28° for the rider on the measuring line, in the
-    /// transition, and 0.34° for the rider on the stayers' line, where the
-    /// transition starts. Neither is at a jump of the banking: the curve of
-    /// the route changes its curvature most midway between two of its
-    /// points, 1 m apart, and little at a point.
+    /// at 11 m/s is 0.110° for the rider on the measuring line and 0.135° for
+    /// the rider on the stayers' line, where the transition starts. The
+    /// track model itself (`velodrome_track.py`) gives 0.106° and 0.131°.
     #[test]
     fn the_lean_has_no_step_round_the_velodrome() {
         let track = Course::for_sport(Sport::Bike);
@@ -1135,11 +1134,11 @@ mod tests {
                 .fold(0.0_f64, f64::max)
                 .to_degrees()
         };
-        for (lane, largest) in [(Lane::Live, 0.283), (Lane::Ghost, 0.342)] {
+        for (lane, largest) in [(Lane::Live, 0.110), (Lane::Ghost, 0.135)] {
             let (whole, half) = (most(lane, 0.1), most(lane, 0.05));
-            assert!((whole - largest).abs() < 0.005, "{lane:?}: {whole}");
+            assert!((whole - largest).abs() < 0.001, "{lane:?}: {whole}");
             // A step would be as large with each length.
-            assert!(half < 0.6 * whole, "{lane:?}: {whole} and {half}");
+            assert!(half < 0.51 * whole, "{lane:?}: {whole} and {half}");
         }
     }
 

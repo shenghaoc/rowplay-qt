@@ -135,7 +135,8 @@ fn parse_hall(text: &str) -> Result<([f64; 3], [f64; 3]), String> {
 
 /// The distance in metres within which an edge of the line is a vertex of
 /// the track mesh, and a face of the box of the hall a face of the box of
-/// the shell. The export rounds the line and the box to the millimetre.
+/// the shell. The export rounds the line to the micrometre and the box to
+/// the millimetre.
 const LINE_TOLERANCE: f64 = 1e-3;
 
 /// Examines `velodrome-line.json` against `velodrome.glb`, which one export
@@ -284,6 +285,15 @@ fn edges(lap: f64) -> ([f64; 3], [f64; 3]) {
     let (a, b) = (columns[index - 1], columns[index]);
     let t = ((lap - a.lap) / (b.lap - a.lap)).clamp(0.0, 1.0);
     (lerp(a.inner, b.inner, t), lerp(a.outer, b.outer, t))
+}
+
+/// The lap coordinates of the columns of the track mesh, for one lap: the
+/// points at which the export gives the track itself. Between two columns
+/// [`point`] is on a face of the mesh, up to 1.5 mm inside the line.
+pub fn column_laps() -> impl Iterator<Item = f64> {
+    let columns = columns();
+    // The last column is the first one again, one lap later.
+    columns[..columns.len() - 1].iter().map(|column| column.lap)
 }
 
 /// The point of the surface at `lap` metres along the measuring line and
