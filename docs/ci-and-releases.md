@@ -6,10 +6,10 @@ walk.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` examines each pull request on Linux, and lints
-the Qt-free crates on Windows. The ruleset on `main` requires two checks:
+`.github/workflows/ci.yml` examines each pull request on Linux. The
+ruleset on `main` requires two checks:
 
-- `Qt-free crates (fmt, clippy, test)`
+- `Workspace (fmt, clippy, test)`
 - `App (ubuntu-24.04)`
 
 CI and the nightly legs run the tests with `cargo nextest run --profile
@@ -17,7 +17,10 @@ ci` ([test runner](../CONTRIBUTING.md#test-runner)).
 `taiki-e/install-action` installs nextest, and `.config/nextest.toml` sets
 the lowest nextest version, the profiles and the time limits. nextest runs
 no doctests, and the crates have none: each code block in a doc comment is
-`text` or `sh`. The Qt-free job runs the unit tests of `rowplay-core` and
+`text` or `sh`.
+
+`Workspace (fmt, clippy, test)` runs clippy on all crates, and all tests but
+those of `rowplay-app`. It runs the unit tests of `rowplay-core` and
 `rowplay-viewmodel` a second time with `PROPTEST_CASES=1000`
 ([property tests](../CONTRIBUTING.md#property-tests)).
 
@@ -27,7 +30,7 @@ MSRV. No job checks a lower Rust version. Change `rust-toolchain.toml`,
 workflows together, in a pull request of their own, because each stable
 release adds clippy lints.
 
-The Qt-free job also runs two tests in a release build. The debug test run
+The workspace job also runs two tests in a release build. The debug test run
 skips them.
 
 - The pose-solve budget (`crates/rowplay-viewmodel/tests/pose_budget.rs`).
@@ -37,24 +40,15 @@ skips them.
 - The hero-fit bounds (`the_athlete_fits_the_boat_inside_every_bound` in
   `crates/xtask`). Each row of `cargo xtask hero-fit` must be in its bound.
 
-`Qt-free crates (Windows clippy)` runs `cargo clippy --all-targets` with
-`-D warnings` on `windows-latest` for the crates that do not depend on Qt:
-`rowplay-core`, `rowplay-platform`, `rowplay-viewmodel`,
-`rowplay-fixtures` and `xtask`. It lints the code that only Windows
-compiles, for example the `cfg_select!` arms in
-`rowplay-platform/src/paths.rs`. It installs no Qt, and it does not build
-or test the application. It is not a required check, and it runs only on a
-code change. If a crate gets a Qt dependency, remove it from the job.
-
 Three worker jobs and one aggregate job examine the application. They
-start immediately after `Change scope` and do not wait for the Qt-free
+start immediately after `Change scope` and do not wait for the workspace
 job.
 
 | Job | Work | Artifacts |
 | --- | --- | --- |
 | `App walk (debug)` | Builds the application and runs qmllint over `qml/` (`cargo xtask qmllint`). Runs the unit tests (with the QML component tests, on the offscreen platform of Qt) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest` binaries, with the full walk and no phase shots. | `gate-log`, `screenshots` |
 | `App captures` | Runs `qml_runtime_gate` with the `captures` profile, the phase shots and the close-ups. | `gate-log-captures`, `screenshots-phase` |
-| `App release gate` | Runs `cargo clippy -p rowplay-app --all-targets`, the `smoke_screenshot` test and the quick walk in a release build. | `screenshot-smoke`, `gate-log-release` |
+| `App release gate` | Runs the `smoke_screenshot` test and the quick walk in a release build. | `screenshot-smoke`, `gate-log-release` |
 | `App (ubuntu-24.04)` | Compiles nothing. Passes only if all three workers pass. | None |
 
 - `App (ubuntu-24.04)` is the required check. Through it, a defect that
@@ -97,15 +91,16 @@ A pull request is docs-only if each changed path is one of these:
 A rename counts as its old path and its new path. An empty change list is
 code.
 
-- On a docs-only pull request, the Qt-free job checks out the tree and
-  runs only `git diff --check`. `App (ubuntu-24.04)` prints a notice. The workflow skips the application workers and the Windows clippy job.
+- On a docs-only pull request, the workspace job checks out the tree and
+  runs only `git diff --check`. `App (ubuntu-24.04)` prints a notice. The
+  workflow skips the application workers.
 - Markdown that a test reads is code. `asset_hashes.rs` reads
   `ASSET_PROVENANCE.md`. The asset tests and the fixture manifest tests
   read the Markdown in `assets/`, `tests/fixtures/` and `i18n/`.
 - Before you add a path to the docs-only list, make sure that no test or
   tool reads it. Then add a case to the test script.
 - Each push to `main` and each dispatch runs the full CI.
-- If `Change scope` fails, the Qt-free job runs and then fails. A skipped
+- If `Change scope` fails, the workspace job runs and then fails. A skipped
   required job reports a pass, which is not correct here.
 
 ### Caches
@@ -121,8 +116,8 @@ code.
 - `App walk (debug)` and `App captures` share one dev-profile cache
   (`shared-key: app-debug`). Only the walk job saves it, because it builds
   each target that the captures job builds.
-- `App release gate` has its own key. The Qt-free job and the Windows
-  clippy job keep their job keys.
+- `App release gate` has its own key. The workspace job keeps its job
+  key.
 - Each job that links Qt puts the Qt version in its Rust cache key
   (`prefix-key: v0-rust-qt-<version>`). Cargo does not track the Qt
   version, thus a cache from a different Qt version keeps the old library
@@ -136,7 +131,7 @@ code.
 - A branch that adds or renames a Rust cache key builds cold until it is on
   `main`.
 
-The three workers use `.github/actions/qt-linux` to set up Qt:
+The workspace job and the three workers use `.github/actions/qt-linux` to set up Qt:
 
 - The action restores the Qt tree with `actions/cache`. It runs
   `install-qt-action` only on a cache miss.

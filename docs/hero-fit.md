@@ -27,7 +27,7 @@ cargo xtask hero-fit
   status 1.
 - The test `the_athlete_fits_the_boat_inside_every_bound` fails on the same
   condition. It runs only in a release build:
-  `cargo test --release -p xtask`. CI runs it in the job that has no Qt.
+  `cargo test --release -p xtask`. CI runs it in the workspace job.
 
 The frame is the rig frame: metres, y up from the waterline at rest, x
 toward the right of the athlete, z toward the stern. The athlete faces the
