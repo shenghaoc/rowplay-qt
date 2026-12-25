@@ -194,11 +194,11 @@ mod tests {
                 .lock()
                 .expect("calls")
                 .push(format!("list:{page}:{per_page}"));
-            let mut queue = self.list.lock().expect("list");
-            if queue.is_empty() {
-                return Ok(ResultsPage::default());
-            }
-            queue.remove(0)
+            self.list
+                .lock()
+                .expect("list")
+                .try_remove(0)
+                .unwrap_or_else(|| Ok(ResultsPage::default()))
         }
 
         fn result_detail(&self, id: i64) -> Result<WorkoutDetail, Concept2Error> {
