@@ -5,10 +5,10 @@
 ## Validation
 
 - [ ] `cargo fmt --all -- --check`
-- [ ] `cargo clippy --all-targets -- -D warnings` (add `--workspace` where Qt is installed)
-- [ ] `cargo test --workspace` (or the Qt-free default members; tell which crates ran)
+- [ ] `cargo clippy --all-targets -- -D warnings`
+- [ ] `cargo test` (or tell which crates ran)
 - [ ] `git diff --check`
-- [ ] The application builds where Qt is available (`cargo build -p rowplay-app`)
+- [ ] `cargo build`
 - [ ] For a QML or 3D change: a link to the CI run whose artifacts contain the captures
 
 ## Toolchain

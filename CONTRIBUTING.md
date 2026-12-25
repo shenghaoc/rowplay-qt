@@ -12,13 +12,12 @@ documents:
 ## Build and test
 
 ```bash
-cargo build                                   # Qt-free default members (core, platform, viewmodel, fixtures, xtask)
-cargo test                                    # unit + fixture tests without Qt
-cargo test --workspace                        # also the app crate (needs Qt 6.12)
+cargo build                                   # all crates (needs qmake on PATH, or QMAKE=/path/to/qmake)
+cargo test                                    # all tests but the opt-in ones, with the gate walk
+cargo test --workspace --exclude rowplay-app  # all tests but those of the app
 ROWPLAY_KEYRING_TESTS=1 cargo test -p rowplay-platform   # opt-in OS keychain round trip
 cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings     # add --workspace where Qt is installed
-cargo build -p rowplay-app                    # needs qmake on PATH (or QMAKE=/path/to/qmake)
+cargo clippy --all-targets -- -D warnings
 cargo xtask qmllint                           # qmllint over qml/, after the app build
 cargo xtask qmltypes                          # after a change to a Rust QML singleton
 cargo run -p rowplay-app                      # the app (demo data by default)
@@ -40,6 +39,13 @@ ROWPLAY_GATE_PROFILE=quick QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
 git diff --check
 ```
 
+Two tests are opt-in. Without its variable, each one passes and examines
+nothing:
+
+- `ROWPLAY_QT_SMOKE=1`: the screenshot test (`smoke_screenshot.rs`). It
+  also needs a platform with OpenGL.
+- `ROWPLAY_KEYRING_TESTS=1`: the keychain round trip of `rowplay-platform`.
+
 The [README](README.md) gives the Qt installation, the `PATH` and
 `.envrc`, and the package commands.
 
@@ -59,11 +65,10 @@ Rules:
 - For work on the replay (the 3D scene, the materials, the athlete), a CI
   pass is not sufficient. Run the application locally, and let an agent
   with computer use examine the result.
-- If `cargo build -p rowplay-app` fails locally, repair the environment
+- If `cargo build` fails locally, repair the environment
   before you start 3D work.
-- Run `cargo test && cargo test -p rowplay-app` for a fast result. These
-  are the same tests as `cargo test --workspace`, but the Qt-free tests
-  run first.
+- For a fast result, run the tests of the crate that you change:
+  `cargo test -p <crate>`. Then run `cargo test`.
 - Put changes to the dev profile in `.cargo/config.toml`, not in
   `Cargo.toml`. A change to `Cargo.toml` starts the release workflow.
 
