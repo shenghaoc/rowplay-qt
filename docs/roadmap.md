@@ -115,8 +115,12 @@ its design is in [athlete.md](athlete.md).
   after the start. A PM logs it at the end of the first drive
   (`docs/rows-and-strokes.md`), thus the hull from rest is 0.9 to 2.6 m
   behind the first demo row.
-- **Rests and pauses.** The rests of an interval workout and the pauses in
-  a row are not shown. A rest edge still fades the surge.
+- **Rests and pauses in rowplay.** The rests on the clock and the scene in
+  parts (ADR 0036) are not ported back to the web application.
+- **The rest distance.** What the PM counts as the rest distance of an
+  interval is not confirmed (`docs/rests-and-pauses.md`). A log with rests
+  and their rest distances, with a licence that allows a copy, would test
+  the reading.
 
 ### Logbook and analytics
 

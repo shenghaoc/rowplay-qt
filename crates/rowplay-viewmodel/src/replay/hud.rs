@@ -7,6 +7,7 @@ use rowplay_core::models::DistanceUnit;
 use rowplay_core::num::{js_round, js_to_fixed};
 use rowplay_core::replay::engine::Frame;
 use rowplay_core::replay::race_gap::race_gap_metres;
+use rowplay_core::replay::rests::Resting;
 
 /// The formatted HUD values for one frame.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -81,6 +82,20 @@ pub fn hud_numbers(frame: &Frame, speed: f64, total_seconds: f64) -> [f32; 8] {
     ]
 }
 
+/// Returns the rest countdown for the bridge, as `<n>|<count>|<time>`: the
+/// rest `n` of `count` (from 1) and the time left in whole seconds, up. QML
+/// makes the text. Out of a rest it is empty.
+#[must_use]
+pub fn rest_bundle(resting: Option<Resting>, count: usize) -> String {
+    resting.map_or_else(String::new, |resting| {
+        format!(
+            "{}|{count}|{}",
+            resting.index + 1,
+            fmt_time(resting.left.max(0.0).ceil(), false)
+        )
+    })
+}
+
 /// Returns the race gap between the player and the ghost for the bridge, as
 /// `ahead|<metres>|<seconds>` or `behind|<metres>|<seconds>`.
 ///
@@ -141,6 +156,20 @@ mod tests {
             watts: 212.49,
             progress: 0.3,
         }
+    }
+
+    #[test]
+    fn the_rest_counts_down_in_whole_seconds() {
+        let resting = |left: f64| Some(Resting { index: 1, left });
+        assert_eq!(rest_bundle(None, 3), "");
+        assert_eq!(
+            rest_bundle(resting(59.2), 3),
+            format!("2|3|{}", fmt_time(60.0, false))
+        );
+        assert_eq!(
+            rest_bundle(resting(0.01), 3),
+            format!("2|3|{}", fmt_time(1.0, false))
+        );
     }
 
     #[test]
