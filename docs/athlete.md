@@ -181,7 +181,7 @@ minute.
 | Sole off its target | less than 0.5 mm | `the_soles_reach_their_targets_on_every_step` |
 | Movement of a wrist, grip or shoulder in one step | less than 28 mm | `nothing_jumps_between_steps` |
 | Turn of a SkiErg joint in one step | 4.9° maximum | `nothing_turns_far_between_steps_at_any_glide` |
-| The same turn where the stroke distance changes | 1.23° maximum | `nothing_turns_far_where_the_distance_changes_between_strokes` |
+| The same turn where the stroke distance changes | 1.25° maximum | `nothing_turns_far_where_the_distance_changes_between_strokes` |
 | BikeErg torso above the horizontal | 22° minimum | `the_bike_hinge_keeps_the_torso_inside_its_bound` |
 | A step after a seek | bit-identical | `a_step_does_not_depend_on_the_steps_before_it` |
 | Drawn pole against the solver pole | 1 µm | `the_skierg_pole_is_83_percent_of_stature` |

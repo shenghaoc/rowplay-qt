@@ -106,13 +106,15 @@ its design is in [athlete.md](athlete.md).
   the ghost on the shared clock (ADR 0034) are not ported back to the web
   application. The fixtures `replay-race-gap-parity.json` and
   `replay-race-result-parity.json` hold the new values.
-- **Rows of no time.** The timeline gives a row of no time the time of one
-  stroke (`normalize_entry`), thus the later catches are not on their
-  samples there. Rows to strokes takes this up.
-- **Rows mark the end of the drive.** A logbook row is the end of the
-  drive, not the catch. The sample moves there with rows to strokes, and
-  the surge validation of ADR 0033 and the distance from the scene to the
-  HUD are measured again then.
+- **Rows of no time.** The timeline gives a first row at 0 s the time of
+  one stroke (`normalize_entry`). Rows at one time later in a log join into
+  one row (ADR 0035).
+- **Rows to strokes in rowplay.** Rows at the end of the drive and the
+  strokes of a row (ADR 0035) are not ported back to the web application.
+- **First rows of the demos.** The demos log their first row a full stroke
+  after the start. A PM logs it at the end of the first drive
+  (`docs/rows-and-strokes.md`), thus the hull from rest is 0.9 to 2.6 m
+  behind the first demo row.
 - **Rests and pauses.** The rests of an interval workout and the pauses in
   a row are not shown. A rest edge still fades the surge.
 

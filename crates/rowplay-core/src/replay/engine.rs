@@ -83,6 +83,12 @@ pub fn sample_at(strokes: &[Stroke], t: f64) -> Frame {
             hi = mid;
         }
     }
+    // Rows at the same time, as in a log of whole seconds, are one sample:
+    // the last of them, as the curve of the scene has it. Thus the line has
+    // no jump.
+    while hi + 1 < n && strokes[hi + 1].t == strokes[hi].t {
+        hi += 1;
+    }
     let lower = &strokes[lo];
     let upper = &strokes[hi];
     let span = if upper.t - lower.t == 0.0 {
@@ -242,6 +248,10 @@ pub fn workout_line(strokes: &[Stroke], time: f64, distance: f64) -> Vec<Stroke>
 ///
 /// Where the line is level at `distance` (a rest), the result is the time at
 /// which it got there.
+///
+/// The line is that of [`sample_at`]: rows at one time are one sample, the
+/// last of them. Thus `sample_at` gives `distance` at the time that this
+/// function returns.
 #[must_use]
 pub fn time_at_distance(line: &[Stroke], distance: f64) -> Option<f64> {
     let first = line.first()?;
@@ -254,8 +264,12 @@ pub fn time_at_distance(line: &[Stroke], distance: f64) -> Option<f64> {
     // The distance of a log never decreases, thus a binary search finds the
     // first sample at or past `distance`.
     let next = line.partition_point(|sample| sample.d < distance);
-    let (Some(lower), Some(upper)) = (line.get(next.wrapping_sub(1)), line.get(next)) else {
-        return None;
+    let at = line.get(next)?.t;
+    // The sample at that time is the last row there, and the sample before
+    // it is the last row before that time.
+    let upper = line[next..].iter().take_while(|row| row.t == at).last()?;
+    let Some(lower) = line[..next].iter().rfind(|row| row.t < at) else {
+        return Some(at);
     };
     let rise = upper.d - lower.d;
     if rise <= 0.0 {
@@ -572,6 +586,42 @@ mod tests {
             assert_eq!(state.current_frame(), end, "{after}");
         }
         assert_eq!(state.time(), state.duration());
+    }
+
+    /// Rows at one time are one sample for the two directions: the time at
+    /// which the line is at a distance is the time at which [`sample_at`]
+    /// gives that distance. The rows `(2 s, 6 m)` and `(2 s, 10 m)` are the
+    /// sample `(2 s, 10 m)`: the line is at 4 m at 0.8 s and at 8 m at
+    /// 1.6 s, and not at 1.333 s and 2 s.
+    #[test]
+    fn time_at_distance_is_on_the_line_of_sample_at() {
+        let row = |t: f64, d: f64| Stroke::new(t, d, 120.0, 30.0, 200.0);
+        let line = [row(0.0, 0.0), row(2.0, 6.0), row(2.0, 10.0), row(4.0, 20.0)];
+        for (distance, time) in [(4.0, 0.8), (6.0, 1.2), (8.0, 1.6), (10.0, 2.0), (15.0, 3.0)] {
+            let at = time_at_distance(&line, distance).expect("on the line");
+            assert!((at - time).abs() < 1e-12, "{distance}: {at}");
+            assert!(
+                (sample_at(&line, at).d - distance).abs() < 1e-12,
+                "{distance}"
+            );
+        }
+        // Three rows at one time, and a rest after them.
+        let held = [
+            row(0.0, 0.0),
+            row(3.0, 3.0),
+            row(3.0, 6.0),
+            row(3.0, 9.0),
+            row(8.0, 9.0),
+            row(10.0, 19.0),
+        ];
+        for distance in [1.0, 3.0, 4.5, 6.0, 8.0, 9.0, 12.0] {
+            let at = time_at_distance(&held, distance).expect("on the line");
+            assert!(
+                (sample_at(&held, at).d - distance).abs() < 1e-12,
+                "{distance}: {at}"
+            );
+        }
+        assert_eq!(time_at_distance(&held, 9.0), Some(3.0));
     }
 
     #[test]
