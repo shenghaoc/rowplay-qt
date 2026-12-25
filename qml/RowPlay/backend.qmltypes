@@ -517,7 +517,6 @@ Module {
             Parameter { type: "bool" }
         }
         Method { name: "cancel" }
-        Method { name: "pumpEvents" }
         Method { name: "refresh" }
         Method { name: "resetForSignOut" }
     }
