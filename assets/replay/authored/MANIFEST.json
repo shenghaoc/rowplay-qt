@@ -1,5 +1,5 @@
 {
-  "blender": "5.2.1 LTS",
+  "blender": "5.3.0",
   "seed": 20260926,
   "buoyTriangles": {
     "buoy": 144,
@@ -13,20 +13,20 @@
       "sha256": "5584b85bfc090c309bcd39ecc6d2038f7f91b39e77ccbd3c9513c2e7e3f5e3ab"
     },
     "bike.glb": {
-      "bytes": 239656,
-      "sha256": "50203e05fcc21e7bfc02bd095b0b48cae30c4603de16f7c3610693853a625e68"
+      "bytes": 239196,
+      "sha256": "2e4aae108afbada2800569229ef07ff55f41b3a522eaef293527941955bcef39"
     },
     "buoy-far.glb": {
       "bytes": 2044,
-      "sha256": "fc42aa7893f2aac4f634d415e7d1101d377005d3eaa47c01a7da7d5a9b9cd155"
+      "sha256": "a92eef2bf4cd8bae573c5bb535c9a6c61b932a60a62c9204920155e89bc76278"
     },
     "buoy.glb": {
       "bytes": 5352,
-      "sha256": "94ce8ca1d9d7abebce12113df4f61ab522b06a7ed93581fa0ccaf4e1a9441fbf"
+      "sha256": "8a18cb0fc4716f95b8353491d7546c0ee3fd3e29b0f0847cbb2919b6b68a0e25"
     },
     "impostor-cards.glb": {
       "bytes": 8032,
-      "sha256": "9e3232ac3a54abbff96b5277572b379068eba0bffaaea6b53ec8425f88604757"
+      "sha256": "5361ef2151d5109e2948e7f1f28a8b957b6c2b040f472804a38eb88f7494298e"
     },
     "impostor-reeds.png": {
       "bytes": 5242,
@@ -37,8 +37,8 @@
       "sha256": "0524b93c8134c3a9eb0ff3e5cfc60840ad9e24d788c9fe9eec642dcf208e476c"
     },
     "impostor-ski-cards.glb": {
-      "bytes": 2772,
-      "sha256": "f1824b43165b82a4481f2fbf1c10abb5bbcc2ddb9e469d424572302fb3334926"
+      "bytes": 2764,
+      "sha256": "562769300acd456e54c264e045c22d26305478ef01f7c04e38641c33eb70bde3"
     },
     "impostor-ski-fir.png": {
       "bytes": 25373,
@@ -197,16 +197,16 @@
       "sha256": "faa98e955a52323debcc512966478f120e62b70caddb1e5f518d6d41eea001a8"
     },
     "rowing-dressing.glb": {
-      "bytes": 3249320,
-      "sha256": "424599ec908dd1253db2aabf32132defc433bb970fcff300074ba8f57327a650"
+      "bytes": 3248784,
+      "sha256": "a1bd95d0142fdb2228bda953e3b1563d0ea6b2b631987b9dac3076de3f569d51"
     },
     "rowing-environment.blend": {
       "bytes": 933068,
       "sha256": "e2417bad94e6f3135a864d2cbf84feab38344b1861fed0e82afc5bf32802bbf2"
     },
     "rowing-environment.glb": {
-      "bytes": 666204,
-      "sha256": "5338344dd7afab651fbf5fa3a7f440e9f2074a4360fb34276253bea577cabaff"
+      "bytes": 665936,
+      "sha256": "38870ee185e361dacb173980f6e391a000938e55b3cd021b404aac1540ddea4f"
     },
     "rowing-foliage.png": {
       "bytes": 1394140,
@@ -217,8 +217,8 @@
       "sha256": "df6808719957051d3b4fda076e7bdac5a33a8afaa77e66001d506615ceafbf6b"
     },
     "rowing-shell.glb": {
-      "bytes": 1244088,
-      "sha256": "0636dcbeb297862558e44a842f8b5de3712a6a48b03c2e867a3603918f16e23f"
+      "bytes": 1243760,
+      "sha256": "dbd013ba52b9570b1d1fee59c8552735957f642d7c2848afd9fb5c99c6167342"
     },
     "rowplay-athlete.blend": {
       "bytes": 2406218,
@@ -237,24 +237,24 @@
       "sha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003"
     },
     "ski-dressing.glb": {
-      "bytes": 60984,
-      "sha256": "1c57bfa6375baea2ab68644f6b12dce55c73621145cc3eadc2832a754d1cc4a2"
+      "bytes": 60576,
+      "sha256": "fc889bc13282cdf86fed597e6b6d3b63e0b47f1784b3f5f75de47dfe7b651597"
     },
     "ski-environment.blend": {
       "bytes": 1916812,
       "sha256": "28af5dbc04ac4db2e5eb5b41077e48b201a38ec707b8fcf803cbe31b4ff9b092"
     },
     "ski-environment.glb": {
-      "bytes": 758000,
-      "sha256": "b6f5b0c50e0e498aa94d6f67fa049827f921091895337c8ad98ec842c5e44da4"
+      "bytes": 757588,
+      "sha256": "5eeb0fac5ea110e5c622b52d34f9138e2f45965e19a3f5284f4e45bb59ceeb48"
     },
     "ski-equipment.blend": {
       "bytes": 135333,
       "sha256": "855d2b23a950d50b7617a8fedec632b0f91b0d1b78b44ba2bd34de8314dfe2f4"
     },
     "ski-pole.glb": {
-      "bytes": 50728,
-      "sha256": "8128774900fa5bb3b1b67bee40fc2df9a654d152d1cdb8e5fd24864120900a10"
+      "bytes": 50508,
+      "sha256": "daf16107b63d98323ddde4e32fd492c4f1b981f9f7bef4181d513765ec03a37e"
     },
     "sources/rowplay-human-base-male-v1.4.1.blend": {
       "bytes": 2246454,
@@ -269,8 +269,8 @@
       "sha256": "a39478483d8a22630c25f2fa95d15beb2383d4fb590ade157fa739e7d647eed6"
     },
     "velodrome.glb": {
-      "bytes": 3660560,
-      "sha256": "b573aad3c5915c21cb0893750c1dd5326efe28fc7d703199d35e6b96bfd04558"
+      "bytes": 3660432,
+      "sha256": "46d83e8254376dcf7c54b4dd2942bf208671b4593512e49a3cbf9422cf34fab3"
     },
     "water-normal.png": {
       "bytes": 297417,
@@ -929,7 +929,7 @@
       "ultra": 720
     },
     "texels": 41821,
-    "bytes": 122123,
+    "bytes": 122115,
     "budget": {
       "cards": {
         "low": 200,
@@ -944,7 +944,7 @@
   "skiDressing": {
     "source": "ski-dressing.blend",
     "sourceSha256": "9d01a96483839564089fa8f597e7e54437541dbcb3a564bcf8179e5950de7003",
-    "blender": "5.2.1 LTS",
+    "blender": "5.3.0",
     "triangles": {
       "timing-arch": 192,
       "timing-lodge": 96,
