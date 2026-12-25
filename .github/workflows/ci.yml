@@ -95,6 +95,13 @@ jobs:
       - name: Test
         if: env.RUN_CODE != 'false'
         run: cargo nextest run --profile ci -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
+      # The property tests again, with more cases than a normal run
+      # (CONTRIBUTING.md, "Property tests").
+      - name: Property tests (1,000 cases)
+        if: env.RUN_CODE != 'false'
+        env:
+          PROPTEST_CASES: 1000
+        run: cargo nextest run --profile ci -p rowplay-core -p rowplay-viewmodel --lib
       # The budget of the pose solve (1 ms for each frame) applies to
       # optimised code only, thus this test runs in a release build.
       - name: Pose-solve budget (release)

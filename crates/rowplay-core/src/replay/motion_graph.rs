@@ -5,6 +5,7 @@
 //! has a C2-continuous envelope.
 
 use crate::models::Sport;
+use crate::replay::row_equipment::rower_rest_blade_water;
 use crate::replay::stroke_model::{StrokePose, drive_fraction};
 
 const TAU: f64 = std::f64::consts::TAU;
@@ -608,19 +609,24 @@ fn timing_for(sport: Sport, pose: &StrokePose) -> MotionTiming {
         drive_hi,
     );
     let in_drive = cycle < drive_share;
+    let cycle_speed = pose
+        .glide
+        .map(|glide| (glide.cycles_per_second, glide.cycles_per_second_rate))
+        .or_else(|| {
+            pose.clock
+                .map(|clock| (clock.cycles_per_second, clock.cycles_per_second_rate))
+        });
     MotionTiming {
         cycle_index: raw_cycle.floor() as i64,
         cycle,
         phase: cycle * TAU,
         seconds_per_cycle,
-        // The phase of a logged stroke has the speed of the replay clock.
-        // With no clock it has the one speed of the stroke duration.
-        phase_velocity: pose.clock.map_or(TAU / seconds_per_cycle, |clock| {
-            TAU * finite(clock.cycles_per_second, 0.0)
-        }),
-        phase_acceleration: pose
-            .clock
-            .map_or(0.0, |clock| TAU * finite(clock.cycles_per_second_rate, 0.0)),
+        // The phase of a logged stroke has the speed of the replay clock,
+        // and after the last row that of the glide. With neither it has the
+        // one speed of the stroke duration.
+        phase_velocity: TAU
+            * cycle_speed.map_or(1.0 / seconds_per_cycle, |(speed, _)| finite(speed, 0.0)),
+        phase_acceleration: TAU * cycle_speed.map_or(0.0, |(_, rate)| finite(rate, 0.0)),
         drive_fraction: drive_share,
         drive_progress: if in_drive { cycle / drive_share } else { 1.0 },
         recovery_progress: if in_drive {
@@ -687,9 +693,17 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
     );
     let shoulders = add2(&scale(&torso, 0.45), &scale(&arms, 0.55));
     // The blade goes down after the catch, and comes up in the recovery,
-    // when the hands are away from the body.
+    // when the hands are away from the body. In the first stroke after a
+    // standing start it is down from the start line: the athlete sits at
+    // the catch with the blades squared and buried, and the water holds
+    // them (`travel::motion`). That stroke has no entry.
+    let entry = if pose.from_rest {
+        constant(1.0)
+    } else {
+        quintic_ramp(cycle, drive * BLADE_ENTRY.0, drive * BLADE_ENTRY.1)
+    };
     let blade_water = add2(
-        &quintic_ramp(cycle, drive * BLADE_ENTRY.0, drive * BLADE_ENTRY.1),
+        &entry,
         &scale(
             &quintic_ramp(
                 cycle,
@@ -746,6 +760,9 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
     );
     let head_bob = add2(&scale(&centered(&handle), 0.09), &scale(&vertical, 0.22));
     let effort = intensity_scale(pose);
+    let arm_draw = to_channel(&arms, timing);
+    let (blade_water, blade_feather) =
+        rest_blades(pose, to_channel(&blade_water, timing), blade_feather);
 
     let seat_travel = to_channel(&legs, timing);
     RowerMotionGraph {
@@ -757,7 +774,7 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
             torso_swing: to_channel(&torso, timing),
             spine_hinge: to_channel(&torso, timing),
             torso_reach: to_channel(&invert(&torso), timing),
-            arm_draw: to_channel(&arms, timing),
+            arm_draw,
             shoulder_set: to_channel(&shoulders, timing),
             handle_travel: to_channel(&handle, timing),
             head_bob: to_channel(&head_bob, timing),
@@ -765,7 +782,7 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
         contacts: RowerContactChannels {
             foot_pressure: to_channel(&foot_pressure, timing),
             handle_grip: to_channel(&constant(1.0), timing),
-            blade_water: to_channel(&blade_water, timing),
+            blade_water,
             blade_feather,
             oarlock_load: to_channel(&oarlock_load, timing),
         },
@@ -773,6 +790,42 @@ fn sample_rower(timing: &MotionTiming, pose: &StrokePose) -> RowerMotionGraph {
             vertical: to_channel(&scale(&vertical, effort), timing),
         },
     }
+}
+
+/// Returns the blade channels with the rest of the pose.
+///
+/// - In the first stroke after a standing start the blades are squared and
+///   buried from the start line ([`sample_rower`]): the channels of that
+///   stroke come here with no entry.
+/// - At rest ([`StrokePose::rest`]) the blades are feathered flat on the
+///   water: the leaf is at the surface (`row_equipment::
+///   rower_rest_blade_water`). The channels go there with the weight of the
+///   rest. With the weight `w`, the channel `c` and the target `T`, the
+///   value is `(1 − w)·c + w·T`, its rate `(1 − w)·c′ + w′·(T − c)` and the
+///   rate of that `(1 − w)·c″ − 2·w′·c′ + w″·(T − c)`.
+fn rest_blades(
+    pose: &StrokePose,
+    water: MotionChannel,
+    feather: MotionChannel,
+) -> (MotionChannel, MotionChannel) {
+    let (weight, rate, rate_change) = (
+        clamp(finite(pose.rest, 0.0), 0.0, 1.0),
+        finite(pose.rest_rate, 0.0),
+        finite(pose.rest_rate_change, 0.0),
+    );
+    if weight <= 0.0 && rate == 0.0 && rate_change == 0.0 {
+        return (water, feather);
+    }
+    let towards = |channel: MotionChannel, target: f64| MotionChannel {
+        value: channel.value + weight * (target - channel.value),
+        velocity: (1.0 - weight) * channel.velocity + rate * (target - channel.value),
+        acceleration: (1.0 - weight) * channel.acceleration - 2.0 * rate * channel.velocity
+            + rate_change * (target - channel.value),
+    };
+    (
+        towards(water, rower_rest_blade_water()),
+        towards(feather, 1.0),
+    )
 }
 
 fn sample_skier(timing: &MotionTiming) -> SkierMotionGraph {
@@ -890,6 +943,7 @@ mod tests {
     fn pose(sport: Sport, cycle: f64, intensity: f64) -> StrokePose {
         StrokePose {
             clock: None,
+            glide: None,
             index: 0,
             phase: cycle * TAU,
             warped_phase: cycle * TAU,
@@ -906,6 +960,10 @@ mod tests {
             intensity,
             amplitude: 1.0,
             fatigue: 0.0,
+            rest: 0.0,
+            rest_rate: 0.0,
+            rest_rate_change: 0.0,
+            from_rest: false,
             real: true,
         }
     }

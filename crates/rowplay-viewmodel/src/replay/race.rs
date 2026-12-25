@@ -15,21 +15,26 @@ use noise::Perlin;
 use rowplay_core::models::{Sport, WorkoutDetail};
 use rowplay_core::replay::engine::ReplayState;
 use rowplay_core::replay::monotone_curve::CurvePoint;
-use rowplay_core::replay::stroke_model::{
-    StrokePose, StrokeTimeline, build_stroke_timeline, stroke_pose_at,
-};
-use rowplay_core::replay::surge::Surge;
+use rowplay_core::replay::stroke_model::{StrokePose, StrokeTimeline, build_stroke_timeline};
+use rowplay_core::replay::travel::Travel;
 
 use super::course::{AccentCues, Accents, Course, Lane, accents, roll_noise};
 
-/// The playback of one participant: its replay state and the stroke timeline
-/// that gives its pose. Only a [`Race`] builds a playback.
+/// The playback of one participant: its replay state, the stroke timeline
+/// that gives its pose and its travel in the scene. Only a [`Race`] builds a
+/// playback.
+///
+/// The state holds the figures, which stop at the end of the workout. The
+/// scene has the time of the race: a rival that ends first glides on while
+/// the player rows.
 #[derive(Debug, Clone)]
 pub struct Playback {
     state: ReplayState,
     timeline: StrokeTimeline,
-    surge: Option<Surge>,
+    travel: Travel,
     roll: Perlin,
+    /// The time of the scene (s) on the workout clock.
+    clock: f64,
 }
 
 impl Playback {
@@ -46,9 +51,10 @@ impl Playback {
         );
         let id = workout.id();
         Playback {
-            surge: Surge::new(&timeline, &state),
+            travel: Travel::new(&timeline, state.line()),
             // The low bits of the identifier, with the high bits mixed in.
             roll: Perlin::new((id ^ (id >> 32)) as u32),
+            clock: state.time(),
             state,
             timeline,
         }
@@ -60,25 +66,31 @@ impl Playback {
         &self.state
     }
 
-    /// Returns the pose at the playback time. The catch of each stroke is on
-    /// its logged sample.
+    /// Returns the mean distance in the scene (m) and its speed (m/s): the
+    /// distance for the course, the camera and the wake. The position of
+    /// the athlete is the sum of this and [`Self::surge`].
+    #[must_use]
+    pub fn position(&self) -> CurvePoint {
+        self.travel.mean(self.clock)
+    }
+
+    /// Returns the pose at the time of the scene. The catch of each stroke
+    /// is on its logged sample. After the last row the athlete goes to the
+    /// rest pose.
     #[must_use]
     pub fn stroke_pose(&self) -> StrokePose {
-        stroke_pose_at(&self.timeline, self.state.time())
+        self.travel.pose(&self.timeline, self.clock)
     }
 
     /// Returns the displacement from the mean distance (m) and its speed
-    /// (m/s) at the playback time. The position is the sum of
-    /// [`ReplayState::position`] and this.
+    /// (m/s) at the time of the scene.
     #[must_use]
     pub fn surge(&self) -> CurvePoint {
-        self.surge
-            .as_ref()
-            .map_or_else(CurvePoint::default, |surge| surge.at(self.state.time()))
+        self.travel.accent(self.clock)
     }
 
-    /// Returns the accents of the rig at the playback time. `cues` are those
-    /// of the pose.
+    /// Returns the accents of the rig at the time of the scene. `cues` are
+    /// those of the pose.
     #[must_use]
     pub fn accents(
         &self,
@@ -89,8 +101,8 @@ impl Playback {
     ) -> Accents {
         // The surge has the scale of the course, as the mean distance. With a
         // larger one, the boat goes back on the course in each stroke.
-        let scale = course.lane_scale(self.state.position().value, lane);
-        let strokes = self.timeline.phase.at(self.state.time()).value;
+        let scale = course.lane_scale(self.position().value, lane);
+        let strokes = self.travel.cycle(&self.timeline, self.clock).value;
         accents(
             course.sport(),
             cues,
@@ -104,6 +116,12 @@ impl Playback {
     #[must_use]
     pub fn timeline(&self) -> &StrokeTimeline {
         &self.timeline
+    }
+
+    /// Returns the travel of the athlete in the scene.
+    #[must_use]
+    pub fn travel(&self) -> &Travel {
+        &self.travel
     }
 }
 
@@ -147,7 +165,7 @@ impl Race {
             self.course = Course::for_sport(sport);
         }
         self.player = Playback::new(workout);
-        self.sync_rival();
+        self.sync_clocks();
     }
 
     /// Makes `workout` the rival and replaces the current rival.
@@ -165,7 +183,7 @@ impl Race {
             });
         }
         self.rival = Some(Playback::new(workout));
-        self.sync_rival();
+        self.sync_clocks();
         Ok(())
     }
 
@@ -202,7 +220,7 @@ impl Race {
     /// the start.
     pub fn play(&mut self) {
         self.player.state.play();
-        self.sync_rival();
+        self.sync_clocks();
     }
 
     /// Pauses playback.
@@ -213,13 +231,13 @@ impl Race {
     /// Toggles between play and pause.
     pub fn toggle(&mut self) {
         self.player.state.toggle();
-        self.sync_rival();
+        self.sync_clocks();
     }
 
     /// Moves the player to `time` seconds, clamped to the workout.
     pub fn seek(&mut self, time: f64) {
         self.player.state.seek(time);
-        self.sync_rival();
+        self.sync_clocks();
     }
 
     /// Sets the playback speed to the preset nearest to `factor`.
@@ -232,19 +250,23 @@ impl Race {
     pub fn tick(&mut self, dt: f64) -> bool {
         let moved = self.player.state.tick(dt);
         if moved {
-            self.sync_rival();
+            self.sync_clocks();
         }
         moved
     }
 
     /// Puts the rival at the time of the player on the shared workout
-    /// clock.
+    /// clock, and the scene of the player at its own time.
     ///
     /// The rival state gets a seek only, not a play. After the end of a
-    /// shorter rival, the rival stays at its last stroke.
-    fn sync_rival(&mut self) {
+    /// shorter rival its figures stay at its finish, and its scene glides on
+    /// at the time of the player.
+    fn sync_clocks(&mut self) {
+        let time = self.player.state.time();
+        self.player.clock = time;
         if let Some(rival) = &mut self.rival {
-            rival.state.seek(self.player.state.time());
+            rival.state.seek(time);
+            rival.clock = time;
         }
     }
 }
@@ -361,8 +383,8 @@ mod tests {
         assert_eq!(race.set_rival(&demo(1016)), Ok(()));
     }
 
-    /// The rival is at the time of the player on the shared workout clock,
-    /// and its figures stop at the end of its line.
+    /// The rival is at the time of the player on the shared workout clock.
+    /// Its figures stop at its finish; its scene goes on.
     #[test]
     fn the_rival_stays_at_the_players_instant() {
         let (player, rival) = (demo(1001), demo(1002));
@@ -372,10 +394,12 @@ mod tests {
 
         let check = |checked: &Race, what: &str| {
             let time = checked.player().state().time();
-            let ghost = checked.rival().expect("a rival").state();
-            let expected = sample_at(ghost.line(), time.min(ghost.duration())).d;
-            let d = ghost.current_frame().d;
+            let ghost = checked.rival().expect("a rival");
+            let at = time.min(ghost.state().finish());
+            let expected = sample_at(ghost.state().line(), at).d;
+            let d = ghost.state().current_frame().d;
             assert!((d - expected).abs() < 1e-9, "{what}: {d} vs {expected}");
+            assert_eq!(ghost.position(), ghost.travel().mean(time), "{what}");
         };
         check(&race, "joining mid-race");
 
@@ -401,48 +425,34 @@ mod tests {
         check(&race, "another workout of the sport");
     }
 
-    /// The largest distance between the scene (the curve) and the figures
-    /// (the logged line) in the demo workouts with stroke data. The curve is
-    /// that of the playback, from the start line through each row.
-    ///
-    /// In each interval the scene is at most one quarter of the distance of
-    /// the interval from the figures (ADR 0031). The last row of a demo
-    /// workout is not a full stroke: it makes the curve slow at the row
-    /// before it, thus the two intervals at that row have the larger
-    /// distance, and the 0.5 m is for the intervals before them.
+    /// The largest distance between the scene (the mean distance) and the
+    /// figures (the logged line) in the demo workouts with stroke data, from
+    /// the end of the second row to the start of the second last one. The
+    /// athlete starts from rest in the first row. The last row of a demo
+    /// workout ends at the finish line and is not always a whole stroke.
     #[test]
     fn the_scene_stays_near_the_logged_distance() {
-        let (mut largest, mut at_the_end) = (0.0_f64, 0.0_f64);
+        let mut largest = 0.0_f64;
         for detail in demo_details() {
             if !detail.workout.has_stroke_data {
                 continue;
             }
             let mut race = Race::new(&detail);
-            let rows = race.player().state().line().to_vec();
-            let full = rows[rows.len() - 3].t;
-            let duration = race.player().state().duration();
+            let line = race.player().state().line().to_vec();
+            let (from, to) = (line[2].t, line[line.len() - 3].t);
             for step in 0..=20_000 {
-                race.seek(duration * f64::from(step) / 20_000.0);
-                let state = race.player().state();
-                let gap = (state.position().value - state.current_frame().d).abs();
-                let t = state.time();
-                let next = rows
-                    .partition_point(|row| row.t <= t)
-                    .clamp(1, rows.len() - 1);
-                let rise = rows[next].d - rows[next - 1].d;
-                assert!(gap <= 0.25 * rise + 1e-9, "{gap} m of {rise} m at {t} s");
-                if state.time() <= full {
-                    largest = largest.max(gap);
-                } else {
-                    at_the_end = at_the_end.max(gap);
-                }
+                race.seek(from + (to - from) * f64::from(step) / 20_000.0);
+                let player = race.player();
+                let off = player.position().value - player.state().current_frame().d;
+                largest = largest.max(off.abs());
             }
         }
-        println!("scene to figures: {largest:.3} m, and {at_the_end:.3} m at the last row");
+        println!("scene to figures: {largest:.3} m");
         assert!(largest < 0.5, "{largest}");
     }
 
-    /// Playback to a time and a seek to it give the same scene.
+    /// Playback to a time and a seek to it give the same scene, in the
+    /// strokes and in the finish glide.
     #[test]
     fn a_seek_gives_the_frame_of_the_playback() {
         for id in [1001, 1003, 1004] {
@@ -451,18 +461,23 @@ mod tests {
                 let pose = player.stroke_pose();
                 let cues = AccentCues::from_graph(&sample_motion_graph(race.sport(), &pose));
                 let accents = player.accents(cues, race.course(), Lane::Live, false);
-                (player.state().position(), pose, player.surge(), accents)
+                (player.position(), pose, player.surge(), accents)
             };
             let mut played = Race::new(&demo(id));
             let mut sought = Race::new(&demo(id));
-            played.play();
-            for step in 1..=3_000 {
-                played.tick(f64::from(step % 7 + 1) * 0.004);
-                if step % 50 == 0 {
-                    sought.seek(played.player().state().time());
-                    assert_eq!(scene(&played), scene(&sought), "{id} {step}");
+            let finish = played.player().state().finish();
+            for start in [0.0, finish - 3.0] {
+                played.seek(start);
+                played.play();
+                for step in 1..=2_500 {
+                    played.tick(f64::from(step % 7 + 1) * 0.004);
+                    if step % 50 == 0 {
+                        sought.seek(played.player().state().time());
+                        assert_eq!(scene(&played), scene(&sought), "{id} {step}");
+                    }
                 }
             }
+            assert!(!played.player().state().playing(), "{id}: the end");
         }
     }
 

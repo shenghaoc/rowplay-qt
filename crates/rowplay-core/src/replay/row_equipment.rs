@@ -146,6 +146,14 @@ pub const BLADE_OFFSET: DVec3 = DVec3::new(
     -SCULL_SHAFT_DROP,
     SCULL_SHAFT_OFFSET,
 );
+
+/// Returns the `blade_water` that puts the leaf on the water: the blade of
+/// the rest pose, which lies flat on the water when it is feathered. It is
+/// the zero of [`rower_blade_height`].
+#[must_use]
+pub(crate) fn rower_rest_blade_water() -> f64 {
+    RECOVERY_BLADE_CLEARANCE / (RECOVERY_BLADE_CLEARANCE + DRIVE_BLADE_DEPTH)
+}
 /// Interior elbow flexion at a full draw (rad).
 pub(crate) const DRAW_FINISH_FLEXION: f64 = 1.79;
 /// Elbow flexion during the drive (rad from straight). The arms hang straight

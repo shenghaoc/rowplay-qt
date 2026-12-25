@@ -60,7 +60,7 @@ pub fn hud_bundle(strings: &HudStrings) -> String {
 
 /// Returns the numeric HUD block of the frame bundle (`frame::HUD_DISTANCE`
 /// to `frame::HUD_PROGRESS`), in the order and units of the layout.
-/// `speed` (m/s) is that of the scene (`ReplayState::position`), and
+/// `speed` (m/s) is that of the scene (`Playback::position`), and
 /// `total_seconds` the logbook time. The ghost gap is NaN.
 #[must_use]
 pub fn hud_numbers(frame: &Frame, speed: f64, total_seconds: f64) -> [f32; 8] {
@@ -121,7 +121,7 @@ pub(crate) const RACE_FINISH_TOLERANCE_SECONDS: f64 = 0.05;
 /// Returns true if the replay of the player is at its finish line, where the
 /// race verdict shows. The caller examines the ghost.
 /// The two times are on the workout clock: `finish_seconds` is the logbook
-/// time of the player.
+/// time of the player. The verdict holds in the finish glide.
 #[must_use]
 pub fn race_finished(elapsed_seconds: f64, finish_seconds: f64) -> bool {
     finish_seconds > 0.0 && elapsed_seconds >= finish_seconds - RACE_FINISH_TOLERANCE_SECONDS
