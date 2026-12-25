@@ -28,3 +28,10 @@
 # The Qt Linguist catalogues are XML with a .ts extension: keep GitHub from
 # counting them as TypeScript.
 i18n/*.ts linguist-language=XML
+
+# The real Concept2 logs are their sources byte for byte, pinned by the
+# SHA-256 of each source (crates/rowplay-core/tests/real-logs/README.md). A
+# PM5 CSV of the logbook has CRLF line endings: no conversion, on any OS, and
+# no whitespace check (`git diff --check`) of a source's own bytes.
+crates/rowplay-core/tests/real-logs/*.csv -text -whitespace
+crates/rowplay-core/tests/real-logs/*.tcx -text -whitespace
