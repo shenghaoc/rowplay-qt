@@ -748,15 +748,9 @@ ApplicationWindow {
         }
     }
 
-    // A fallback for the worker thread's cross-thread events: while a sync
-    // runs, a timer also drains the event pump (docs/qt-bridges-notes.md).
-    Timer {
-        interval: 50
-        repeat: true
-        running: Sync.isRunning
-        onTriggered: Sync.pumpEvents()
-    }
-    // The same for live-mode polls.
+    // A fallback for the worker thread's cross-thread events: while a
+    // live-mode poll runs, a timer also drains the event pump
+    // (docs/qt-bridges-notes.md).
     Timer {
         interval: 50
         repeat: true

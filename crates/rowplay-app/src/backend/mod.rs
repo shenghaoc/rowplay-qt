@@ -320,8 +320,13 @@ impl AppState {
     }
 }
 
-/// Returns true if a token-store call reached the keychain, that is, for
-/// each result other than `Unavailable`.
+/// Runs the body of a worker. Returns `None` if it panics, thus the worker can
+/// report the panic to the Qt thread. The panic hook writes the panic to the
+/// log.
+fn catch_panic<T>(body: impl FnOnce() -> T) -> Option<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).ok()
+}
+
 /// Takes every queued event of a worker. Returns `None` when there is no
 /// receiver. When the worker has stopped, the receiver is dropped.
 fn drain_events<T>(events: &mut Option<std::sync::mpsc::Receiver<T>>) -> Option<Vec<T>> {
@@ -340,6 +345,8 @@ fn drain_events<T>(events: &mut Option<std::sync::mpsc::Receiver<T>>) -> Option<
     Some(drained)
 }
 
+/// Returns true if a token-store call reached the keychain, that is, for
+/// each result other than `Unavailable`.
 fn keychain_answered<T>(result: &Result<T, TokenStoreError>) -> bool {
     !matches!(result, Err(TokenStoreError::Unavailable(_)))
 }

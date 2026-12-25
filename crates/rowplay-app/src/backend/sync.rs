@@ -2,21 +2,19 @@
 //! The `Sync` QML singleton. It runs `rowplay_platform::sync` on a worker
 //! thread and sends the progress to the Qt thread.
 //!
-//! The coordinator runs on a `std::thread`, and events go through an `mpsc`
-//! channel. The worker posts a closure to the Qt event loop through a
-//! `QThreadHandle<SyncBackend>` (docs/qt-bridges-notes.md), and the closure
-//! calls `pump_events`. A QML `Timer` also calls `pumpEvents` while a sync
-//! runs, because a post can fail.
+//! The coordinator runs on a `std::thread`. It posts each event to the Qt
+//! event loop as a closure through a `QThreadHandle<SyncBackend>`
+//! (docs/qt-bridges-notes.md), and the closure calls `apply_event`. The
+//! event loop keeps the order of the events.
 //!
 //! A sync holds a `rowplay_platform::account::WriteLease`, and the cancel
 //! flag of the sync is the flag of the lease.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use qtbridge::qobject;
-use qtbridge::{QThreadHandle, QmlElement, QmlObject};
+use qtbridge::{QmlElement, QmlObject};
 use rowplay_core::privacy::redact;
 use rowplay_platform::concept2::MockConcept2Client;
 use rowplay_platform::concept2::http::Concept2HttpClient;
@@ -71,8 +69,9 @@ pub(crate) struct SyncBackend {
     status_skipped: i64,
     /// True while a full sync runs or was the last result.
     full_mode: bool,
+    /// The cancel flag of the current sync. It also identifies the sync:
+    /// `apply_event` ignores the events of all others.
     cancel_flag: Option<Arc<AtomicBool>>,
-    events: Option<Receiver<SyncEvent>>,
     last_finished: Option<chrono::DateTime<chrono::Utc>>,
     last_counts: Arc<Mutex<(i64, Option<String>)>>,
 }
@@ -98,7 +97,6 @@ impl Default for SyncBackend {
             status_skipped: 0,
             full_mode: false,
             cancel_flag: None,
-            events: None,
             last_finished: None,
             last_counts: Arc::new(Mutex::new((total, None))),
         }
@@ -204,9 +202,7 @@ impl SyncBackend {
         let Some(lease) = state.writers.lease() else {
             return;
         };
-        let (sender, receiver) = channel::<SyncEvent>();
         let cancel = lease.cancel_flag();
-        self.events = Some(receiver);
         self.cancel_flag = Some(Arc::clone(&cancel));
         self.is_running = true;
         self.progress_total = 0;
@@ -216,15 +212,21 @@ impl SyncBackend {
         self.refresh_can_sync();
         self.sync_changed();
 
-        // Only the handle (`Send`, a weak `QPointer`) and the channel sender
-        // move to the worker.
+        // The handle is `Send` and holds a weak `QPointer`. `invoke_mut` aborts
+        // the application if the backend is already borrowed. Thus no slot
+        // here, and no QML handler of `syncChanged` or
+        // `libraryRefreshRequested`, can run a nested event loop
+        // (`processEvents`, `exec`, `QEventLoop`).
         let invoker = self.get_thread_handle();
         let cache = Arc::clone(&state.cache);
         let counts = Arc::clone(&self.last_counts);
         std::thread::Builder::new()
             .name("rowplay-sync".to_owned())
             .spawn(move || {
-                run_sync(token, &cache, &cancel, full, &sender, &invoker, &counts);
+                run_sync(token, &cache, &cancel, full, &counts, &|event| {
+                    let run = Arc::clone(&cancel);
+                    invoker.invoke_mut(move |sync| sync.apply_event(&run, event));
+                });
                 // Drop the lease after the last write and the `Finished` event,
                 // because a log out waits for it.
                 drop(lease);
@@ -237,91 +239,6 @@ impl SyncBackend {
     fn cancel(&mut self) {
         if let Some(flag) = &self.cancel_flag {
             flag.store(true, Ordering::Relaxed);
-        }
-    }
-
-    /// Drains the event channel of the worker.
-    #[qslot]
-    fn pump_events(&mut self) {
-        let Some(drained) = super::drain_events(&mut self.events) else {
-            return;
-        };
-        let disconnected = self.events.is_none();
-
-        for event in drained {
-            match event {
-                SyncEvent::Progress {
-                    completed,
-                    total,
-                    text,
-                    refresh_library,
-                } => {
-                    self.progress_total = total as i64;
-                    self.progress_fraction = if total == 0 {
-                        -1.0
-                    } else {
-                        (completed as f64 / total as f64).clamp(0.0, 1.0)
-                    };
-                    self.progress_text = text;
-                    self.sync_changed();
-                    if refresh_library {
-                        self.library_refresh_requested();
-                    }
-                }
-                SyncEvent::Finished { outcome } => {
-                    self.is_running = false;
-                    self.cancel_flag = None;
-                    self.events = None;
-                    self.progress_fraction = 0.0;
-                    match outcome {
-                        Ok(finished) => {
-                            let state = AppState::get();
-                            let prefs = state.prefs();
-                            let language = state.language();
-                            self.last_finished = Some(chrono::Utc::now());
-                            // An incremental run that added no workout shows "caught up".
-                            let status = if !self.full_mode && finished.added == 0 {
-                                "sync.incrementalDone"
-                            } else {
-                                "sync.done"
-                            };
-                            status.clone_into(&mut self.status_id);
-                            self.status_added = finished.added;
-                            self.status_skipped = finished.skipped;
-                            self.status_total = self.last_counts.lock().expect("sync counts").0;
-                            self.status_date = fmt_date(
-                                &rowplay_core::datetime::instant_iso_from_epoch_millis(
-                                    self.last_finished.map_or(0, |at| at.timestamp_millis()),
-                                ),
-                                language,
-                                prefs.home_timezone.as_deref(),
-                            );
-                            if finished.cancelled {
-                                // A cancelled sync shows its partial counts.
-                                self.status_message.clear();
-                            }
-                        }
-                        Err(message) => {
-                            "sync.failed".clone_into(&mut self.status_id);
-                            self.status_message = message;
-                        }
-                    }
-                    self.refresh_can_sync();
-                    self.sync_changed();
-                    self.library_refresh_requested();
-                }
-            }
-        }
-
-        if disconnected && self.is_running {
-            // The worker stopped and sent no `Finished` event.
-            self.is_running = false;
-            self.cancel_flag = None;
-            self.events = None;
-            "sync.failed".clone_into(&mut self.status_id);
-            self.status_message = redact("sync worker disconnected");
-            self.refresh_can_sync();
-            self.sync_changed();
         }
     }
 
@@ -343,7 +260,6 @@ impl SyncBackend {
             .map_or(0, |workouts| workouts.len() as i64);
         self.is_running = false;
         self.cancel_flag = None;
-        self.events = None;
         self.progress_total = 0;
         self.progress_fraction = 0.0;
         self.progress_text.clear();
@@ -362,6 +278,79 @@ impl SyncBackend {
 }
 
 impl SyncBackend {
+    /// Applies one event of the sync with the cancel flag `run`. An event of
+    /// a sync that is not the current sync has no effect.
+    fn apply_event(&mut self, run: &Arc<AtomicBool>, event: SyncEvent) {
+        if !self
+            .cancel_flag
+            .as_ref()
+            .is_some_and(|flag| Arc::ptr_eq(flag, run))
+        {
+            return;
+        }
+        match event {
+            SyncEvent::Progress {
+                completed,
+                total,
+                text,
+                refresh_library,
+            } => {
+                self.progress_total = total as i64;
+                self.progress_fraction = if total == 0 {
+                    -1.0
+                } else {
+                    (completed as f64 / total as f64).clamp(0.0, 1.0)
+                };
+                self.progress_text = text;
+                self.sync_changed();
+                if refresh_library {
+                    self.library_refresh_requested();
+                }
+            }
+            SyncEvent::Finished { outcome } => {
+                self.is_running = false;
+                self.cancel_flag = None;
+                self.progress_fraction = 0.0;
+                match outcome {
+                    Ok(finished) => {
+                        let state = AppState::get();
+                        let prefs = state.prefs();
+                        let language = state.language();
+                        self.last_finished = Some(chrono::Utc::now());
+                        // An incremental run that added no workout shows "caught up".
+                        let status = if !self.full_mode && finished.added == 0 {
+                            "sync.incrementalDone"
+                        } else {
+                            "sync.done"
+                        };
+                        status.clone_into(&mut self.status_id);
+                        self.status_added = finished.added;
+                        self.status_skipped = finished.skipped;
+                        self.status_total = self.last_counts.lock().expect("sync counts").0;
+                        self.status_date = fmt_date(
+                            &rowplay_core::datetime::instant_iso_from_epoch_millis(
+                                self.last_finished.map_or(0, |at| at.timestamp_millis()),
+                            ),
+                            language,
+                            prefs.home_timezone.as_deref(),
+                        );
+                        if finished.cancelled {
+                            // A cancelled sync shows its partial counts.
+                            self.status_message.clear();
+                        }
+                    }
+                    Err(message) => {
+                        "sync.failed".clone_into(&mut self.status_id);
+                        self.status_message = message;
+                    }
+                }
+                self.refresh_can_sync();
+                self.sync_changed();
+                self.library_refresh_requested();
+            }
+        }
+    }
+
     fn refresh_can_sync(&mut self) {
         let state = AppState::get();
         let prefs = state.prefs();
@@ -373,49 +362,29 @@ impl SyncBackend {
     }
 }
 
-/// Tells the Qt thread to drain the event channel.
-///
-/// `invoke_mut` borrows the backend's `Rc<RefCell<_>>` mutably, and qtbridge
-/// aborts the application if a borrow is active then. Thus no slot here, and
-/// no QML handler of `syncChanged` or `libraryRefreshRequested`, can run a
-/// nested event loop (`processEvents`, `exec`, `QEventLoop`).
-fn poke(invoker: &QThreadHandle<SyncBackend>) {
-    invoker.invoke_mut(SyncBackend::pump_events);
-}
-
-/// The worker body: the blocking Concept2 sync.
+/// The worker body: the blocking Concept2 sync. The last event is always
+/// `Finished`, also after a panic, thus the backend cannot stay running.
 fn run_sync(
     token: Option<SecretToken>,
     cache: &Arc<dyn WorkoutCache>,
     cancel: &AtomicBool,
     full: bool,
-    sender: &Sender<SyncEvent>,
-    invoker: &QThreadHandle<SyncBackend>,
     counts: &Mutex<(i64, Option<String>)>,
+    post: &dyn Fn(SyncEvent),
 ) {
-    let finish = |outcome: Result<FinishedSync, String>| {
-        let _ = sender.send(SyncEvent::Finished { outcome });
-        poke(invoker);
-    };
-
-    if let Some(token) = token {
-        let client = match Concept2HttpClient::new(token) {
-            Ok(client) => client,
-            Err(error) => {
-                finish(Err(redact(&error.to_string())));
-                return;
-            }
-        };
-        run_coordinator(
-            &client, cache, cancel, full, sender, invoker, counts, finish,
-        );
-    } else {
-        // `ROWPLAY_SYNC_MOCK`: the mock client supplies the demo library.
-        let client = MockConcept2Client::new(rowplay_core::demo::demo_details());
-        run_coordinator(
-            &client, cache, cancel, full, sender, invoker, counts, finish,
-        );
-    }
+    let outcome = super::catch_panic(|| {
+        if let Some(token) = token {
+            let client =
+                Concept2HttpClient::new(token).map_err(|error| redact(&error.to_string()))?;
+            run_coordinator(&client, cache, cancel, full, counts, post)
+        } else {
+            // `ROWPLAY_SYNC_MOCK`: the mock client supplies the demo library.
+            let client = MockConcept2Client::new(rowplay_core::demo::demo_details());
+            run_coordinator(&client, cache, cancel, full, counts, post)
+        }
+    })
+    .unwrap_or_else(|| Err(redact("sync worker disconnected")));
+    post(SyncEvent::Finished { outcome });
 }
 
 fn run_coordinator(
@@ -423,29 +392,21 @@ fn run_coordinator(
     cache: &Arc<dyn WorkoutCache>,
     cancel: &AtomicBool,
     full: bool,
-    sender: &Sender<SyncEvent>,
-    invoker: &QThreadHandle<SyncBackend>,
     counts: &Mutex<(i64, Option<String>)>,
-    finish: impl FnOnce(Result<FinishedSync, String>),
-) {
+    post: &dyn Fn(SyncEvent),
+) -> Result<FinishedSync, String> {
     let coordinator = WorkoutSyncCoordinator::new(client, cache.as_ref());
     let started = std::time::Instant::now();
     let result = coordinator.sync_with(cancel, full, &mut |progress| {
-        let text = progress_text(progress, started.elapsed().as_secs_f64());
         // The UI reads the library again after each 25 details.
         let refresh_library = progress.saved > 0
             && (progress.saved % 25 == 0 || progress.completed == progress.total);
-        if sender
-            .send(SyncEvent::Progress {
-                completed: progress.completed,
-                total: progress.total,
-                text,
-                refresh_library,
-            })
-            .is_ok()
-        {
-            poke(invoker);
-        }
+        post(SyncEvent::Progress {
+            completed: progress.completed,
+            total: progress.total,
+            text: progress_text(progress, started.elapsed().as_secs_f64()),
+            refresh_library,
+        });
     });
 
     match result {
@@ -453,14 +414,14 @@ fn run_coordinator(
             if let Ok(workouts) = cache.list_workouts() {
                 counts.lock().expect("sync counts").0 = workouts.len() as i64;
             }
-            finish(Ok(FinishedSync {
+            Ok(FinishedSync {
                 added: outcome.result.saved_count as i64,
                 skipped: outcome.result.skipped_count as i64,
                 cancelled: outcome.cancelled,
-            }));
+            })
         }
-        Err(WorkoutSyncError::ClientFailed(message)) => finish(Err(redact(&message))),
-        Err(error) => finish(Err(redact(&error.to_string()))),
+        Err(WorkoutSyncError::ClientFailed(message)) => Err(redact(&message)),
+        Err(error) => Err(redact(&error.to_string())),
     }
 }
 
@@ -486,4 +447,100 @@ impl QmlElement for SyncBackend {
     const MAJOR_VERSION: u8 = 1;
     const MINOR_VERSION: u8 = 0;
     const IS_SINGLETON: bool = true;
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use rowplay_platform::workout_cache::InMemoryWorkoutCache;
+
+    use super::*;
+
+    /// A backend during a sync, and the cancel flag of the sync.
+    fn running() -> (SyncBackend, Arc<AtomicBool>) {
+        let run = Arc::new(AtomicBool::new(false));
+        let backend = SyncBackend {
+            is_running: true,
+            cancel_flag: Some(Arc::clone(&run)),
+            ..SyncBackend::default()
+        };
+        (backend, run)
+    }
+
+    fn progress(completed: usize) -> SyncEvent {
+        SyncEvent::Progress {
+            completed,
+            total: 4,
+            text: format!("{completed}/4"),
+            refresh_library: false,
+        }
+    }
+
+    /// The events of a mock sync, applied one at a time, give the counts and
+    /// the final state.
+    #[test]
+    fn the_events_of_a_sync_give_its_progress_and_its_result() {
+        let (mut backend, run) = running();
+        let cache: Arc<dyn WorkoutCache> = Arc::new(InMemoryWorkoutCache::default());
+        let events = RefCell::new(Vec::new());
+        run_sync(None, &cache, &run, false, &backend.last_counts, &|event| {
+            events.borrow_mut().push(event);
+        });
+        let mut events = events.into_inner();
+        let last = events.pop().expect("the Finished event");
+        let mut fraction = -1.0;
+        for event in events {
+            backend.apply_event(&run, event);
+            assert!(backend.is_running);
+            assert!(backend.progress_fraction >= fraction, "the order changed");
+            fraction = backend.progress_fraction;
+        }
+        assert!((fraction - 1.0).abs() < f64::EPSILON);
+        backend.apply_event(&run, last);
+        assert!(!backend.is_running);
+        assert_eq!(backend.status_id, "sync.done");
+        assert_eq!((backend.status_added, backend.status_total), (17, 17));
+    }
+
+    #[test]
+    fn a_worker_that_panics_reports_a_failed_sync() {
+        let (mut backend, run) = running();
+        let cache: Arc<dyn WorkoutCache> = Arc::new(InMemoryWorkoutCache::default());
+        let last = RefCell::new(None);
+        run_sync(None, &cache, &run, false, &backend.last_counts, &|event| {
+            assert!(
+                matches!(event, SyncEvent::Finished { .. }),
+                "a panic in the worker"
+            );
+            *last.borrow_mut() = Some(event);
+        });
+        backend.apply_event(&run, last.into_inner().expect("the Finished event"));
+        assert!(!backend.is_running);
+        assert!(backend.cancel_flag.is_none());
+        assert_eq!(backend.status_id, "sync.failed");
+        assert_eq!(backend.status_message, "sync worker disconnected");
+    }
+
+    /// The events of a sync that a log out or a new sync replaced change
+    /// nothing.
+    #[test]
+    fn the_events_of_a_replaced_sync_are_ignored() {
+        let failed = || SyncEvent::Finished {
+            outcome: Err("old".to_owned()),
+        };
+        let (mut backend, old) = running();
+        backend.reset_for_sign_out();
+        backend.apply_event(&old, progress(2));
+        backend.apply_event(&old, failed());
+        assert_eq!(backend.progress_text, "");
+        assert_eq!(backend.status_id, "");
+
+        let (mut backend, run) = running();
+        backend.apply_event(&run, progress(1));
+        backend.apply_event(&old, progress(2));
+        backend.apply_event(&old, failed());
+        assert!(backend.is_running);
+        assert_eq!(backend.progress_text, "1/4");
+    }
 }

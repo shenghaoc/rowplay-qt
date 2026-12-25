@@ -569,9 +569,6 @@ Module {
             name: "cancel"
         }
         Method {
-            name: "pumpEvents"
-        }
-        Method {
             name: "refresh"
         }
         Method {
