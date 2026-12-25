@@ -284,7 +284,6 @@ athletes and the equipment. They have no file.
 | --- | --- |
 | `rowing-environment.blend` | The source of the rowing environment and of the cards of its plants |
 | `ski-environment.blend` | The source of the SkiErg environment and of the ridge cards |
-| `ski-environment.blend` | The source of the SkiErg environment |
 | `velodrome.blend` | The source of the BikeErg velodrome |
 | `velodrome-line.json` | The edges of the track at each column of its mesh, for the route (`export_velodrome.py`) |
 | `rowing-dressing.blend` | The source of the course dressing |
