@@ -42,9 +42,14 @@ velodrome, a ski loop) has no place in that calculation.
   circuit: after the finish the boats turn into a return lane and come
   back to the start (ADR 0038).
 - The BikeErg rides the measuring line of the modelled velodrome
-  (`velodrome::point`, ADR 0029), one node for each metre, with the up
-  direction of the banking. The ghost is on the stayers' line. The scale
-  is the length of the route over 250 m, 1 within 0.003 %.
+  (`velodrome::point`, ADR 0029), one node for each column of the track
+  mesh, with the up direction of the banking. This route is a closed cubic
+  spline (`Route::spline`): the curvature has no jump at a node, and the
+  lean of the riders comes from the curvature (ADR 0039). The rowing
+  circuit and the loop are not splines. The circuit has a straight that
+  meets a half circle, where the curvature itself has a jump and a spline
+  waves. The ghost is on the stayers' line. The scale
+  is the length of the route over 250 m, 1 within 0.0001 %.
 - The SkiErg keeps the scaled loop.
 
 ## Consequences
