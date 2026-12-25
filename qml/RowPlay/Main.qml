@@ -748,28 +748,6 @@ ApplicationWindow {
         }
     }
 
-    // A fallback for the worker thread's cross-thread events: while a sync
-    // runs, a timer also drains the event pump (docs/qt-bridges-notes.md).
-    Timer {
-        interval: 50
-        repeat: true
-        running: Sync.isRunning
-        onTriggered: Sync.pumpEvents()
-    }
-    // The same for live-mode polls.
-    Timer {
-        interval: 50
-        repeat: true
-        running: Live.polling
-        onTriggered: Live.pumpEvents()
-    }
-    // The same for the log-out worker.
-    Timer {
-        interval: 50
-        repeat: true
-        running: Settings.signingOut
-        onTriggered: Settings.pumpEvents()
-    }
     // The view-model decides when a poll is due. This timer only asks.
     Timer {
         interval: 1000

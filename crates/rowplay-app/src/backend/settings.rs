@@ -8,10 +8,8 @@
 //!
 //! A log out deletes the cached workouts, the sync state and then the
 //! token (`rowplay_platform::account`). It runs on a worker thread, because
-//! it waits for a sync or a live poll to stop. The result comes back
-//! through a channel, a `QThreadHandle` call and a QML timer.
-
-use std::sync::mpsc::{Receiver, Sender, channel};
+//! it waits for a sync or a live poll to stop. The worker posts the result
+//! to the Qt thread through a `QThreadHandle`.
 
 use qtbridge::qobject;
 use qtbridge::{QmlElement, QmlObject};
@@ -57,8 +55,6 @@ pub(crate) struct SettingsBackend {
     /// True if `status_text_id` reports a failure, which has the alert colour.
     status_is_error: bool,
     signing_out: bool,
-    /// The result of the log out, from its worker.
-    sign_out_events: Option<Receiver<SignOutEvent>>,
     gate_mode: bool,
     screenshot_dir: String,
     color_scheme_override: String,
@@ -213,7 +209,6 @@ impl Default for SettingsBackend {
             status_text_id: String::new(),
             status_is_error: false,
             signing_out: false,
-            sign_out_events: None,
             // Debug builds only. The variable makes the application walk its
             // screens and quit.
             gate_mode: crate::backend::test_env("ROWPLAY_SMOKE_GATE").is_some(),
@@ -618,14 +613,14 @@ impl SettingsBackend {
         self.settings_changed();
     }
 
-    /// Starts the log out. `signingOut` is true until `pumpEvents` reports the
-    /// result on this thread.
+    /// Starts the log out. `signingOut` is true until `sign_out_ended`
+    /// reports the result on this thread.
     ///
     /// The log out starts on the Qt thread, where the workers get their
     /// leases. From this call, no sync or poll can start. The worker only
     /// waits and deletes. The [`SignOut`] comes back with the result and
-    /// refuses leases until `pumpEvents` has it, thus no live poll can write
-    /// into the empty cache.
+    /// refuses leases until `sign_out_ended` has it, thus no live poll can
+    /// write into the empty cache.
     #[qslot]
     fn log_out(&mut self) {
         let state = AppState::get();
@@ -635,8 +630,6 @@ impl SettingsBackend {
         let Some(sign_out) = state.writers.begin_sign_out() else {
             return;
         };
-        let (sender, receiver) = channel();
-        self.sign_out_events = Some(receiver);
         self.signing_out = true;
         self.set_status("", false);
         self.settings_changed();
@@ -647,32 +640,32 @@ impl SettingsBackend {
         std::thread::Builder::new()
             .name("rowplay-sign-out".to_owned())
             .spawn(move || {
-                run_sign_out(sign_out, cache.as_ref(), tokens.as_ref(), &sender);
-                // `invoke_mut` aborts if this backend is mutably borrowed.
+                // `invoke_mut` aborts if this backend is already borrowed.
                 // Only a nested event loop in a `SettingsBackend` slot can
-                // cause that, and no code runs one (see `sync::poke`).
-                invoker.invoke_mut(SettingsBackend::pump_events);
+                // cause that, and no code runs one (docs/qt-bridges-notes.md).
+                invoker.invoke_mut(run_sign_out(sign_out, cache.as_ref(), tokens.as_ref()));
             })
             .expect("spawn the sign-out worker");
     }
 
-    /// Reports the end of a log out: the token flag, the status line and, if
-    /// the cache is empty, `accountDataCleared`.
     #[qslot]
-    fn pump_events(&mut self) {
-        let Some(receiver) = self.sign_out_events.take() else {
-            return;
-        };
-        let (outcome, sign_out) = match receiver.try_recv() {
-            Ok((outcome, sign_out)) => (Some(outcome), Some(sign_out)),
-            Err(std::sync::mpsc::TryRecvError::Empty) => {
-                self.sign_out_events = Some(receiver);
-                return;
-            }
-            // The worker ended without a result (a panic). Reset the copies in
-            // memory, which read the cache again.
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => (None, None),
-        };
+    fn set_quality_index(&mut self, index: i32) {
+        let clamped = index.clamp(0, 3);
+        self.apply(|prefs| prefs.replay_quality = Some(clamped as u8));
+        self.quality_index = clamped;
+        self.settings_changed();
+    }
+}
+
+impl SettingsBackend {
+    /// Reports the end of a log out: the token flag, the status line and, if
+    /// the cache is empty, `accountDataCleared`. `outcome` is `None` if the
+    /// worker panicked. The copies in memory then also read the cache again.
+    fn sign_out_ended(
+        &mut self,
+        outcome: Option<&Result<SignedOut, SignOutError>>,
+        sign_out: SignOut,
+    ) {
         // Syncs and polls can start again, but none runs before the resets
         // below. The drop comes first, so that `Sync.refresh` offers a sync on
         // `settingsChanged`.
@@ -681,11 +674,11 @@ impl SettingsBackend {
         self.signing_out = false;
         self.has_token = state.refresh_has_token();
         // The keychain notice also shows a failed token removal.
-        if let Some(Err(SignOutError::Token(error))) = &outcome {
+        if let Some(Err(SignOutError::Token(error))) = outcome {
             state.note_keychain::<()>(&Err(error.clone()));
         }
         self.keychain_available = state.keychain_available();
-        let cache_cleared = match &outcome {
+        let cache_cleared = match outcome {
             // Done, or "nothing was stored" in demo mode.
             Some(Ok(signed_out)) => {
                 let id = if signed_out.had_account_data() {
@@ -722,16 +715,6 @@ impl SettingsBackend {
         self.settings_changed();
     }
 
-    #[qslot]
-    fn set_quality_index(&mut self, index: i32) {
-        let clamped = index.clamp(0, 3);
-        self.apply(|prefs| prefs.replay_quality = Some(clamped as u8));
-        self.quality_index = clamped;
-        self.settings_changed();
-    }
-}
-
-impl SettingsBackend {
     fn apply(&mut self, update: impl FnOnce(&mut rowplay_platform::preferences::Preferences)) {
         if let Err(message) = AppState::get().update_prefs(update) {
             logger("settings").warn("could not persist preferences:", &[&message]);
@@ -761,20 +744,16 @@ fn log_folder() -> (String, String) {
     (path, url)
 }
 
-/// The message from the sign-out worker: the result, and the sign-out,
-/// which refuses new writers until `pumpEvents` drops it.
-type SignOutEvent = (Result<SignedOut, SignOutError>, SignOut);
-
-/// Runs the log out on the worker and sends the result with the sign-out,
-/// which continues to refuse writers until `pumpEvents` drops it.
+/// Runs the log out on the worker. The returned closure reports the result on
+/// the Qt thread. It holds the sign-out, which refuses new writers until
+/// then, also after a panic.
 fn run_sign_out(
     sign_out: SignOut,
     cache: &dyn WorkoutCache,
     tokens: &dyn TokenStore,
-    sender: &Sender<SignOutEvent>,
-) {
-    let outcome = sign_out.run(cache, tokens);
-    let _ = sender.send((outcome, sign_out));
+) -> impl FnOnce(&mut SettingsBackend) + Send + use<> {
+    let outcome = super::catch_panic(|| sign_out.run(cache, tokens));
+    move |settings| settings.sign_out_ended(outcome.as_ref(), sign_out)
 }
 
 // qtbridge makes the module URI from the Cargo package name. The manual
@@ -858,11 +837,10 @@ fn image_fully_transparent(image: &cxx_qt_lib::QImage) -> bool {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
-    use std::sync::mpsc::channel;
 
     use cxx_qt_lib::{QColor, QImage, QImageFormat};
     use rowplay_core::demo::demo_details;
-    use rowplay_platform::account::{AccountWriters, SignOutError};
+    use rowplay_platform::account::AccountWriters;
     use rowplay_platform::concept2::MockConcept2Client;
     use rowplay_platform::live::poll_recent;
     use rowplay_platform::token_store::{
@@ -871,7 +849,8 @@ mod tests {
     use rowplay_platform::workout_cache::{InMemoryWorkoutCache, WorkoutCache};
 
     use super::{
-        CaptureCheck, check_saved_capture, grab_options_name, image_fully_transparent, run_sign_out,
+        CaptureCheck, SettingsBackend, check_saved_capture, grab_options_name,
+        image_fully_transparent, run_sign_out,
     };
 
     /// A token store whose clear fails, as with a locked keychain.
@@ -891,8 +870,8 @@ mod tests {
     }
 
     /// The token removal fails, thus the account stays signed in with an
-    /// empty cache. A live poll that becomes due before `pumpEvents` applies
-    /// the result must not write.
+    /// empty cache. A live poll that becomes due before the Qt thread
+    /// applies the result must not write.
     #[test]
     fn a_live_poll_due_before_the_outcome_is_applied_writes_nothing() {
         let writers = AccountWriters::new();
@@ -902,10 +881,9 @@ mod tests {
         tokens
             .save(&SecretToken::new("settings-test-token").unwrap())
             .unwrap();
-        let (sender, receiver) = channel();
 
         let sign_out = writers.begin_sign_out().expect("sign-out");
-        run_sign_out(sign_out, &cache, &tokens, &sender);
+        let ended = run_sign_out(sign_out, &cache, &tokens);
         assert!(tokens.load().unwrap().is_some(), "the token removal failed");
         assert!(cache.list_workouts().unwrap().is_empty(), "cache emptied");
 
@@ -921,14 +899,52 @@ mod tests {
             "a poll wrote into the emptied cache before the outcome was applied"
         );
 
-        // `pumpEvents` applies the result, then ends the sign-out.
-        let (outcome, sign_out) = receiver.try_recv().expect("the outcome");
-        assert!(matches!(outcome, Err(SignOutError::Token(_))));
-        drop(sign_out);
+        let mut settings = SettingsBackend {
+            signing_out: true,
+            ..SettingsBackend::default()
+        };
+        ended(&mut settings);
+        assert!(!settings.signing_out);
+        assert_eq!(settings.status_text_id, "settings.deleteKeychainFailed");
         assert!(
             writers.lease().is_some(),
             "polls may start once it is applied"
         );
+    }
+
+    /// A token store that panics in the worker.
+    struct PanickingTokenStore;
+
+    impl TokenStore for PanickingTokenStore {
+        fn load(&self) -> Result<Option<SecretToken>, TokenStoreError> {
+            panic!("a panic in the worker")
+        }
+        fn save(&self, _token: &SecretToken) -> Result<(), TokenStoreError> {
+            unreachable!()
+        }
+        fn clear(&self) -> Result<(), TokenStoreError> {
+            unreachable!()
+        }
+    }
+
+    /// The sign-out refuses writers until the Qt thread reports the panic.
+    #[test]
+    fn a_worker_that_panics_reports_a_failed_log_out() {
+        let writers = AccountWriters::new();
+        let sign_out = writers.begin_sign_out().expect("sign-out");
+        let cache = InMemoryWorkoutCache::default();
+        let ended = run_sign_out(sign_out, &cache, &PanickingTokenStore);
+        assert!(writers.is_signing_out());
+
+        let mut settings = SettingsBackend {
+            signing_out: true,
+            ..SettingsBackend::default()
+        };
+        ended(&mut settings);
+        assert!(!settings.signing_out);
+        assert_eq!(settings.status_text_id, "settings.deleteFailed");
+        assert!(settings.status_is_error);
+        assert!(!writers.is_signing_out());
     }
 
     /// `ROWPLAY_GATE_GRAB` is a list of options, and only full names match.

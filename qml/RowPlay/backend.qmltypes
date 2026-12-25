@@ -184,9 +184,6 @@ Module {
             name: "tick"
         }
         Method {
-            name: "pumpEvents"
-        }
-        Method {
             name: "resetForSignOut"
         }
     }
@@ -501,9 +498,6 @@ Module {
             name: "logOut"
         }
         Method {
-            name: "pumpEvents"
-        }
-        Method {
             name: "setQualityIndex"
             Parameter { name: "index"; type: "int" }
         }
@@ -567,9 +561,6 @@ Module {
         }
         Method {
             name: "cancel"
-        }
-        Method {
-            name: "pumpEvents"
         }
         Method {
             name: "refresh"

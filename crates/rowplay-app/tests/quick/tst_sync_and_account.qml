@@ -100,6 +100,19 @@ Item {
             compare(Sync.statusSkipped, 0)
         }
 
+        // The worker of a live poll posts its result to the Qt thread. Demo
+        // mode has no poll, thus the result is an error.
+        function test_live_poll_reports_its_result() {
+            Settings.setDemoModeEnabled(true)
+            Live.setEnabled(true)
+            Live.tick()
+            compare(Live.polling, true)
+            tryCompare(Live, "polling", false, 20000)
+            compare(Live.statusId, "liveMode.notImplemented")
+            compare(Live.failureCount, 1)
+            Live.setEnabled(false)
+        }
+
         // A log out during a sync cancels it, empties the cache
         // and its sync checkpoint, and removes the token, without a restart.
         function test_log_out_during_a_sync() {
