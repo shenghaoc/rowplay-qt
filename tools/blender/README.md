@@ -64,10 +64,22 @@ files of that part. The other files keep the bytes of the machine that made
 them.
 
 `MANIFEST.json` records the Blender release of each part. The seed is
-20260926. Two builds on one platform give the same bytes. A shell build on a
-different platform differs in the last bytes of some floats, by
-approximately 1e-19 in value. After a change of the Blender release, build
-the part again and review the result.
+20260926. Two builds on one platform give the same bytes. Blender on two
+operating systems can write a float that differs in its last bits: by
+approximately 1e-19 in a shell coordinate near zero, and by 1e-4 in a
+vertex normal that Blender averages. Thus `canonical.py` rounds each float
+vertex attribute and morph target of a canonical pack to a grid: positions
+to 2^-30 m (a no-op beyond 1.6 cm from the origin: it clears the residue near
+zero and leaves the pinned grips and poles as they are), normals to 2^-12 (a
+length within 2.2e-4 of 1, in the tolerance of glTF), and UVs, colours,
+tangents and morph targets to 2^-20. A sparse morph target has its sparse
+values rounded, and its bounds are those of the values it gives. The two
+exports then give the same bytes, unless a value is within its noise of the
+middle between two grid points. The athlete is not rounded: its export gives
+the same bytes on each operating system. A check that compares the exported
+positions with the open file rounds the file's coordinates to the same grid.
+After a change of the Blender release, build the part again and review the
+result.
 
 ## Shared modules
 
@@ -76,8 +88,8 @@ glTF Y-up. One glTF unit is 1 m in the Qt scene. There is no import scale of
 100.
 
 `canonical.py` gives each GLB one triangle sequence, because Blender can
-write the same mesh with different sequences. It does not change the winding
-or a vertex attribute. It accepts only opaque primitives with no extensions,
+write the same mesh with different sequences. It does not change the winding,
+and it changes a vertex attribute only by the rounding above. It accepts only opaque primitives with no extensions,
 an embedded buffer and separate, tightly packed views. It accepts sparse
 accessors for morph targets only.
 

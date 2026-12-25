@@ -589,7 +589,7 @@ def main():
         export_try_sparse_sk=True, export_try_omit_sparse_sk=False,
         export_rest_position_armature=True, export_draco_mesh_compression_enable=False,
         export_meshopt_compression_enable=False, export_use_gltfpack=False)
-    canonicalize_pack(out, morph_targets=True)
+    canonicalize_pack(out, morph_targets=True, quantize=False)
     bound_attributes(out)
     flesh, pads = digit_flesh(body, rig)
     stats['digitFleshPadAt'] = pads

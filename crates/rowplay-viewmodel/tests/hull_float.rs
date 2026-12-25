@@ -58,6 +58,12 @@ fn measure(positions: &[DVec3], triangles: &[[u32; 3]]) -> Float {
             if from.y <= 0.0 {
                 wet.push(from);
             }
+            // A corner on the water is a point of the waterline, as a cut
+            // through it would be. The canonical pack rounds a height near
+            // zero to 0 (tools/blender/canonical.py).
+            if from.y == 0.0 && from.x > 0.0 {
+                waterline.push((from.z, from.x));
+            }
             if from.y * to.y < 0.0 {
                 let cut = from + (to - from) * (-from.y / (to.y - from.y));
                 if cut.x > 0.0 {
