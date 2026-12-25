@@ -74,9 +74,10 @@ impl Playback {
         self.travel.mean(self.clock)
     }
 
-    /// Returns the pose at the time of the scene. The catch of each stroke
-    /// is on its logged sample. After the last row the athlete goes to the
-    /// rest pose.
+    /// Returns the pose at the time of the scene. In a log of strokes the
+    /// end of the drive of each stroke is on its logged sample (ADR 0035),
+    /// and in a log of splits a catch is on each sample. After the last row
+    /// the athlete goes to the rest pose.
     #[must_use]
     pub fn stroke_pose(&self) -> StrokePose {
         self.travel.pose(&self.timeline, self.clock)
@@ -481,19 +482,20 @@ mod tests {
         }
     }
 
-    /// The catch of each stroke is on its logged sample on the workout
-    /// clock, for the player and the ghost.
+    /// The end of the drive of each stroke is on its logged sample on the
+    /// workout clock: the monitor logs a row there
+    /// (`docs/rows-and-strokes.md`).
     #[test]
-    fn each_catch_is_on_its_logged_sample() {
+    fn each_drive_ends_on_its_logged_sample() {
         let mut race = Race::new(&demo(1001));
         race.set_rival(&demo(1002)).expect("a RowErg rival");
         let entries = race.player().timeline().entries.clone();
         assert!(entries[0].start_t == 0.0 && entries[0].end_t > 0.0);
-        for pair in entries.windows(2).step_by(9) {
-            race.seek(pair[0].end_t + 1e-6);
+        for entry in entries.iter().step_by(9) {
+            race.seek(entry.end_t);
             let pose = race.player().stroke_pose();
-            assert_eq!(pose.index, pair[1].index);
-            assert!(pose.cycle_frac < 1e-5, "{pose:?}");
+            assert_eq!(pose.index, entry.index, "{pose:?}");
+            assert!((pose.cycle_frac - pose.drive_frac).abs() < 1e-5, "{pose:?}");
         }
     }
 }

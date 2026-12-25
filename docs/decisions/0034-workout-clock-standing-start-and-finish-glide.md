@@ -23,11 +23,15 @@ the difference of two elapsed times from two first strokes.
   before the catch, thus the body turns from the recovery to the drive
   some 0.01 of a cycle before it: the first stroke starts there, with the
   body at rest, and its cycle runs from that turn to the end of the
-  stroke. The size of the force puts the athlete at the logged
-  distance of the first row at its end. Where the first row is several
-  strokes (a split), the force is that of a steady stroke at the speed of
-  the row. The periodic surge takes over from the second stroke. At that
-  seam the slope of the mean curve makes the speed continuous.
+  stroke. The start runs to the end of the drive of the second stroke,
+  where a row of a log of strokes ends (ADR 0035). The first stroke has
+  the largest force that lets the hull meet the second row, and the second
+  one the force that puts the hull on that row. Where the first row is
+  several strokes (a split), the force is that of a steady stroke at the
+  speed of the row. The periodic surge takes over from the end of the
+  start. At that seam the slope of the mean curve makes the speed
+  continuous. A workout that ends before the end of the second drive is
+  all start: one force puts the hull on its last row.
 - **The blade hold.** From rest the legs move the body to the bow faster
   than the push moves the system, thus the hull would go back. A squared,
   buried blade in still water gives the force that stops the pin going
@@ -94,9 +98,8 @@ the difference of two elapsed times from two first strokes.
   `replay-race-result-parity.json` hold the new values. This is a fix to
   port back to rowplay.
 - The timeline gives a row of no time the time of one stroke
-  (`normalize_entry`), thus the later catches are not on their samples
-  there. The mean curve stays on the samples. Layer 6 (rows to strokes)
-  takes this up.
+  (`normalize_entry`), thus the later rows are not at their logged times
+  there, and the scene is marked as guarded (roadmap). The mean curve
+  stays on the samples.
 - The surge validation of ADR 0033 (the speed range and the time of the
-  minimum) is measured with the sample at the catch. When a row moves to
-  the end of the drive, these numbers are measured again.
+  minimum) is measured with the row at the end of the drive (ADR 0035).

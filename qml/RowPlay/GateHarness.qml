@@ -1413,8 +1413,8 @@ Item {
             // does not compare this capture pixel for pixel.
             case 110:
                 Replay.loadGhost(1002)
-                harness.seekTo(208.033)
-                harness.gatePlayWaterTo(208.884, "water-row-middrive", "")
+                harness.seekTo(207.067)
+                harness.gatePlayWaterTo(207.913, "water-row-middrive", "")
                 break
             case 111: harness.gateHoldIdle(); break
             // The same paused frame without the particles.
@@ -1423,24 +1423,25 @@ Item {
             // replay pauses 0.15 s after the plant.
             case 113: Replay.loadGhost(-1); Replay.loadWorkout(1003); break
             case 114:
-                harness.seekTo(117.050)
-                harness.gatePlayWaterTo(117.345, "water-ski-plant", " ski")
+                harness.seekTo(116.654)
+                harness.gatePlayWaterTo(116.956, "water-ski-plant", " ski")
                 break
             // The phase shots (`ROWPLAY_PHASE_SHOTS=1`): captures of the stroke
             // phases of each sport, with the ghost. The seconds are stroke
-            // phases in the demo timelines.
+            // phases in the demo timelines, where a RowErg or SkiErg row ends
+            // at the end of a drive (the phase-shot finish).
             case 66:
                 break
             case 67: Replay.loadWorkout(1001); Replay.loadGhost(1002); break
-            case 68: harness.seekTo(208.404); harness.grabSettledScene("phase-row-catch"); break
-            case 69: harness.seekTo(208.884); harness.grabSettledScene("phase-row-middrive"); break
-            case 70: harness.seekTo(209.371); harness.grabSettledScene("phase-row-finish"); break
-            case 71: harness.seekTo(209.941); harness.grabSettledScene("phase-row-midrecovery"); break
+            case 68: harness.seekTo(207.438); harness.grabSettledScene("phase-row-catch"); break
+            case 69: harness.seekTo(207.913); harness.grabSettledScene("phase-row-middrive"); break
+            case 70: harness.seekTo(208.400); harness.grabSettledScene("phase-row-finish"); break
+            case 71: harness.seekTo(208.938); harness.grabSettledScene("phase-row-midrecovery"); break
             case 72: Replay.loadWorkout(1003); Replay.loadGhost(1008); break
-            case 73: harness.seekTo(117.202); harness.grabSettledScene("phase-ski-catch"); break
-            case 74: harness.seekTo(117.399); harness.grabSettledScene("phase-ski-middrive"); break
-            case 75: harness.seekTo(117.600); harness.grabSettledScene("phase-ski-finish"); break
-            case 76: harness.seekTo(118.150); harness.grabSettledScene("phase-ski-midrecovery"); break
+            case 73: harness.seekTo(116.806); harness.grabSettledScene("phase-ski-catch"); break
+            case 74: harness.seekTo(117.005); harness.grabSettledScene("phase-ski-middrive"); break
+            case 75: harness.seekTo(117.200); harness.grabSettledScene("phase-ski-finish"); break
+            case 76: harness.seekTo(117.716); harness.grabSettledScene("phase-ski-midrecovery"); break
             // The standing start at 0 s and the finish glide 3 s after the
             // last row (ADR 0034). The BikeErg and the RowErg follow the bike
             // phase shots (103 to 107).

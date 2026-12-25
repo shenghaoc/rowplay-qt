@@ -274,7 +274,7 @@ cycle has 2,000 steps. The sweep uses each tenth of a metre from 5.7 to
 | `a_planted_tip_slips_only_outside_the_covered_glides` | The slip is zero from 5.7 to 9.4 m, 0.931 m at 2.2 m and 0.6916 m at 12 m. Out of contact, no tip is under the snow, to 0.1 mm. |
 | `a_split_only_timeline_plants_without_slipping` | A timeline of splits has no slip. |
 | `nothing_turns_far_between_steps_at_any_glide` | No bone turns more than 4.9° in one step. |
-| `nothing_turns_far_where_the_distance_changes_between_strokes` | No bone turns more than 1.23° in one step where the distance changes. |
+| `nothing_turns_far_where_the_distance_changes_between_strokes` | No bone turns more than 1.25° in one step where the distance changes. |
 | `the_closed_hand_holds_the_pole_inside_its_pivot_range` | No arm step is `Infeasible`. The posed pivot is in the range of the hand. The largest turns are pinned: 20.78°, 20.71°, 20.76° and 20.74° for the clips, 21.47° at 7.3 m. |
 | `a_clips_stored_free_keys_turn_the_pole_inside_the_hands_ranges` | The stored pivots of each clip are in the two ranges. |
 | `the_reference_strokes_report_their_departures` | It prints the arm angles against [S] in SD. |

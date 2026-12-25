@@ -203,6 +203,19 @@ mod tests {
         assert!((race_gap_seconds(&later, &line, 15.0) + 2.0).abs() < 1e-9);
     }
 
+    /// A player with two rows at 2 s, `(2 s, 6 m)` and `(2 s, 10 m)`, is at
+    /// 5 m at 1 s on the line of the HUD, and the ghost at 4 m. The player
+    /// was at 4 m at 0.8 s on that line: the gap is 0.2 s, with the side of
+    /// the metres.
+    #[test]
+    fn rows_at_one_time_keep_the_side_of_the_gap() {
+        let player = logged_line(&strokes(&[2.0, 2.0, 4.0], &[6.0, 10.0, 20.0]));
+        let ghost = logged_line(&strokes(&[2.0, 4.0], &[8.0, 16.0]));
+        assert!((sample_at(&player, 1.0).d - 5.0).abs() < 1e-12);
+        assert!((race_gap_seconds(&player, &ghost, 1.0) - 0.2).abs() < 1e-12);
+        assert!((race_gap_seconds(&ghost, &player, 1.0) + 0.2).abs() < 1e-12);
+    }
+
     /// The ghost is on the workout clock: its distance at 15 s is the one of
     /// its log at 15 s, whatever the time of its first row.
     #[test]

@@ -17,15 +17,22 @@ pub struct StrokeTimelineEntry {
     pub index: usize,
     /// Cycle position at the row start.
     pub start_cycle: f64,
-    /// Cycle position at the row end.
+    /// Cycle position at the row end: the moment of the stroke at which the
+    /// row ends ([`row_moment`]), not a catch.
     pub end_cycle: f64,
-    /// Catch time (s).
+    /// The strokes of the row ([`strokes_in_row`]), at least the logged
+    /// rows at its time.
+    pub strokes: f64,
+    /// True for the last row of a log of strokes where it ends at the
+    /// finish in a stroke, not at the end of a drive.
+    pub to_finish: bool,
+    /// The time at the end of the row before (s).
     pub start_t: f64,
-    /// Finish time (s).
+    /// The time at the end of the row (s).
     pub end_t: f64,
-    /// Cumulative distance at the catch (m).
+    /// The cumulative distance at the end of the row before (m).
     pub start_d: f64,
-    /// Cumulative distance at the finish (m).
+    /// The cumulative distance at the end of the row (m).
     pub end_d: f64,
     /// Pace (s/500 m).
     pub pace: f64,
@@ -183,15 +190,46 @@ fn median(values: &mut Vec<f64>, fallback: f64) -> f64 {
     }
 }
 
+/// The rates of a sport (spm, rpm on the BikeErg): a stroke or a crank turn
+/// of a log is in this range.
+///
+/// No source gives the limits of the range: they are the limits of the
+/// rates of rowplay-studio. A single scull races at 30 to 40 spm (Kleshnev,
+/// RBN 2012/05, Figure 1, has samples from 16 to 46 spm), thus a logged
+/// rate above 60 spm is not the rate of a rower.
+pub(crate) fn rate_range(sport: Sport) -> (f64, f64) {
+    if sport == Sport::Bike {
+        (25.0, 130.0)
+    } else {
+        (10.0, 60.0)
+    }
+}
+
+/// A logged rate that is not the rate of its row: the rate is unknown.
+///
+/// A monitor can log a rate that no athlete has: a public RowErg log has a
+/// row of 8 s at 76 spm between rows at 20 to 23 spm, which is 10 strokes in
+/// 8 s at 2.8 m/s. A rate is unknown if it is above [`rate_range`], or if
+/// it is more than twice or less than half of the rates of the rows before
+/// and after it, where those two agree within 25 %. The two factors have no
+/// source: the rates of a real log change by a few spm from a row to the
+/// next one. A rate below the range is known: an athlete can go that slowly.
+fn rate_is_unknown(sport: Sport, before: Option<f64>, rate: f64, after: Option<f64>) -> bool {
+    if rate > rate_range(sport).1 {
+        return true;
+    }
+    let (Some(before), Some(after)) = (before, after) else {
+        return false;
+    };
+    let near = f64::midpoint(before, after);
+    (before - after).abs() <= 0.25 * near && !(0.5 * near..=2.0 * near).contains(&rate)
+}
+
 /// Seconds for each stroke, clamped for the sport. A rate of 0 or NaN is not
 /// set.
 fn seconds_from_rate(spm: f64, sport: Sport) -> f64 {
     let base = default_rate(sport);
-    let (lo, hi) = if sport == Sport::Bike {
-        (25.0, 130.0)
-    } else {
-        (10.0, 60.0)
-    };
+    let (lo, hi) = rate_range(sport);
     let raw = if spm.is_nan() || spm == 0.0 {
         base
     } else {
@@ -257,6 +295,115 @@ pub(crate) fn drive_fraction(sport: Sport, rate: f64) -> f64 {
     }
 }
 
+/// The part of a stroke at which a logbook row ends: the end of the drive on
+/// the RowErg and the SkiErg, the end of a crank turn on the BikeErg.
+///
+/// The PM counts drives ("Drive Counter", CSAFE rev 0.27), and its stroke
+/// state goes from the drive to the dwelling after the drive at the end of a
+/// stroke (Concept2 PM Bluetooth Smart interface definition rev 0.19). The
+/// first row of a log from rest ends 0.4 to 0.8 s after the start, the time
+/// of one drive (`docs/rows-and-strokes.md`). A row is not a catch.
+///
+/// The PM does not say at which crank angle a BikeErg row ends: one row is
+/// one crank turn in the logs, and the crank is at its start position there.
+#[must_use]
+pub(crate) fn row_moment(sport: Sport, rate: f64) -> f64 {
+    match sport {
+        Sport::Bike => 1.0,
+        _ => drive_fraction(sport, rate),
+    }
+}
+
+/// The strokes of a row: `round(Δt · rate / 60)`, at least 1. A log of
+/// strokes has one stroke for each row; a split has the strokes of its time.
+///
+/// `step` is the time resolution of the log (s): its times are cut to it,
+/// thus a row can be up to one step shorter than its logged time. The count
+/// takes that shortest time. A log at whole seconds has rows of 2 s at 85
+/// rpm that are one crank turn each.
+#[must_use]
+pub(crate) fn strokes_in_row(seconds: f64, rate: f64, step: f64) -> f64 {
+    ((seconds - step).max(0.0) * rate / 60.0).round().max(1.0)
+}
+
+/// The time resolution of a log (s): 1 if each time is whole seconds, 0.1 if
+/// each is tenths, else 0. The last row is left out: a line can end at the
+/// logbook time ([`super::engine::workout_line`]).
+fn time_step(strokes: &[Stroke]) -> f64 {
+    let times = || {
+        strokes[..strokes.len().saturating_sub(1)]
+            .iter()
+            .map(|stroke| stroke.t)
+            .filter(|t| t.is_finite() && *t > 0.0)
+    };
+    let on = |step: f64| times().all(|t| ((t / step) - (t / step).round()).abs() < 1e-6);
+    if times().next().is_none() {
+        0.0
+    } else if on(1.0) {
+        1.0
+    } else if on(0.1) {
+        0.1
+    } else {
+        0.0
+    }
+}
+
+/// The row of the stroke `index` (from 0): the row that ends its drive on the
+/// RowErg and the SkiErg, the row of its crank turn on the BikeErg, the split
+/// that holds it in a log of splits. The
+/// figures of a stroke are those of its row.
+fn stroke_row(timeline: &StrokeTimeline, index: f64) -> Option<usize> {
+    let entries = &timeline.entries;
+    if entries.is_empty() {
+        return None;
+    }
+    // A crank turn and the strokes of a split end at the end of their row.
+    let row = if timeline.sport == Sport::Bike || !timeline.real {
+        entries.partition_point(|entry| entry.end_cycle <= index)
+    } else {
+        entries.partition_point(|entry| entry.end_cycle < index)
+    };
+    Some(row.min(entries.len() - 1))
+}
+
+/// The part of the stroke `index` (from 0) at which its drive ends: the
+/// moment of its row ([`row_moment`]). The BikeErg and a split have the
+/// drive share of [`drive_fraction`]. So has the stroke in which the row to
+/// the finish ends ([`StrokeTimelineEntry::to_finish`]): that row ends at
+/// the finish, not at the end of a drive.
+#[must_use]
+pub(crate) fn stroke_drive(timeline: &StrokeTimeline, index: f64) -> f64 {
+    let Some(entry) = stroke_row(timeline, index).map(|row| &timeline.entries[row]) else {
+        return drive_fraction(timeline.sport, 0.0);
+    };
+    if timeline.sport == Sport::Bike || !timeline.real || entry.to_finish {
+        drive_fraction(timeline.sport, entry.spm)
+    } else {
+        entry.end_cycle - entry.end_cycle.floor()
+    }
+}
+
+/// The cycle at which the row of the stroke `index` is at its moment
+/// ([`row_moment`]): the end of the drive of the stroke on the RowErg and the
+/// SkiErg, the end of its crank turn on the BikeErg.
+#[must_use]
+pub(crate) fn stroke_moment(timeline: &StrokeTimeline, index: f64) -> f64 {
+    match stroke_row(timeline, index).map(|row| &timeline.entries[row]) {
+        _ if timeline.sport == Sport::Bike => index + 1.0,
+        Some(entry) if !timeline.real => index + drive_fraction(timeline.sport, entry.spm),
+        Some(entry) => index + entry.end_cycle - entry.end_cycle.floor(),
+        None => index + row_moment(timeline.sport, 0.0),
+    }
+}
+
+/// The time (s) and the distance (m) of one stroke of a row.
+fn per_stroke(entry: &StrokeTimelineEntry) -> (f64, f64) {
+    (
+        (entry.end_t - entry.start_t) / entry.strokes,
+        ((entry.end_d - entry.start_d) / entry.strokes).max(0.0),
+    )
+}
+
 fn normalize_entry(
     stroke: &Stroke,
     index: usize,
@@ -281,6 +428,7 @@ fn normalize_entry(
         index,
         start_cycle: 0.0,
         end_cycle: 0.0,
+        strokes: 1.0,
         start_t,
         end_t,
         start_d,
@@ -289,6 +437,7 @@ fn normalize_entry(
         spm: finite(stroke.spm, 0.0),
         hr: stroke.hr,
         watts: finite(stroke.watts, 0.0),
+        to_finish: false,
     }
 }
 
@@ -321,16 +470,16 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
     }
     let mut start_t = 0.0;
     let mut start_d = 0.0;
-    let mut start_cycle = 0.0_f64;
     let mut entries: Vec<StrokeTimelineEntry> = Vec::new();
     for stroke in strokes {
         if is_non_advancing_anchor(stroke, start_t, start_d) {
             continue;
         }
-        // Of the rows at one time the last one stays, as in the distance
-        // curve (`MonotoneCurve::new`): the row before gets the distance and
-        // the figures of this one, and the rows after keep their times. A
-        // row at that time with less distance is not a row there.
+        // Of the rows at one time, from a log at whole seconds, the last
+        // one stays, as in the distance curve (`MonotoneCurve::new`): the
+        // two are one row with the distance and the figures of the later
+        // one, and the rows after keep their times. A row at that time with
+        // less distance is not a row there.
         if let Some(last) = entries.last_mut()
             && stroke.t == last.end_t
             && stroke.d.is_finite()
@@ -338,6 +487,7 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
             if stroke.d > last.end_d {
                 *last = StrokeTimelineEntry {
                     end_d: stroke.d,
+                    strokes: last.strokes + 1.0,
                     pace: finite(stroke.pace, 0.0),
                     spm: finite(stroke.spm, 0.0),
                     hr: stroke.hr,
@@ -349,24 +499,125 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
             continue;
         }
         let normalized = normalize_entry(stroke, entries.len(), start_t, start_d, sport);
-        let cycle_span = if real {
-            1.0
+        start_t = normalized.end_t;
+        start_d = normalized.end_d;
+        entries.push(normalized);
+    }
+    // A rate that is not the rate of its row is unknown
+    // (`rate_is_unknown`): the row has the mean of the rates of the rows
+    // before and after it.
+    if real {
+        let logged: Vec<f64> = entries.iter().map(|entry| entry.spm).collect();
+        let known = |row: usize| Some(logged[row]).filter(|rate| rate.is_finite() && *rate > 0.0);
+        let in_range = |row: usize| known(row).filter(|rate| *rate <= rate_range(sport).1);
+        // The nearest rate in the range of the sport before each row and
+        // after it, in one pass each: a search from each row takes the
+        // square of the rows where a long part of a log has no such rate.
+        let rows = logged.len();
+        let (mut before, mut after) = (vec![None; rows], vec![None; rows]);
+        let mut last = None;
+        for (row, slot) in before.iter_mut().enumerate() {
+            *slot = last;
+            last = in_range(row).or(last);
+        }
+        last = None;
+        for (row, slot) in after.iter_mut().enumerate().rev() {
+            *slot = last;
+            last = in_range(row).or(last);
+        }
+        for (row, entry) in entries.iter_mut().enumerate() {
+            let Some(rate) = known(row) else { continue };
+            let (before, after) = (before[row], after[row]);
+            if rate_is_unknown(sport, before, rate, after) {
+                entry.spm = match (before, after) {
+                    (Some(before), Some(after)) => f64::midpoint(before, after),
+                    (Some(near), None) | (None, Some(near)) => near,
+                    (None, None) => 0.0,
+                };
+            }
+        }
+    }
+    // The rate of a row with none is that of the next row with one (the
+    // first row of a log has none).
+    let mut next_rate = default_rate(sport);
+    for entry in entries.iter_mut().rev() {
+        if entry.spm.is_finite() && entry.spm > 0.0 {
+            next_rate = entry.spm;
         } else {
-            // A full number of strokes, thus a catch is on each logged sample.
-            ((normalized.end_t - normalized.start_t).max(0.0)
-                / seconds_from_rate(normalized.spm, sport))
-            .round()
-            .max(1.0)
+            entry.spm = next_rate;
+        }
+    }
+    // Each row of a log of strokes ends at its moment of the stroke
+    // (`row_moment`): the strokes to its end, less 1, and the moment. Rows
+    // that join are a stroke each. A split ends at a time or a distance of
+    // the workout, not at a moment of a stroke: it ends after its strokes.
+    //
+    // A row is not a stroke if one stroke in its time is faster than the
+    // sport's rates (`rate_range`), as a row of 0.8 s on the RowErg: it is
+    // a sample of the distance in a stroke. It holds the part of a stroke
+    // of its time at its rate, and the next row that completes a stroke
+    // ends at the moment of that stroke.
+    let mut carry = 0.0_f64;
+    // The times of a split are those of the logbook, with no step.
+    let step = if real { time_step(strokes) } else { 0.0 };
+    let mut strokes_so_far = 0.0;
+    let mut start_cycle = 0.0_f64;
+    let rows = entries.len();
+    for (row, entry) in entries.iter_mut().enumerate() {
+        let rate = 60.0 / seconds_from_rate(entry.spm, sport);
+        let seconds = entry.end_t - entry.start_t;
+        let part = seconds * rate / 60.0;
+        // A time on the step of the log can be up to a step later than
+        // logged; the logbook time at the end of a line is exact.
+        let on_step =
+            step > 0.0 && ((entry.end_t / step) - (entry.end_t / step).round()).abs() < 1e-6;
+        let longest = seconds + if on_step { step } else { 0.0 };
+        let short = longest * rate / 60.0 < 1.0;
+        entry.strokes = if real && row > 0 && row + 1 == rows && entry.strokes == 1.0 && short {
+            // The last row of a log of strokes that is shorter than a stroke
+            // at its longest ends at the finish in a stroke:
+            // the monitor ends a workout of a set distance or time where the
+            // flywheel gets there, and the logbook time is that moment
+            // (`engine::workout_line`). The row is the part of a stroke that
+            // its time holds at its rate.
+            entry.to_finish = true;
+            part.max(0.0)
+        } else if real
+            && row > 0
+            && entry.strokes == 1.0
+            && longest > 0.0
+            && 60.0 / longest > rate_range(sport).1
+            && (carry + part).round() < 1.0
+        {
+            carry += part;
+            entry.strokes = part;
+            entry.start_cycle = start_cycle;
+            entry.end_cycle = start_cycle + part;
+            start_cycle = entry.end_cycle;
+            continue;
+        } else {
+            // After a sample the strokes are those of the two times.
+            let whole = if carry > 0.0 {
+                (carry + part).round().max(1.0)
+            } else {
+                // Rows at one time were joined, with a stroke for each. They
+                // are that many strokes only if the row has the time for
+                // them at its rate: the last row of a workout can be at the
+                // time of the row before it, a part of a stroke later.
+                let most = (longest * rate / 60.0).round().max(1.0);
+                entry
+                    .strokes
+                    .min(most)
+                    .max(strokes_in_row(seconds, rate, step))
+            };
+            whole - carry
         };
-        let entry = StrokeTimelineEntry {
-            start_cycle,
-            end_cycle: start_cycle + cycle_span,
-            ..normalized
-        };
-        start_t = entry.end_t;
-        start_d = entry.end_d;
+        strokes_so_far += entry.strokes + carry;
+        carry = 0.0;
+        entry.start_cycle = start_cycle;
+        let moment = if real { row_moment(sport, rate) } else { 1.0 };
+        entry.end_cycle = (strokes_so_far - 1.0 + moment).max(start_cycle);
         start_cycle = entry.end_cycle;
-        entries.push(entry);
     }
 
     let mut watts = Vec::new();
@@ -561,28 +812,10 @@ fn intensity_and_fatigue(
 
 /// Distance of one cycle at cycle position `at` of a timeline of splits.
 fn cycle_meters(timeline: &StrokeTimeline, at: f64) -> f64 {
-    let entries = &timeline.entries;
-    let row = entries.partition_point(|entry| entry.end_cycle <= at);
-    entries
-        .get(row)
-        .or_else(|| entries.last())
-        .map(|entry| (entry.end_d - entry.start_d) / (entry.end_cycle - entry.start_cycle))
+    stroke_row(timeline, at)
+        .map(|row| per_stroke(&timeline.entries[row]).1)
         .filter(|meters| meters.is_finite() && *meters > 0.0)
         .unwrap_or_else(|| default_meters(timeline.sport))
-}
-
-/// Stroke rate of the row in which the cycle at position `at` starts. A
-/// cycle keeps the drive part of that row, as it keeps its distance: the
-/// rate of the next split does not turn a recovery back into a drive.
-fn cycle_rate(timeline: &StrokeTimeline, at: f64) -> f64 {
-    let entries = &timeline.entries;
-    let row = entries.partition_point(|entry| entry.end_cycle <= at);
-    entries
-        .get(row)
-        .or_else(|| entries.last())
-        .map(|entry| entry.spm)
-        .filter(|rate| rate.is_finite() && *rate != 0.0)
-        .unwrap_or_else(|| default_rate(timeline.sport))
 }
 
 /// Pose for a timeline of splits.
@@ -628,7 +861,11 @@ fn synthetic_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
             watts,
             clamp(intensity_raw, 0.0, 1.0),
             0.0,
-            drive_fraction(sport, cycle_rate(timeline, whole)),
+            if entry.is_some() {
+                stroke_drive(timeline, whole)
+            } else {
+                drive_fraction(sport, rate)
+            },
             false,
         )
     }
@@ -640,17 +877,19 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
     if !timeline.real || timeline.entries.is_empty() {
         return synthetic_pose_at(timeline, t);
     }
-    let Some(at) = entry_index(&timeline.entries, t.max(0.0)) else {
+    let now = t.max(0.0);
+    let phase = timeline.phase.at(now);
+    let cycle = phase.value.max(0.0);
+    let whole = cycle.floor();
+    let cycle_frac = clamp(cycle - whole, 0.0, 0.999_999);
+    let Some(at) = stroke_row(timeline, whole) else {
         return fallback_stroke_pose(timeline.sport, 0.0, 0.0);
     };
     let entry = &timeline.entries[at];
-
-    let seconds = (entry.end_t - entry.start_t).max(0.05);
-    let meters = (entry.end_d - entry.start_d).max(0.0);
-    let now = t.max(0.0);
-    let phase = timeline.phase.at(now);
-    let cycle = phase.value;
-    let cycle_frac = clamp(cycle - entry.start_cycle, 0.0, 0.999_999);
+    // A row ends at its moment of the stroke, not at a catch: the figures
+    // are those of the row of the stroke (`stroke_row`).
+    let (seconds, meters) = per_stroke(entry);
+    let seconds = seconds.max(0.05);
     let (intensity, fatigue) = intensity_and_fatigue(
         entry.watts,
         meters,
@@ -668,16 +907,14 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
             0.0
         },
     );
-    let drive_frac = drive_fraction(timeline.sport, entry.spm);
+    let drive_frac = stroke_drive(timeline, whole);
 
-    let next_meters = timeline
-        .entries
-        .get(at + 1)
-        .map_or(meters, |next| (next.end_d - next.start_d).max(0.0));
+    let next_meters = stroke_row(timeline, whole + 1.0)
+        .map_or(meters, |next| per_stroke(&timeline.entries[next]).1);
 
     // The times of the stroke on the replay clock: the phase is a curve,
     // and it does not run at one speed from a catch to the next one.
-    let moment = |part: f64| timeline.phase.position_of(entry.start_cycle + part);
+    let moment = |part: f64| timeline.phase.position_of(whole + part);
     let clock = moment(blade_release(timeline.sport, drive_frac))
         .zip(moment(1.0))
         .map(|(release, catch)| StrokeClock {
@@ -690,7 +927,7 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
         clock,
         from_rest: cycle < 1.0,
         ..make_pose(
-            entry.index,
+            whole as usize,
             cycle_frac,
             seconds,
             meters,
@@ -723,15 +960,11 @@ pub(crate) fn pose_after_finish(
     let Some(last) = timeline.entries.last() else {
         return fallback_stroke_pose(timeline.sport, 0.0, 0.0);
     };
-    let end = timeline.phase.at(last.end_t).value;
     let pose = stroke_pose_at(timeline, last.end_t);
-    let whole = cycle.floor();
+    let whole = cycle.max(0.0).floor();
     let frac = clamp(cycle - whole, 0.0, 0.999_999);
-    // A stroke that starts after the last row has the next index. The catch
-    // at the end of the last row has none: the athlete does not take it.
-    let index = pose.index + (whole - end.floor()).max(0.0) as usize;
     let rebuilt = make_pose(
-        index,
+        whole as usize,
         frac,
         pose.stroke_seconds,
         pose.stroke_meters,
@@ -869,6 +1102,20 @@ mod tests {
         }
     }
 
+    /// The first time (s) at which the cycle of `timeline` is `cycle`.
+    fn time_of(timeline: &StrokeTimeline, cycle: f64) -> f64 {
+        let (mut low, mut high) = (0.0, timeline.duration);
+        for _ in 0..80 {
+            let middle = f64::midpoint(low, high);
+            if timeline.phase.at(middle).value < cycle {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        high
+    }
+
     #[test]
     fn the_blend_key_eases_to_the_next_strokes_distance_through_the_recovery() {
         // Three 2 s SkiErg strokes: 9.4 m, 5.7 m, 8.0 m.
@@ -882,20 +1129,84 @@ mod tests {
             true,
         );
         let at = |t: f64| stroke_pose_at(&timeline, t);
-        // Tolerance 1e-9, or 1e-4 m near a boundary.
+        // A row ends at the pole-off, thus a stroke has the distance of the
+        // row that ends its drive, and its recovery eases to the next one.
+        let share = SKIERG_POLING_SHARE;
         assert!((at(0.2).blend_meters - 9.4).abs() < 1e-9);
-        assert!((at(2.2).blend_meters - 5.7).abs() < 1e-9);
-        // Middle of the recovery: cycle fraction
-        // 0.2661875 + 0.5 × 0.7338125 = 0.63309375, t = 1.2661875 s, key
+        let catch = time_of(&timeline, 1.0);
+        assert!((at(catch + 0.1).blend_meters - 5.7).abs() < 1e-9);
+        // Middle of the first recovery: cycle share + 0.5 × (1 − share), key
         // 9.4 + (5.7 − 9.4) × 0.5 = 7.55 m.
-        let half = at(1.266_187_5);
-        assert!((half.blend_meters - 7.55).abs() < 1e-9);
+        let half = at(time_of(&timeline, share + 0.5 * (1.0 - share)));
+        assert!((half.blend_meters - 7.55).abs() < 1e-6);
         assert!((half.stroke_meters - 9.4).abs() < 1e-9);
-        assert!((at(2.0 - 1e-6).blend_meters - 5.7).abs() < 1e-4);
+        // No jump at the row end, which is the pole-off.
+        assert!((at(2.0 - 1e-6).blend_meters - at(2.0 + 1e-6).blend_meters).abs() < 1e-4);
         // The last stroke keeps its distance.
         assert!((at(5.9).blend_meters - 8.0).abs() < 1e-9);
         let synthetic = fallback_stroke_pose(Sport::Skierg, 4.0, 30.0);
         assert!((synthetic.blend_meters - synthetic.stroke_meters).abs() < 1e-12);
+    }
+
+    /// The time of a split has no step of a log: two BikeErg splits of 60 s
+    /// at 80 rpm are 80 crank turns each, and not 79.
+    #[test]
+    fn a_split_holds_the_strokes_of_its_time() {
+        let splits = [
+            Stroke::new(60.0, 600.0, 50.0, 80.0, 200.0),
+            Stroke::new(120.0, 1200.0, 50.0, 80.0, 200.0),
+        ];
+        let timeline = build_stroke_timeline(&splits, Sport::Bike, false);
+        assert_eq!(timeline.entries[0].strokes, 80.0);
+        assert_eq!(timeline.entries[1].strokes, 80.0);
+        assert_eq!(timeline.entries[1].end_cycle, 160.0);
+    }
+
+    /// The row to the finish ends in a stroke, not at the end of a drive:
+    /// ten rows of 2 s at 30 spm and a last row of 1.1 s, which is 0.55 of
+    /// a stroke. It ends 0.035 of a cycle after the catch of the stroke 10,
+    /// and the drive of that stroke has the share of its rate, not 0.035.
+    #[test]
+    fn the_stroke_at_the_finish_keeps_the_drive_share_of_its_rate() {
+        let mut rows: Vec<Stroke> = (1..=10)
+            .map(|i| Stroke::new(2.0 * f64::from(i), 9.4 * f64::from(i), 106.4, 30.0, 200.0))
+            .collect();
+        rows.push(Stroke::new(21.1, 99.2, 106.4, 30.0, 200.0));
+        let timeline = build_stroke_timeline(&rows, Sport::Rower, true);
+        let share = drive_fraction(Sport::Rower, 30.0);
+        let last = timeline.entries.last().expect("a row");
+        assert!(last.to_finish);
+        assert!(timeline.entries[..10].iter().all(|entry| !entry.to_finish));
+        assert!((last.strokes - 0.55).abs() < 1e-12);
+        assert!((last.end_cycle - (10.0 + share - 0.45)).abs() < 1e-12);
+        assert_eq!(stroke_drive(&timeline, 10.0), share);
+        // The strokes before it end their drives at their rows.
+        assert!((stroke_drive(&timeline, 9.0) - share).abs() < 1e-12);
+        let pose = stroke_pose_at(&timeline, 21.1 - 1e-9);
+        assert_eq!(pose.index, 10);
+        assert!((pose.drive_frac - share).abs() < 1e-12);
+        assert!(pose.drive && pose.cycle_frac < 0.04, "{pose:?}");
+    }
+
+    /// The repair of the rates looks for the nearest rate in the range of
+    /// the sport before and after each row, in one pass each. A log with no
+    /// such rate has the default rate of the sport in each row, and a rate
+    /// out of the range between two in it has their mean.
+    #[test]
+    fn a_rate_out_of_the_range_has_the_nearest_rates_in_it() {
+        let row = |i: u32, rate: f64| {
+            Stroke::new(2.0 * f64::from(i), 9.4 * f64::from(i), 106.4, rate, 200.0)
+        };
+        let none: Vec<Stroke> = (1..=2_000).map(|i| row(i, 200.0)).collect();
+        let timeline = build_stroke_timeline(&none, Sport::Rower, true);
+        let rate = default_rate(Sport::Rower);
+        assert!(timeline.entries.iter().all(|entry| entry.spm == rate));
+
+        let rates = [24.0, 200.0, 200.0, 200.0, 28.0, 26.0, 200.0];
+        let some: Vec<Stroke> = (1..=7).map(|i| row(i, rates[i as usize - 1])).collect();
+        let mended = build_stroke_timeline(&some, Sport::Rower, true);
+        let repaired: Vec<f64> = mended.entries.iter().map(|entry| entry.spm).collect();
+        assert_eq!(repaired, [24.0, 26.0, 26.0, 26.0, 28.0, 26.0, 26.0]);
     }
 
     #[test]
@@ -910,6 +1221,9 @@ mod tests {
             false,
         );
         let at = |t: f64| stroke_pose_at(&timeline, t);
+        // A split ends after its strokes, at no moment of a stroke.
+        assert_eq!(timeline.entries[0].end_cycle, 30.0);
+        assert_eq!(timeline.entries[1].end_cycle, 60.0);
         let first = 250.0 / 30.0;
         for (t, meters) in [(0.2, first), (30.2, first), (60.2, 5.0), (90.2, 5.0)] {
             let pose = at(t);
@@ -985,8 +1299,8 @@ mod tests {
     #[test]
     fn rows_at_one_time_are_one_row() {
         let rows = [
-            (2.0, 7.9, 30.0),
-            (2.0, 8.0, 20.0),
+            (2.0, 7.9, 45.0),
+            (2.0, 8.0, 44.0),
             (4.0, 16.0, 30.0),
             (4.0, 15.0, 30.0),
             (6.0, 24.0, 30.0),
@@ -1003,24 +1317,118 @@ mod tests {
             .collect();
         assert_eq!(
             ends,
-            [(2.0, 8.0, 20.0), (4.0, 16.0, 30.0), (6.0, 24.0, 30.0)]
+            [(2.0, 8.0, 44.0), (4.0, 16.0, 30.0), (6.0, 24.0, 30.0)]
         );
-        for (cycle, entry) in timeline.entries.iter().enumerate() {
-            assert_eq!(timeline.phase.at(entry.end_t).value, cycle as f64 + 1.0);
+        // The two rows at 2 s are two strokes of the first row: at whole
+        // seconds the row has up to 3 s, the time of two strokes at 44 spm.
+        let counts: Vec<f64> = timeline.entries.iter().map(|e| e.strokes).collect();
+        assert_eq!(counts, [2.0, 1.0, 1.0]);
+        for entry in &timeline.entries {
+            assert_eq!(timeline.phase.at(entry.end_t).value, entry.end_cycle);
         }
     }
 
+    /// The last row of a workout at the time of the row before it, as the
+    /// demos have one where the flywheel gets to the distance a part of a
+    /// stroke after a row: the two are one row and one stroke. With a stroke
+    /// for each of them the athlete took two strokes in 2 s at 30 spm, and
+    /// the hull slowed at 47 m/s².
+    #[test]
+    fn a_last_row_at_the_time_of_a_row_is_not_a_stroke() {
+        let rows = [
+            (2.0, 9.6, 30.0),
+            (4.0, 19.6, 30.0),
+            (6.0, 29.1, 31.0),
+            (6.0, 29.4, 29.0),
+        ];
+        let timeline = build_stroke_timeline(
+            &rows.map(|(t, d, spm)| stroke(t, d, spm, 200.0, None)),
+            Sport::Rower,
+            true,
+        );
+        let last = timeline.entries.last().expect("a row");
+        assert_eq!((last.end_t, last.end_d, last.spm), (6.0, 29.4, 29.0));
+        let counts: Vec<f64> = timeline.entries.iter().map(|e| e.strokes).collect();
+        assert_eq!(counts, [1.0, 1.0, 1.0]);
+    }
+
+    /// A row of 8 s at 76 spm between rows at 21 and 22 spm, as the jank
+    /// RowErg log has one: the rate is unknown, and the row has the 3
+    /// strokes of the rates about it. A rate that changes with the rows
+    /// about it is known.
+    #[test]
+    fn a_rate_that_no_rower_has_is_unknown() {
+        let rows = [
+            (2.8, 21.0),
+            (5.6, 21.0),
+            (13.6, 76.0),
+            (16.4, 22.0),
+            (19.2, 22.0),
+            (20.9, 36.0),
+            (22.6, 36.0),
+        ];
+        let timeline = build_stroke_timeline(
+            &rows.map(|(t, spm)| stroke(t, t * 3.0, spm, 150.0, None)),
+            Sport::Rower,
+            true,
+        );
+        let found: Vec<(f64, f64)> = timeline
+            .entries
+            .iter()
+            .map(|entry| (entry.spm, entry.strokes))
+            .collect();
+        assert_eq!(found[2], (21.5, 3.0));
+        assert_eq!(found[5], (36.0, 1.0));
+        assert!(rate_is_unknown(Sport::Rower, Some(21.0), 76.0, Some(22.0)));
+        assert!(rate_is_unknown(Sport::Rower, Some(21.0), 50.0, Some(22.0)));
+        assert!(rate_is_unknown(Sport::Rower, Some(30.0), 12.0, Some(30.0)));
+        assert!(!rate_is_unknown(Sport::Rower, Some(21.0), 36.0, Some(22.0)));
+        assert!(!rate_is_unknown(Sport::Rower, Some(22.0), 50.0, Some(36.0)));
+        assert!(!rate_is_unknown(Sport::Bike, Some(48.0), 18.0, Some(89.0)));
+        assert!(rate_is_unknown(Sport::Bike, None, 140.0, None));
+    }
+
+    /// A row for each 0.8 s at 34 spm: one stroke for each row is 75 spm,
+    /// thus each second row is a sample in a stroke, and the rows that
+    /// complete a stroke end at the end of its drive.
+    #[test]
+    fn a_row_too_short_for_a_stroke_is_a_sample() {
+        let strokes: Vec<Stroke> = (1..=8)
+            .map(|i| stroke(f64::from(i) * 0.8, f64::from(i) * 4.0, 34.0, 200.0, None))
+            .collect();
+        let timeline = build_stroke_timeline(&strokes, Sport::Rower, true);
+        let drive = drive_fraction(Sport::Rower, 34.0);
+        let part = 0.8 * 34.0 / 60.0;
+        for (row, entry) in timeline.entries.iter().enumerate().take(7) {
+            let whole = (row / 2) as f64;
+            let wanted = if row % 2 == 0 {
+                whole + drive
+            } else {
+                whole + drive + part
+            };
+            assert!(
+                (entry.end_cycle - wanted).abs() < 1e-12,
+                "{row}: {} {wanted}",
+                entry.end_cycle
+            );
+        }
+        let total: f64 = timeline.entries.iter().take(7).map(|e| e.strokes).sum();
+        assert!((total - 4.0).abs() < 1e-12, "{total}");
+    }
+
     /// The squaring takes its 0.35 s on the replay clock, and the feather
-    /// its 0.25 s. A stroke of 2 s before a row of 60 s: the phase slows
-    /// down to the long row, and it is not at one speed in the stroke.
+    /// its 0.25 s. A stroke between rows at 20 spm and rows at 30 spm: the
+    /// phase is not at one speed in the stroke.
     #[test]
     fn the_feather_times_are_on_the_replay_clock() {
         use crate::replay::motion_graph::sample_rower_motion_graph;
         let timeline = build_stroke_timeline(
             &[
-                stroke(2.0, 10.0, 30.0, 200.0, None),
-                stroke(4.0, 20.0, 30.0, 200.0, None),
-                stroke(64.0, 30.0, 30.0, 200.0, None),
+                stroke(3.0, 10.0, 20.0, 200.0, None),
+                stroke(6.0, 20.0, 20.0, 200.0, None),
+                stroke(8.0, 30.0, 30.0, 200.0, None),
+                stroke(10.0, 40.0, 30.0, 200.0, None),
+                stroke(12.0, 50.0, 30.0, 200.0, None),
             ],
             Sport::Rower,
             true,
@@ -1030,27 +1438,34 @@ mod tests {
                 .contacts
                 .blade_feather
         };
-        // The phase is not at one speed in the second stroke.
-        let speeds: Vec<f64> = [2.2, 3.0, 3.8]
-            .map(|t| {
-                stroke_pose_at(&timeline, t)
+        // The stroke of the third row: from its catch to the next one.
+        let whole = timeline.entries[2].end_cycle.floor();
+        let moment = |cycle: f64| timeline.phase.position_of(cycle).expect("a time");
+        let (catch, next) = (moment(whole), moment(whole + 1.0));
+        let release = moment(whole + blade_release(Sport::Rower, stroke_drive(&timeline, whole)));
+        // The phase is not at one speed in the stroke.
+        let speeds: Vec<f64> = [0.1, 0.5, 0.9]
+            .map(|part| {
+                stroke_pose_at(&timeline, catch + part * (next - catch))
                     .clock
                     .expect("a clock")
                     .cycles_per_second
             })
             .to_vec();
-        assert!(speeds[0] > 1.2 * speeds[2], "{speeds:?}");
-        let release = timeline
-            .phase
-            .position_of(1.0 + blade_release(Sport::Rower, drive_fraction(Sport::Rower, 30.0)))
-            .expect("a release");
+        let (slow, fast) = speeds
+            .iter()
+            .fold((f64::INFINITY, 0.0_f64), |(low, high), v| {
+                (low.min(*v), high.max(*v))
+            });
+        assert!(fast > 1.05 * slow, "{speeds:?}");
+        assert!(next - release > 0.25 + 0.35, "{release} {next}");
         for (t, value) in [
             (release, 0.0),
             (release + 0.125, 0.5),
             (release + 0.25, 1.0),
-            (4.0 - 0.35, 1.0),
-            (4.0 - 0.175, 0.5),
-            (4.0 - 1e-9, 0.0),
+            (next - 0.35, 1.0),
+            (next - 0.175, 0.5),
+            (next - 1e-9, 0.0),
         ] {
             assert!(
                 (feather(t).value - value).abs() < 1e-6,
@@ -1060,40 +1475,44 @@ mod tests {
         }
         // The speed of the turn is by the time, and a body channel has the
         // speed and the acceleration of the replay clock.
-        let turn = (feather(3.8 + 1e-6).value - feather(3.8 - 1e-6).value) / 2e-6;
-        assert!((feather(3.8).velocity - turn).abs() < 1e-5, "{turn}");
+        let late = next - 0.2;
+        let turn = (feather(late + 1e-6).value - feather(late - 1e-6).value) / 2e-6;
+        assert!((feather(late).velocity - turn).abs() < 1e-5, "{turn}");
         let legs = |at: f64| {
             sample_rower_motion_graph(&stroke_pose_at(&timeline, at))
                 .body
                 .leg_extension
         };
-        let speed = (legs(2.3 + 1e-6).value - legs(2.3 - 1e-6).value) / 2e-6;
-        assert!((legs(2.3).velocity - speed).abs() < 1e-4, "{speed}");
-        let bent = (legs(2.3 + 1e-4).velocity - legs(2.3 - 1e-4).velocity) / 2e-4;
-        assert!((legs(2.3).acceleration - bent).abs() < 1e-2, "{bent}");
+        let early = catch + 0.3;
+        let speed = (legs(early + 1e-6).value - legs(early - 1e-6).value) / 2e-6;
+        assert!((legs(early).velocity - speed).abs() < 1e-4, "{speed}");
+        let bent = (legs(early + 1e-4).velocity - legs(early - 1e-4).velocity) / 2e-4;
+        assert!((legs(early).acceleration - bent).abs() < 1e-2, "{bent}");
     }
 
     #[test]
     fn maps_irregular_intervals_to_one_cycle_per_row() {
+        let rows = [(1.8, 10.0, 30.0), (4.4, 24.0, 23.0), (6.1, 36.0, 35.0)];
         let timeline = build_stroke_timeline(
-            &[
-                stroke(1.8, 10.0, 30.0, 180.0, Some(150.0)),
-                stroke(4.4, 24.0, 23.0, 210.0, Some(150.0)),
-                stroke(6.1, 36.0, 35.0, 260.0, Some(150.0)),
-            ],
+            &rows.map(|(t, d, spm)| stroke(t, d, spm, 200.0, Some(150.0))),
             Sport::Rower,
             true,
         );
+        // One stroke for each row, which ends at the end of its drive.
+        for (i, entry) in timeline.entries.iter().enumerate() {
+            let moment = rower_drive_share(rows[i].2);
+            assert!((entry.end_cycle - (i as f64 + moment)).abs() < 1e-12, "{i}");
+        }
         let first = stroke_pose_at(&timeline, 0.9);
-        let second = stroke_pose_at(&timeline, 2.6);
-        let third = stroke_pose_at(&timeline, 5.2);
         assert_eq!(first.index, 0);
-        // The second stroke is slower, thus the first one slows to its end.
-        assert!(first.cycle_frac > 0.5 && first.cycle_frac < 0.6);
+        assert!(first.drive);
+        // The second stroke is the row that ends its drive at 4.4 s.
+        let second = stroke_pose_at(&timeline, time_of(&timeline, 1.2));
         assert_eq!(second.index, 1);
-        assert!((second.stroke_seconds - 2.6).abs() < 0.01);
+        assert!((second.stroke_seconds - 2.6).abs() < 1e-9);
+        let third = stroke_pose_at(&timeline, time_of(&timeline, 2.2));
         assert_eq!(third.index, 2);
-        assert!((third.stroke_seconds - 1.7).abs() < 0.01);
+        assert!((third.stroke_seconds - 1.7).abs() < 1e-9);
     }
 
     #[test]
@@ -1111,7 +1530,7 @@ mod tests {
         assert_eq!(third.start_t, 10.0);
         assert!(third.end_t > 10.0);
         assert!(third.end_d > third.start_d);
-        assert_eq!(stroke_pose_at(&timeline, 10.5).index, 2);
+        assert!(stroke_pose_at(&timeline, 10.5).phase.is_finite());
     }
 
     #[test]
@@ -1133,7 +1552,10 @@ mod tests {
         );
         assert_eq!(timeline.duration, 4.0);
         assert_eq!(timeline.distance, 21.0);
-        assert_eq!(stroke_pose_at(&timeline, 2.0).index, 1);
+        // The row at 2 s ends the drive of the first stroke.
+        let pose = stroke_pose_at(&timeline, 2.0);
+        assert_eq!(pose.index, 0);
+        assert!((pose.cycle_frac - rower_drive_share(30.0)).abs() < 1e-9);
     }
 
     #[test]
@@ -1206,9 +1628,11 @@ mod tests {
                 sport,
                 true,
             );
-            assert_eq!(stroke_pose_at(&timeline, 1.0).index, 0);
-            assert_eq!(stroke_pose_at(&timeline, 2.0).index, 1);
-            assert!((stroke_pose_at(&timeline, 2.0).phase - TAU).abs() < 1e-8);
+            // Each row is one stroke, and ends at the moment of its row.
+            let moment = row_moment(sport, 30.0);
+            let at = |t: f64| stroke_pose_at(&timeline, t).phase / TAU;
+            assert!((at(2.0) - moment).abs() < 1e-8, "{sport:?}");
+            assert!((at(4.0) - (1.0 + moment)).abs() < 1e-8, "{sport:?}");
         }
     }
 
@@ -1223,7 +1647,7 @@ mod tests {
             true,
         );
         let low = stroke_pose_at(&timeline, 1.5);
-        let high = stroke_pose_at(&timeline, 4.0);
+        let high = stroke_pose_at(&timeline, time_of(&timeline, 1.2));
         assert!(high.drive_frac > low.drive_frac);
         assert!(high.amplitude > low.amplitude);
         assert!(high.fatigue > low.fatigue);
@@ -1241,8 +1665,10 @@ mod tests {
             Sport::Rower,
             true,
         );
-        let before = stroke_pose_at(&timeline, 3.99);
-        let after = stroke_pose_at(&timeline, 4.0);
+        // The catch is between two rows: they end at the end of the drive.
+        let catch = time_of(&timeline, 1.0);
+        let before = stroke_pose_at(&timeline, catch - 0.01);
+        let after = stroke_pose_at(&timeline, catch + 0.01);
         let seek = stroke_pose_at(&timeline, 8.0);
         assert_eq!(catch_transitions(Some(&before), Some(&after)), 1);
         assert_eq!(catch_transitions_up_to(Some(&before), Some(&seek), 1), 0);

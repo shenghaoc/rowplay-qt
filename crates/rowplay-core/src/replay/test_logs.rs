@@ -6,14 +6,13 @@
 //! import ([`super::rivals`]) moves the first row to 0 s and joins rows of
 //! one time, which are what these tests measure.
 
+use crate::concept2::{RawStroke, map_strokes};
 use crate::models::{Sport, Stroke};
 
 /// A real log: the rows and, where the source gives it, the logbook time
 /// (s) and distance (m) of the workout.
 pub(crate) struct RealLog {
-    #[expect(dead_code, reason = "the tests of the scene will read it")]
     pub(crate) name: &'static str,
-    #[expect(dead_code, reason = "the tests of the scene will read it")]
     pub(crate) sport: Sport,
     pub(crate) strokes: Vec<Stroke>,
     pub(crate) logbook: Option<(f64, f64)>,
@@ -165,6 +164,30 @@ pub(crate) fn real_logs() -> Vec<RealLog> {
             "b38cff1eab1cd680dcd8ca5f62e3c8674629a160e5bc1c3a6bab2c00413db86f",
         ),
     ]
+}
+
+/// The Concept2 fixtures of rowplay-studio with stroke rows, as the logbook
+/// maps them.
+pub(crate) fn fixture_rows() -> Vec<(String, Sport, bool, Vec<Stroke>)> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Fixture {
+        raw_strokes: Vec<RawStroke>,
+    }
+    [
+        ("rower-steady", Sport::Rower),
+        ("rower-interval", Sport::Rower),
+        ("ski-steady", Sport::Skierg),
+        ("bike-steady", Sport::Bike),
+    ]
+    .into_iter()
+    .map(|(name, sport)| {
+        let file = format!("Concept2/{name}.fixture.json");
+        let fixture: Fixture = rowplay_fixtures::load_json(&file).expect("a fixture");
+        let strokes = map_strokes(&fixture.raw_strokes, sport);
+        (name.to_owned(), sport, true, strokes)
+    })
+    .collect()
 }
 
 #[cfg(test)]

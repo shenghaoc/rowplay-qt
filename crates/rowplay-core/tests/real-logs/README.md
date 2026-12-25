@@ -1,7 +1,7 @@
 # Real Concept2 logs
 
-Three public Concept2 logs, for the tests of the replay
-(`replay::test_logs`).
+Three public Concept2 logs. The tests of `replay::travel` read them
+(`docs/rows-and-strokes.md`).
 
 They are not fixtures of rowplay-studio, thus they are not in
 `tests/fixtures/` (ADR 0020).
@@ -44,4 +44,5 @@ No file has a name, an account or a device.
 | `rowerg-jank-workout.tcx` | [jank/workout](https://github.com/jank/workout) `f0378021b95b2804f4e9e91ad501329c5c321d83`, `app/data/raw/concept2-workout-110973407.tcx`: RowErg, times in whole seconds, logbook 3668.9 s and 13554 m | CC0 1.0 | 1290 | `f2d46ddf85e1fba2980ab4dea0a5483da8a92cbcae9495056aadadfc90ff1fb6` |
 | `bikeerg-jank-workout.tcx` | The same repository and commit, `app/data/raw/concept2-workout-112660552.tcx`: BikeErg, as above, logbook 2167.7 s and 16256 m | CC0 1.0 | 2993 | `b38cff1eab1cd680dcd8ca5f62e3c8674629a160e5bc1c3a6bab2c00413db86f` |
 
-No SkiErg log with a licence that allows a copy was found.
+No SkiErg log with a licence that allows a copy was found. Other public
+logs were measured without a copy (`docs/rows-and-strokes.md`).

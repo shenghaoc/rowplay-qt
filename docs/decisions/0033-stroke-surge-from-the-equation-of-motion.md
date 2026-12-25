@@ -14,11 +14,13 @@ playback gave different frames.
 
 - The position is `d(t) = d̄(t) + A(t) · g(φ(t))`
   (`rowplay-core::replay::surge`). `d̄` is the curve of ADR 0031.
-- `φ` is a monotone cubic curve through the end of each stroke. The catch
-  stays on each logged sample, and the cadence has no jump. The BikeErg uses
+- `φ` is a monotone cubic curve through the moment of each row (ADR 0035):
+  in a log of strokes the end of the drive of each stroke is on its logged
+  sample, and the catch is not. The cadence has no jump. The BikeErg uses
   it for the pedals.
 - `g` is the periodic solution of the equation of motion, in metres. It is 0
-  at the catch. For the RowErg, the blade force and the hull drag move the
+  at the moment of the row: the end of the drive in a log of strokes, and
+  the catch in a log of splits. For the RowErg, the blade force and the hull drag move the
   centre of mass, and the body moves the hull about it. For the SkiErg, one
   pole push acts against glide friction and air drag.
 - The solutions are a table over the stroke rate and the mean speed, made
@@ -45,7 +47,7 @@ playback gave different frames.
   frames. It makes the view smooth and does not move an athlete. A seek puts
   the camera at its rig in one frame, in a pause and in playback.
 - A workout with splits only gets a full number of strokes for each split,
-  thus a catch is on each logged sample there also.
+  thus a catch is on each logged sample there.
 - Of the rows at one time the last one stays in the timeline, as in the
   distance curve, thus the phase and the distance of a row are at one time.
 - The feather and the squaring have their times on the replay clock

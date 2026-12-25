@@ -82,6 +82,10 @@ pub fn race_result(
 /// trace crosses `target_distance`, by linear interpolation. Returns `None`
 /// if the trace does not get to the target. [`race_result`] gives a trace on
 /// the workout clock, whose first sample is at 0 s.
+///
+/// The line is that of [`sample_at`]: rows at one time are one sample, the
+/// last of them. Thus the distance of [`distance_at_relative_time`] at the
+/// crossing is the target.
 #[must_use]
 pub(crate) fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<f64> {
     if !target_distance.is_finite() || target_distance <= 0.0 || strokes.len() < 2 {
@@ -96,9 +100,18 @@ pub(crate) fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> 
         return Some(0.0);
     }
 
+    let mut before = 0;
     for i in 1..strokes.len() {
-        let prev = &strokes[i - 1];
+        // Of the rows at one time the last one is the sample.
+        if strokes
+            .get(i + 1)
+            .is_some_and(|next| next.t == strokes[i].t)
+        {
+            continue;
+        }
+        let prev = &strokes[before];
         let curr = &strokes[i];
+        before = i;
         if !prev.t.is_finite() || !curr.t.is_finite() || !prev.d.is_finite() || !curr.d.is_finite()
         {
             continue;
@@ -287,6 +300,32 @@ mod tests {
                 raw_d: None,
             })
             .collect()
+    }
+
+    /// Rows at one time are one sample, the last of them, for the crossing
+    /// as for the distance at a time: the trace is at 8 m at 1.6 s, and the
+    /// distance there is 8 m.
+    #[test]
+    fn the_crossing_is_on_the_line_of_the_distance() {
+        let trace = strokes(&[(0.0, 0.0), (2.0, 6.0), (2.0, 10.0), (4.0, 20.0)]);
+        for (target, time) in [(4.0, 0.8), (8.0, 1.6), (10.0, 2.0), (15.0, 3.0)] {
+            let at = time_crossing_target(&trace, target).expect("a crossing");
+            assert!((at - time).abs() < 1e-12, "{target}: {at}");
+            assert!((distance_at_relative_time(&trace, at) - target).abs() < 1e-12);
+        }
+        // The loser at the finish of the winner is behind the target by the
+        // margin, and not past it: the winner finishes 8 m at 1.5 s, where
+        // this trace is at 7.5 m.
+        let winner = strokes(&[(0.0, 0.0), (1.5, 8.0), (3.0, 16.0)]);
+        let result = race_result(
+            &winner,
+            &trace,
+            &workout(8.0, 1.5, Some("FixedDistanceSplits")),
+        )
+        .expect("a result");
+        assert_eq!(result.outcome, RaceOutcome::PlayerWon);
+        assert!((result.time_margin.expect("a margin") - 0.1).abs() < 1e-12);
+        assert!((result.distance_margin.expect("a margin") - 0.5).abs() < 1e-12);
     }
 
     fn workout(distance: f64, time: f64, workout_type: Option<&str>) -> Workout {

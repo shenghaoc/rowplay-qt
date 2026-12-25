@@ -27,9 +27,11 @@ frames before it.
   the race result (`engine::sample_at`). Between two samples, the curve is
   at most one quarter of the distance of the stroke from the straight line
   through the cleaned samples. That line is the line of the figures where
-  the cleaning removed no row of the interval. Where it removed one (a
-  repeated time, or a distance that goes back), `sample_at` reads the rows
-  as logged, and the bound does not apply to that interval.
+  the cleaning removed no row of the interval, and at a repeated time:
+  there `sample_at` also keeps the last of the rows at one time, thus the
+  bound applies. Where the cleaning removed a row with a distance that goes
+  back, `sample_at` reads the rows as logged, and the bound does not apply
+  to that interval.
 - The camera lens, the numeric HUD speed and the wake read the speed of the
   curve.
 
