@@ -133,15 +133,19 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
 
 ### Model notifications before attachment
 
-- Problem: `QListModel::reset` does not notify an object that no QML engine
-  holds. But other paths of the model adapter call `expect("No proxy")`.
-- Workaround: the backends notify only if `try_get_rust_proxy_ptr()` is
-  `Some`. A rebuild before attachment changes data only, and the unit tests
-  use unattached objects.
+- Fact: since qtbridge 0.3.0, a `#[qsignal]` call on an object without a
+  QObject does nothing. The methods of `QListModelBase`, for example
+  `reset`, then only call their `*_unnotified` method. Thus a backend needs
+  no guard, and the unit tests call its slots on objects without a QObject.
+- Constraint: `reset` calls `reset_unnotified`, which panics by default.
+  Each model that calls `reset` must implement it.
+- Constraint: `index`, `sibling`, `set_data` and `remove_rows` of the model
+  adapter still call `expect("No proxy")`. Only Qt calls them, thus the
+  object then has a QObject.
 - Other facts: the model roles are the field names of the
   `#[derive(QModelItem)]` struct as written (snake_case in QML).
-- Code: `notify_model_reset` in `crates/rowplay-app/src/backend/library.rs`,
-  `attached` in `crates/rowplay-app/src/backend/replay.rs`.
+- Code: `crates/rowplay-app/src/backend/library.rs`,
+  `crates/rowplay-app/src/backend/replay.rs`.
 
 ### Model proxy re-entry in qtbridge 0.3.0
 

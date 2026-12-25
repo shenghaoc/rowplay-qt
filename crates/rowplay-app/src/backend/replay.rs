@@ -782,9 +782,7 @@ impl ReplayBackend {
                 self.governor.level(),
                 self.governor.active_budget_ms()
             );
-            if self.attached() {
-                self.diagnostics_changed();
-            }
+            self.diagnostics_changed();
         }
     }
 
@@ -1173,9 +1171,7 @@ impl ReplayBackend {
         if date != self.ghost_date_text || distance != self.ghost_distance_text {
             self.ghost_date_text = date;
             self.ghost_distance_text = distance;
-            if self.attached() {
-                self.ghost_labels_changed();
-            }
+            self.ghost_labels_changed();
         }
     }
 
@@ -1274,9 +1270,7 @@ impl ReplayBackend {
     /// call.
     fn notify_frame(&mut self) {
         self.emit_count += 1;
-        if self.attached() {
-            self.frame_changed();
-        }
+        self.frame_changed();
     }
 
     /// Makes workout `id` the workout of the race. −1 or an unknown `id`
@@ -1336,25 +1330,14 @@ impl ReplayBackend {
         true
     }
 
-    /// Returns true if a QML engine holds this object. Each signal goes
-    /// through this guard, because the unit tests use no engine.
-    fn attached(&self) -> bool {
-        use qtbridge::QObjectHolder;
-        self.try_get_rust_proxy_ptr().is_some()
-    }
-
     fn notify_replay(&mut self) {
         self.replay_notify_count += 1;
-        if self.attached() {
-            self.replay_changed();
-        }
+        self.replay_changed();
     }
 
     fn notify_playback(&mut self) {
         self.playback_notify_count += 1;
-        if self.attached() {
-            self.playback_changed();
-        }
+        self.playback_changed();
     }
 
     /// Runs the pipeline for one frame. Returns true for a new frame.
