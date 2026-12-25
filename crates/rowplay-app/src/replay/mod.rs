@@ -3,6 +3,6 @@
 //!
 //! [`assets`] finds the vendored packs and holds the build-time contract
 //! metadata. `backend::replay` adapts it to the `Replay` QML singleton. The
-//! contract logic is in `rowplay_viewmodel::replay`, which does not use Qt.
+//! contract logic is in `rowplay_viewmodel::replay`.
 
 pub(crate) mod assets;

@@ -8,7 +8,7 @@ Status: accepted
 the token store in the OS keychain, the workout cache and the preferences
 file. ADR 0006 sets the crate layers. These constraints apply:
 
-- No Qt and no tokio. The application runs a Qt event loop. A second
+- No tokio. The application runs a Qt event loop. A second
   reactor in a Qt process is a risk.
 - The token stays in the OS credential store. A redirect must not send it
   to a different host.
@@ -60,7 +60,7 @@ are not reasons to write the code.
    - it builds on the MSRV of the workspace.
 2. `rowplay-core` can use such a crate, in addition to `serde`,
    `serde_json`, `regex`, `chrono` and `chrono-tz`, if the crate has no
-   file or network I/O, no Qt, no clock read and no global state. The clock
+   file or network I/O, no clock read and no global state. The clock
    stays behind `datetime::now_*`. If the I/O of a crate is behind a
    feature, core uses the crate with that feature off.
    - Core bounds the input length before a crate gets the input, and it

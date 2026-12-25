@@ -253,7 +253,7 @@ pub enum LiveFailureKind {
     Transient,
 }
 
-/// Live-mode session without Qt. The app layer owns the timer and the
+/// Live-mode session. The app layer owns the timer and the
 /// worker. This struct decides when to poll and how to react.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveSession {

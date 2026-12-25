@@ -17,7 +17,7 @@
 //! - [`route`]: the line that the athletes follow, read by arc length.
 //! - [`course`]: the route, the scale and the lanes of each sport.
 //!
-//! This module has data and validation only, with no Qt. The `Replay`
+//! This module has data and validation only. The `Replay`
 //! singleton of the app crate adapts it to QML. Do not write a hex colour or
 //! an anchor coordinate in QML.
 

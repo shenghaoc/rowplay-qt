@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `rowplay-core` is the domain layer of rowplay-qt. It has no Qt dependency.
+//! `rowplay-core` is the domain layer of rowplay-qt.
 //!
 //! Sources: `docs/source-map.md`.
 //!
 //! Invariants:
-//! - The crate has no Qt types and no file or network I/O. A parser reads a
-//!   byte slice or a string.
+//! - The crate has no file or network I/O. A parser reads a byte slice or a
+//!   string.
 //! - A parser limits the length of its input before the scan.
 //! - User data goes through [`privacy::redact`] before it goes to a log.
 

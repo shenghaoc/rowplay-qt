@@ -4,7 +4,7 @@
 //! One time for each hand, at installation, the solver finds the flexion and
 //! opposition of each digit that closes the hand around the held equipment.
 //! It reports signed contacts. The digit chains are input data in the rest
-//! space of the hand, thus this module has no Qt dependency and no I/O.
+//! space of the hand, thus this module has no I/O.
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
