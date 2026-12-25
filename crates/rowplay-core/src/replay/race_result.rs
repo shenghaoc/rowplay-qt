@@ -3,11 +3,13 @@
 //! the first interpolated time at which the trace crosses the target
 //! distance. A comparison of the last samples is not correct for a sparse
 //! trace.
+//!
+//! The times are on the workout clock, from the start of each workout
+//! ([`super::engine::logged_line`]), not from the first stroke.
 
 use crate::models::{Stroke, Workout};
 use crate::replay::comparability::{ComparabilityAxis, classify_axis};
-use crate::replay::engine::sample_at;
-use crate::replay::race_gap::absolute_time;
+use crate::replay::engine::{logged_line, sample_at};
 
 /// The outcome of a completed race.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,9 +35,9 @@ pub struct RaceResult {
     pub distance_margin: Option<f64>,
     /// True if the rival did not get to the target distance.
     pub rival_did_not_finish: bool,
-    /// From the first stroke.
+    /// On the workout clock.
     pub player_finish_time: Option<f64>,
-    /// From the first stroke.
+    /// On the workout clock.
     pub rival_finish_time: Option<f64>,
     /// At the decision time.
     pub player_distance: Option<f64>,
@@ -63,6 +65,8 @@ pub fn race_result(
     rival_strokes: &[Stroke],
     workout: &Workout,
 ) -> Option<RaceResult> {
+    let (player_strokes, rival_strokes) = (logged_line(player_strokes), logged_line(rival_strokes));
+    let (player_strokes, rival_strokes) = (player_strokes.as_slice(), rival_strokes.as_slice());
     if player_strokes.len() < 2 || rival_strokes.len() < 2 {
         return None;
     }
@@ -74,9 +78,10 @@ pub fn race_result(
     }
 }
 
-/// Returns the first time, from the first stroke, at which the trace crosses
-/// `target_distance`, by linear interpolation. Returns `None` if the trace
-/// does not get to the target.
+/// Returns the first time, from the first sample of the trace, at which the
+/// trace crosses `target_distance`, by linear interpolation. Returns `None`
+/// if the trace does not get to the target. [`race_result`] gives a trace on
+/// the workout clock, whose first sample is at 0 s.
 #[must_use]
 pub(crate) fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> Option<f64> {
     if !target_distance.is_finite() || target_distance <= 0.0 || strokes.len() < 2 {
@@ -122,10 +127,14 @@ pub(crate) fn time_crossing_target(strokes: &[Stroke], target_distance: f64) -> 
     None
 }
 
-/// Returns the distance at a time from the first stroke.
+/// Returns the distance at a time from the first sample of the trace,
+/// clamped to the trace.
 #[must_use]
 pub(crate) fn distance_at_relative_time(strokes: &[Stroke], relative_time: f64) -> f64 {
-    if strokes.is_empty() {
+    let (Some(first), Some(last)) = (strokes.first(), strokes.last()) else {
+        return 0.0;
+    };
+    if !first.t.is_finite() || !last.t.is_finite() {
         return 0.0;
     }
     let safe_elapsed = if relative_time.is_finite() {
@@ -133,7 +142,7 @@ pub(crate) fn distance_at_relative_time(strokes: &[Stroke], relative_time: f64) 
     } else {
         0.0
     };
-    let absolute = absolute_time(safe_elapsed, strokes);
+    let absolute = first.t + safe_elapsed.min((last.t - first.t).max(0.0));
     let d = sample_at(strokes, absolute).d;
     if d.is_finite() && d >= 0.0 { d } else { 0.0 }
 }

@@ -49,19 +49,21 @@
       "expectRivalDNF": false
     },
     {
-      "label": "distance non-zero timestamp origins",
+      "label": "distance: the first rows end after the start, on the workout clock",
       "axis": "distance",
       "targetDistance": 500,
       "playerStrokes": [
-        { "t": 1000, "d": 0, "pace": 100, "cadence": 30, "watts": 250 },
-        { "t": 1100, "d": 500, "pace": 100, "cadence": 30, "watts": 250 }
+        { "t": 2, "d": 8, "pace": 110, "cadence": 30, "watts": 250 },
+        { "t": 110, "d": 500, "pace": 110, "cadence": 30, "watts": 250 }
       ],
       "rivalStrokes": [
-        { "t": 50, "d": 0, "pace": 120, "cadence": 28, "watts": 200 },
-        { "t": 170, "d": 500, "pace": 120, "cadence": 28, "watts": 200 }
+        { "t": 10, "d": 30, "pace": 115, "cadence": 28, "watts": 220 },
+        { "t": 115, "d": 500, "pace": 115, "cadence": 28, "watts": 220 }
       ],
       "expectOutcome": "playerWon",
-      "expectTimeMargin": 20,
+      "expectPlayerFinishTime": 110,
+      "expectRivalFinishTime": 115,
+      "expectTimeMargin": 5,
       "expectRivalDNF": false
     },
     {

@@ -426,7 +426,7 @@ impl Surge {
     }
 
     /// Returns the displacement from the mean distance (m) and its speed
-    /// (m/s) at the logged time `t`. It is a pure function of `t`.
+    /// (m/s) at the time `t` of the workout clock. It is a pure function of `t`.
     #[must_use]
     pub fn at(&self, t: f64) -> CurvePoint {
         let next = self.nodes.partition_point(|node| node.at <= t);
@@ -770,10 +770,10 @@ mod tests {
             for step in 0..=20_000 {
                 state.seek(state.duration() * f64::from(step) / 20_000.0);
                 let curve = state.position().value - state.current_frame().d;
-                let shift = surge.at(state.logged_time()).value;
+                let shift = surge.at(state.time()).value;
                 if (curve + shift).abs() > largest {
                     largest = (curve + shift).abs();
-                    place = format!("{:.1} s: {curve:.3} and {shift:.3}", state.logged_time());
+                    place = format!("{:.1} s: {curve:.3} and {shift:.3}", state.time());
                 }
             }
             println!("{name} {sport:?}: {largest:.3} m at {place}");
@@ -844,7 +844,8 @@ mod tests {
         for real in [true, false] {
             let (state, surge, _) = prepared(&strokes, Sport::Skierg, real);
             let kept: Vec<(f64, f64)> = state.curve().samples().collect();
-            assert_eq!(kept.len(), 5);
+            // The start line and five rows.
+            assert_eq!(kept.len(), 6);
             for (t, d) in kept {
                 assert!(
                     surge.at(t).value.abs() < 1e-12,
