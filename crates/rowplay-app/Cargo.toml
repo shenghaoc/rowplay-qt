@@ -26,7 +26,7 @@ cxx-qt-lib.workspace = true
 # Cargo resolves cxx-gen apart from cxx. C++ from a cxx-gen with a different
 # patch number cannot link (docs/qt-bridges-notes.md). Change the two exact
 # pins together: cxx 1.0.N and cxx-gen 0.7.N.
-cxx = "=1.0.198"
+cxx = "=1.0.206"
 serde_json.workspace = true
 chrono.workspace = true
 # Decodes the PPM of each gate capture (`capture_check`, tests/common).
