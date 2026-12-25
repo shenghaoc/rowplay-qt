@@ -1334,7 +1334,9 @@ Item {
 
     // HUD auto-hide: during playback, the HUD and the pointer hide after 3 s
     // without pointer movement. The HUD does not hide while keyboard focus is
-    // in it.
+    // in it. From the finish of the workout it comes back and stays: the
+    // playback goes on in the finish glide, and the HUD holds the final
+    // figures and the verdict there (ADR 0034).
     property bool hudShown: true
     readonly property bool hudHasFocus: {
         var item = replayRoot.Window.activeFocusItem
@@ -1347,7 +1349,8 @@ Item {
         return false
     }
     // Each change of this state wakes the HUD.
-    readonly property bool hudMayHide: visible && Replay.playing && !hudHasFocus
+    readonly property bool hudMayHide: visible && Replay.playing && !Replay.finished
+                                       && !hudHasFocus
 
     // `Timer.restart()` starts a stopped timer independently of a `running`
     // binding, thus only this function controls the countdown.

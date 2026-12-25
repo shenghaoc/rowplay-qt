@@ -122,6 +122,9 @@ pub(crate) struct ReplayBackend {
     hud_text: String,
     playing: bool,
     progress: f64,
+    /// True from the finish of the workout, in the finish glide too: the
+    /// HUD then holds the final figures and the verdict.
+    finished: bool,
     duration_seconds: f64,
     speed_index: i64,
     has_workout: bool,
@@ -325,6 +328,7 @@ impl Default for ReplayBackend {
             hud_text: String::new(),
             playing: false,
             progress: 0.0,
+            finished: false,
             duration_seconds: 0.0,
             speed_index: 1,
             has_workout: false,
@@ -617,6 +621,7 @@ impl ReplayBackend {
     qproperty!("frameSeq", Member = frame_seq, Notify = frame_changed);
     qproperty!("hudText", Member = hud_text, Notify = frame_changed);
     qproperty!("progress", Member = progress, Notify = frame_changed);
+    qproperty!("finished", Member = finished, Notify = frame_changed);
     // Water effects: the bundle, its named offsets, the trail for each lane
     // after a seek, and the foam colour.
     qproperty!("waterFrame", Member = water_frame, Notify = frame_changed);
@@ -862,6 +867,7 @@ impl ReplayBackend {
         self.workout_id = -1;
         self.playing = false;
         self.progress = 0.0;
+        self.finished = false;
         self.duration_seconds = 0.0;
         self.hud_text.clear();
         self.notify_playback();
@@ -1001,10 +1007,9 @@ impl ReplayBackend {
             self.seek(f64::from(percent) / 100.0);
             let race = self.race.as_ref().expect("the race was read above");
             let rival = race.rival().expect("the rival was read above");
-            let gap = race.course().gap(
-                race.player().state().position().value,
-                rival.state().position().value,
-            );
+            let gap = race
+                .course()
+                .gap(race.player().position().value, rival.position().value);
             fields.push(format!("{gap:.1}:{}", u8::from(self.camera.framing_ghost)));
         }
         if duration > 0.0 {
@@ -1305,6 +1310,7 @@ impl ReplayBackend {
         self.has_workout = true;
         self.playing = false;
         self.progress = 0.0;
+        self.finished = false;
         self.camera = CameraState::new(sport);
         self.last_distance = 0.0;
         self.water_jumped();
@@ -1368,12 +1374,15 @@ impl ReplayBackend {
         let player = race.player();
         let sampled = player.state().current_frame();
         let time = player.state().time();
+        // The playback goes on in the finish glide. The HUD total is the
+        // logbook time.
         let duration = player.state().duration();
+        let finish = player.state().finish();
         let playing = player.state().playing();
         let mut stroke = player.stroke_pose();
-        // The scene is on the smooth curve. The figures of the HUD and the
-        // race gap are on the logged line (`sampled`).
-        let position = player.state().position();
+        // The scene is on the travel of the athlete. The figures of the HUD
+        // and the race gap are on the logged line (`sampled`).
+        let position = player.position();
         let distance = position.value;
         // Water effects. A catch is a forward step of the stroke index during
         // playback.
@@ -1452,7 +1461,7 @@ impl ReplayBackend {
         self.last_distance = distance;
         // Read the course position of the ghost before the camera frames the
         // pair. A paused replay renders no subsequent pass to correct it.
-        let ghost_distance = race.rival().map(|ghost| ghost.state().position().value);
+        let ghost_distance = race.rival().map(|ghost| ghost.position().value);
         let ghost_placement = ghost_distance.and_then(|d| {
             let at = race.course().place(d, Lane::Ghost);
             (at.x.is_finite() && at.z.is_finite()).then_some((at.x, at.z))
@@ -1485,7 +1494,7 @@ impl ReplayBackend {
         );
 
         let unit = AppState::get().prefs().preferred_distance_unit;
-        self.hud_text = hud_bundle(&hud_strings(&sampled, duration, unit));
+        self.hud_text = hud_bundle(&hud_strings(&sampled, finish, unit));
 
         self.frame_seq += 1;
         let f = &mut self.frame;
@@ -1493,7 +1502,7 @@ impl ReplayBackend {
         f[frame::HUD_DISTANCE..=frame::HUD_PROGRESS].copy_from_slice(&hud_numbers(
             &sampled,
             position.slope,
-            duration,
+            finish,
         ));
         // The chase view, or a camera of the capture walk.
         //
@@ -1600,19 +1609,17 @@ impl ReplayBackend {
         } else {
             0.0
         };
+        self.finished = race_finished(time, finish);
 
         // The ghost: the same steps with the strokes of the rival.
         if let Some(race) = &self.race
             && let Some(ghost) = race.rival()
         {
-            let g_time = ghost.state().time();
-            let g_sampled = ghost.state().current_frame();
-            let g_position = ghost.state().position();
+            let g_position = ghost.position();
             let g_distance = g_position.value;
-            // No wake after the end of the ghost workout, where the speed
-            // keeps its last value.
-            let g_moving = g_time < ghost.state().duration();
-            let g_speed = if g_moving { g_position.slope } else { 0.0 };
+            // After its finish the ghost glides on the clock of the player,
+            // and its wake fades with its speed.
+            let g_speed = g_position.slope;
             let g_wake = water::wake_emission(
                 water::scene_speed(
                     g_speed,
@@ -1700,17 +1707,25 @@ impl ReplayBackend {
 
             // "ahead|<metres>|<seconds>" or "behind|<metres>|<seconds>". QML
             // makes the text. A level race is ahead.
-            // The seconds are the exact gap on the workout clock.
+            // The seconds are the exact gap on the workout clock. In the
+            // finish glide the gap holds at the finish of the player, with
+            // the other final figures.
+            use rowplay_core::replay::engine::sample_at;
             use rowplay_core::replay::race_gap::race_gap_seconds;
             use rowplay_viewmodel::replay::hud::race_gap_bundle;
             let (player_line, ghost_line) = (race.player().state().line(), ghost.state().line());
-            let seconds = race_gap_seconds(player_line, ghost_line, time);
-            self.gap_text = race_gap_bundle(&sampled, &g_sampled, seconds);
+            let held = time.min(finish);
+            let seconds = race_gap_seconds(player_line, ghost_line, held);
+            self.gap_text = race_gap_bundle(
+                &sample_at(player_line, held),
+                &sample_at(ghost_line, held),
+                seconds,
+            );
 
             // "win|<seconds>|<metres>", "lose|<seconds>|<metres>" or "tie". QML
-            // makes the text. The verdict shows only while the clock of the
-            // player is at the end.
-            if !race_finished(time, duration) {
+            // makes the text. The verdict shows from the finish of the player,
+            // in the finish glide too.
+            if !race_finished(time, finish) {
                 self.verdict_text.clear();
             } else if self.verdict_text.is_empty() {
                 use rowplay_core::replay::race_result::{RaceOutcome, race_result};
@@ -2402,6 +2417,20 @@ mod tests {
             "the seconds have the side of the metres"
         );
 
+        // In the finish glide the gap holds at the finish of the player.
+        let finish = replay
+            .race
+            .as_ref()
+            .map(|race| race.player().state().finish())
+            .expect("a workout is loaded");
+        replay.seek(finish / replay.duration_seconds);
+        replay.tick(0.0);
+        let at_finish = replay.gap_text.clone();
+        for _ in 0..240 {
+            replay.tick(1.0 / 60.0);
+        }
+        assert_eq!(replay.gap_text, at_finish, "the gap moved in the glide");
+
         replay.load_ghost(-1);
         assert!(replay.gap_text.is_empty(), "no ghost, no gap");
     }
@@ -2444,7 +2473,7 @@ mod tests {
             let state = race.player().state();
             let player = state.current_frame();
             let ghost = ghost_of(replay).expect("a ghost is loaded").state();
-            let at = state.time().min(ghost.duration());
+            let at = state.time().min(ghost.finish());
             let expected = sample_at(ghost.line(), at).d;
             assert!(
                 (ghost.current_frame().d - expected).abs() < 1e-9,
@@ -2452,11 +2481,18 @@ mod tests {
                 state.time(),
                 ghost.current_frame().d
             );
-            // The gap on the bridge is the gap of the pair as sampled.
-            let seconds = race_gap_seconds(state.line(), ghost.line(), state.time());
+            // The gap on the bridge is the gap of the pair as sampled, held
+            // at the finish of the player.
+            let held = state.time().min(state.finish());
+            let seconds = race_gap_seconds(state.line(), ghost.line(), held);
+            let pair = if state.time() <= state.finish() {
+                (player, ghost.current_frame())
+            } else {
+                (sample_at(state.line(), held), sample_at(ghost.line(), held))
+            };
             assert_eq!(
                 replay.gap_text,
-                race_gap_bundle(&player, &ghost.current_frame(), seconds),
+                race_gap_bundle(&pair.0, &pair.1, seconds),
                 "the gap does not come from the pair as sampled"
             );
         }
@@ -2592,6 +2628,38 @@ mod tests {
         }
         assert!(!replay.playing, "playback stopped at the end");
         assert!(!replay.verdict_text.is_empty(), "the finish has a verdict");
+    }
+
+    /// The workout is finished from its last row, while the playback goes on
+    /// in the finish glide: the scene keeps the HUD on the screen there. A
+    /// seek back takes the state away.
+    #[test]
+    fn the_workout_is_finished_in_the_glide_while_the_playback_goes_on() {
+        seed_demo_library();
+        let mut replay = ReplayBackend::default();
+        replay.load_workout(1001);
+        assert!(!replay.finished, "not on the start line");
+        let finish = replay
+            .race
+            .as_ref()
+            .expect("a race")
+            .player()
+            .state()
+            .finish();
+        let duration = replay.duration_seconds;
+        assert!(duration > finish + 5.0, "{duration} {finish}");
+        replay.seek((finish - 1.0) / duration);
+        assert!(!replay.finished, "not 1 s before the last row");
+        replay.play();
+        let mut ticks = 0;
+        while !replay.finished && ticks < 1000 {
+            replay.tick(MAX_DT_SECONDS);
+            ticks += 1;
+        }
+        assert!(replay.finished, "the last row finishes the workout");
+        assert!(replay.playing, "the playback goes on in the glide");
+        replay.seek(0.5);
+        assert!(!replay.finished, "a seek back");
     }
 
     /// A new rival at the finish gets a new verdict from its strokes.

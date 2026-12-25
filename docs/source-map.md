@@ -62,6 +62,7 @@ equivalent.
 | `crates/rowplay-core/src/replay/monotone_curve.rs` | — | — | rowplay-qt only. Steffen 1990 (ADR 0031). |
 | `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
 | `crates/rowplay-core/src/replay/surge.rs` | — | — | rowplay-qt only. The surge and the pitch in a stroke (ADR 0033). |
+| `crates/rowplay-core/src/replay/travel.rs` | — | — | rowplay-qt only. The standing start and the finish glide (ADR 0034). |
 | `crates/rowplay-core/src/replay/stroke_model.rs` | `strokeModel.ts` | `Replay/ReplayStrokePose.swift`, `Replay/ReplayStrokePoseAggregates.swift` | |
 | `crates/rowplay-core/src/replay/motion_graph.rs` | `motionGraph.ts` | `Replay/ReplayMotionGraph.swift` | Web evaluation order. No `*Into` scratch samplers. |
 | `crates/rowplay-core/src/replay/theme.rs` | `renderer.ts` (`COLORS_*`, `VENUES_*`) | — | Exact web strings. |
@@ -276,6 +277,7 @@ in the Rust column shows that the port follows Studio.
 | Playback clock | `requestAnimationFrame` loop | Tick-driven state | Studio. The clock runs only while the replay plays. | A `FrameAnimation` renders at display rate. A change while paused renders its own frame. |
 | Ghost clock | Sampled at the player's frame time | Elapsed from the ghost's first stroke | The shared workout clock from 0 s (`race_gap::ghost_frame`) | ADR 0034. A fix to port back to rowplay. |
 | Race gap in seconds | Difference of elapsed times | The same | The time since the leader was at the trailer's distance (`race_gap::race_gap_seconds`) | ADR 0034. A fix to port back to rowplay. |
+| Start and finish | Playback from the first row to the last | The same | A standing start from rest at 0 s and a finish glide of 6 s (`travel`) | ADR 0034. |
 | Rival's sport | `areComparable`: sport, axis, band | The same | `race::Race` takes a rival of the same sport only | The scene draws one sport. The axis rule stays in `comparability`. |
 | Verdict time | `frame.t >= duration - 0.05` | From the target crossing | Web (`hud::race_finished`) | |
 | `sample_at`, non-finite `t` | `NaN` | Zero frame | Studio | |

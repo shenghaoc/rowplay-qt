@@ -109,6 +109,21 @@ Both mark a test slow at 60 s and end it at 120 s; the gate walk is slow
 at 120 s and ended at 360 s. The config file gives the measured times
 behind these limits. A test that ends this way fails.
 
+### Property tests
+
+Some tests of `rowplay-core` and `rowplay-viewmodel` are property tests
+(`proptest`): each run makes random cases.
+
+- Set the number of cases with the environment variable `PROPTEST_CASES`:
+  `PROPTEST_CASES=4000 cargo test -p rowplay-core --lib`. A test that
+  needs a count of its own takes it from `replay::property::cases`, which
+  reads the variable. Do not write `ProptestConfig::with_cases`: it does
+  not read the variable.
+- CI runs the property tests again with 1,000 cases for each test.
+- A failing case is written to a file in `proptest-regressions/`, and each
+  later run starts with the cases of that file. Commit the file, correct
+  the cause, and add a test with a name for the case.
+
 ### QML component tests
 
 Qt Quick Test runs each `crates/rowplay-app/tests/quick/tst_*.qml` file
@@ -241,7 +256,9 @@ the map in `Main.qml`.
 | `bench` | Start-up and the replay bench, without the other steps of the walk. See [The replay bench](#the-replay-bench). |
 
 - `full` adds the phase shots with `ROWPLAY_PHASE_SHOTS=1` and their
-  close-ups with `ROWPLAY_PHASE_CLOSEUPS=1`.
+  close-ups with `ROWPLAY_PHASE_CLOSEUPS=1`. The phase shots include the
+  standing start at 0 s and the finish glide 3 s after the last row of each
+  sport (`phase-<sport>-start`, `phase-<sport>-glide`, ADR 0034).
 - `quick` and `captures` do the forbidden-pattern scan and the equipment,
   grip and venue checks on the content that they load.
 - The shadow check runs in `full` only. It uses a pair of grabs of each

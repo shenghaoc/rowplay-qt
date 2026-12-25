@@ -69,7 +69,8 @@ of principles. They are not sources of a look.
 - **Replay.** The playback controls float above the replay scene on an
   opaque surface. A translucent surface decreased the text contrast below
   4.5:1. While the replay plays, the controls hide after 3 s with no
-  pointer movement.
+  pointer movement. They come back at the finish of the workout and stay
+  in the finish glide (ADR 0034).
 - **Hit areas.** Each control of the replay HUD has a hit area of 40 px
   or more. The hit areas do not overlap.
 - **Motion.** The animations of the content use three duration tokens

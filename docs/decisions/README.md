@@ -48,4 +48,4 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0031](0031-replay-motion-is-a-function-of-time.md) | The scene distance and the speed of each athlete are pure functions of the replay time: a monotone cubic curve through the cleaned logged samples. The figures stay on the logged line. |
 | [0032](0032-rowerg-stroke-timing-from-published-data.md) | The drive part of the RowErg stroke, the sequence of the body, the blade and the oar angles come from published data. |
 | [0033](0033-stroke-surge-from-the-equation-of-motion.md) | The movement of the boat and the skier in a stroke comes from the equation of motion. The roll of the hull is seeded noise. |
-| [0034](0034-workout-clock-and-race-gap.md) | The playback is on the workout clock from 0 s, and the ghost shares it. The race gap in seconds is the time since the leader was at the distance of the trailer. |
+| [0034](0034-workout-clock-standing-start-and-finish-glide.md) | The playback is on the workout clock from 0 s. The athlete starts from rest, held by the blades, and glides after the last row with a closed form. The race gap is exact. One reference body for the three sports. |

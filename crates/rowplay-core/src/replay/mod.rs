@@ -15,6 +15,8 @@ pub mod joint_angles;
 pub mod monotone_curve;
 pub mod motion;
 pub mod motion_graph;
+#[cfg(test)]
+pub(crate) mod property;
 pub mod quality;
 pub mod race_gap;
 pub mod race_result;
@@ -26,6 +28,7 @@ pub mod ski_equipment;
 pub mod stroke_model;
 pub mod surge;
 pub mod theme;
+pub mod travel;
 pub mod vector;
 pub mod wrist;
 
@@ -44,3 +47,4 @@ pub use stroke_model::{
     reduced_motion, stroke_pose_at,
 };
 pub use surge::{Surge, rower_hull_pitch};
+pub use travel::Travel;
