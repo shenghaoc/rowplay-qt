@@ -47,8 +47,8 @@ jobs:
           fi
           tools/ci/change-scope.sh --diff "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
 
-  core:
-    name: Qt-free crates (fmt, clippy, test)
+  workspace:
+    name: Workspace (fmt, clippy, test)
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -66,7 +66,7 @@ jobs:
           exit 1
       - name: Docs-only change, Rust build and tests skipped
         if: env.RUN_CODE == 'false'
-        run: echo "::notice::Docs-only change; fmt, clippy and the Qt-free tests were skipped, whitespace and conflict markers are still checked"
+        run: echo "::notice::Docs-only change; fmt, clippy and the tests were skipped, whitespace and conflict markers are still checked"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -79,8 +79,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: env.RUN_CODE != 'false'
         with:
-          # Only main saves the cache (docs/ci-and-releases.md#caches).
+          # The key includes the Qt version, and only main saves the cache
+          # (docs/ci-and-releases.md#caches).
+          prefix-key: v0-rust-qt-6.12.1
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: ./.github/actions/qt-linux
+        if: env.RUN_CODE != 'false'
       # The test runner: each test runs in its own process.
       - uses: taiki-e/install-action@v2
         if: env.RUN_CODE != 'false'
@@ -91,10 +95,11 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         if: env.RUN_CODE != 'false'
-        run: cargo clippy -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      # The app jobs run the tests of rowplay-app.
       - name: Test
         if: env.RUN_CODE != 'false'
-        run: cargo nextest run --profile ci -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask
+        run: cargo nextest run --profile ci --workspace --exclude rowplay-app
       # The property tests again, with more cases than a normal run
       # (CONTRIBUTING.md, "Property tests").
       - name: Property tests (1,000 cases)
@@ -119,34 +124,12 @@ jobs:
         if: github.event_name == 'push'
         run: git diff --check HEAD~1 HEAD
 
-  # Clippy of the Qt-free crates on Windows, for the code that only Windows
-  # compiles (`cfg(windows)`, `cfg(not(unix))`). These crates do not depend
-  # on Qt (`cargo tree`), thus the job installs no Qt. It is not a required
-  # check, thus GitHub can skip it on a docs-only pull request.
-  core-windows:
-    name: Qt-free crates (Windows clippy)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.1
-        with:
-          components: clippy
-      - uses: ./.github/actions/rust-pin
-      - uses: Swatinem/rust-cache@v2
-        with:
-          # Only main saves the cache (docs/ci-and-releases.md#caches).
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Clippy
-        run: cargo clippy -p rowplay-core -p rowplay-platform -p rowplay-viewmodel -p rowplay-fixtures -p xtask --all-targets -- -D warnings
-
-  # Three worker jobs do the app checks in parallel with the Qt-free job.
+  # Three worker jobs do the app checks in parallel with the
+  # workspace job.
   # One aggregate job has the required check name. Each test of rowplay-app
   # runs at the debug profile in the walk job (the unit tests,
   # qml_runtime_gate, asset_hashes and viewport_assert_selftest) or in the
-  # release job (smoke_screenshot, clippy and the release quick walk). Add a
+  # release job (smoke_screenshot and the release quick walk). Add a
   # new test binary to one of those two lists. The captures job runs
   # qml_runtime_gate with the captures profile. That job and the walk job
   # divide the full walk (backend::gate).
@@ -314,21 +297,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.1
-        with:
-          components: clippy
       - uses: ./.github/actions/rust-pin
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: v0-rust-qt-6.12.1
-          # A key of its own: this job builds clippy, dev and release.
+          # A key of its own: this job builds dev and release.
           key: app-release
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/qt-linux
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - name: Clippy app
-        run: cargo clippy -p rowplay-app --all-targets -- -D warnings
       - name: Headless smoke screenshot (Xvfb + Mesa)
         env:
           ROWPLAY_QT_SMOKE: '1'
@@ -385,7 +364,7 @@ jobs:
       # necessary.
       RUN_APP: ${{ github.event_name != 'pull_request' && 'true' || needs.changes.outputs.code }}
     steps:
-      # Refer to the Qt-free job.
+      # Refer to the workspace job.
       - name: Change scope succeeded
         if: needs.changes.result != 'success'
         run: |

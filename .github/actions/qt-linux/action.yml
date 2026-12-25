@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Qt 6.12 and the Linux packages for the build and the gate walk in the app
+# Qt 6.12 and the Linux packages for the build and the gate walk in the
 # jobs of ci.yml.
 #
 # install-qt-action installs aqt and its apt dependencies on each run. Thus
