@@ -460,7 +460,6 @@ Module {
             Parameter { type: "QString" }
         }
         Method { name: "logOut" }
-        Method { name: "pumpEvents" }
         Method {
             name: "setQualityIndex"
             Parameter { type: "int" }
