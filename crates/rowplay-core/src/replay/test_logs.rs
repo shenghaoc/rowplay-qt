@@ -216,5 +216,12 @@ mod tests {
         assert_eq!(bike_tcx.strokes.len(), 2993);
         assert_eq!(row(bike_tcx, 2992), (2167.0, 16253.5, 60.0));
         assert_eq!(bike_tcx.logbook, Some((2167.7, 16256.0)));
+        let interval = pm5_csv_rows(&read(
+            "rowerg-ergarcade-c2log-overlay.csv",
+            "0351d711afdeaafdb1435b0fe889a8b4513d7408dc83285799dbe2d1d3100bec",
+        ));
+        assert_eq!(interval.len(), 213);
+        assert_eq!(interval[0], (0.8, 2.4, 0.0));
+        assert_eq!(interval[212], (113.9, 493.2, 38.0));
     }
 }
