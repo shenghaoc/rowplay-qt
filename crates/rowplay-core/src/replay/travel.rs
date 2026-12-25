@@ -152,6 +152,99 @@ impl Resistance {
     }
 }
 
+impl Resistance {
+    /// The time (s) and the distance (m) to a stop from `v0` with the friction
+    /// `a` for each kilogram ([`Self::glide`]): infinite with no friction.
+    fn stop(&self, a: f64, v0: f64) -> (f64, f64) {
+        let b = self.quadratic / self.mass;
+        if a <= 0.0 {
+            return (f64::INFINITY, f64::INFINITY);
+        }
+        let start = (v0 / (a / b).sqrt()).atan();
+        (
+            start / (a * b).sqrt(),
+            (1.0 + b * v0 * v0 / a).ln() / (2.0 * b),
+        )
+    }
+
+    /// The resistance with the friction that stops the athlete from `v0`
+    /// within `seconds` and `distance`, and that keeps the glide within
+    /// each of `limits` (the times of a rest in the glide (s) and the most
+    /// distance in it (m)): the friction of the sport, or more. A larger
+    /// friction gives a lower speed at each time, thus less distance in
+    /// each rest.
+    ///
+    /// The more is the hold of the athlete: the RowErg blades squared in the
+    /// water ("holding water"), the edges of the skis, the legs against the
+    /// fixed gear of the BikeErg. It is a constant force; no source gives
+    /// its size, thus it is the least that stops the athlete in the time and
+    /// the distance.
+    fn held(&self, v0: f64, seconds: f64, distance: f64, limits: &[(f64, f64, f64)]) -> Self {
+        let base = self.friction / self.mass;
+        let fits = |a: f64| {
+            let (time, length) = self.stop(a, v0);
+            let held = Resistance {
+                friction: a * self.mass,
+                ..*self
+            };
+            time <= seconds
+                && length <= distance
+                && limits.iter().all(|(from, to, most)| {
+                    held.glide(v0, *to).value - held.glide(v0, *from).value <= *most
+                })
+        };
+        if v0 <= 0.0 || fits(base) {
+            return *self;
+        }
+        let (mut low, mut high) = (base, base.max(1.0));
+        while !fits(high) && high < 1e9 {
+            high *= 2.0;
+        }
+        for _ in 0..100 {
+            let middle = f64::midpoint(low, high);
+            if fits(middle) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+        Resistance {
+            friction: high * self.mass,
+            ..*self
+        }
+    }
+
+    /// The resistance with the friction that stops the athlete from `v0` at
+    /// `distance` (m), if that is no farther than its own stop.
+    fn stopping_at(&self, v0: f64, distance: f64) -> Self {
+        let b = self.quadratic / self.mass;
+        let a = b * v0 * v0 / ((2.0 * b * distance).exp() - 1.0);
+        if a.is_finite() && a * self.mass >= self.friction {
+            Resistance {
+                friction: a * self.mass,
+                ..*self
+            }
+        } else {
+            *self
+        }
+    }
+}
+
+/// The end of a part of the scene before a rest or a pause
+/// ([`super::scene`]): the glide lasts `seconds`, the athlete stops within
+/// it, no farther than `cap` (m), and comes forward to the catch at its end.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Gap {
+    /// The time to the next part (s).
+    pub seconds: f64,
+    /// The most distance of the glide (m).
+    pub cap: f64,
+    /// The times of a rest in the glide (s) and the most distance in it
+    /// (m): the rest distance of each rest, where the glide is that of
+    /// more than one rest.
+    pub limits: Vec<(f64, f64, f64)>,
+}
+
 /// The cubic Hermite curve from `(0, from)` to `(span, to)` at `at`.
 fn hermite(from: CurvePoint, to: CurvePoint, span: f64, at: f64) -> CurvePoint {
     let u = (at / span).clamp(0.0, 1.0);
@@ -635,9 +728,41 @@ struct Glide {
     rest_time: f64,
     /// The distance of one crank turn of the last row (m).
     development: f64,
+    /// The time from the rest pose to the catch at the end of a gap (s), and
+    /// the cycles of it. The finish glide has none.
+    forward: f64,
+    to_catch: f64,
+    /// The end of a gap (s), or infinite.
+    until: f64,
+}
+
+/// The smooth step `3u² − 2u³`, its slope and the slope of that. Before
+/// and after the step the two slopes are 0.
+fn smooth_step(u: f64) -> [f64; 3] {
+    if u >= 1.0 {
+        return [1.0, 0.0, 0.0];
+    }
+    if u < 0.0 {
+        return [0.0; 3];
+    }
+    [u * u * (3.0 - 2.0 * u), 6.0 * u * (1.0 - u), 6.0 - 12.0 * u]
 }
 
 impl Glide {
+    /// The part of the way back to the catch at the end of a gap, from 0 to
+    /// 1, its rate (1/s) and the rate of that rate (1/s²).
+    fn forward(&self, tau: f64) -> [f64; 3] {
+        if self.forward <= 0.0 || !self.until.is_finite() {
+            return [0.0; 3];
+        }
+        let [weight, rate, curve] = smooth_step((tau - (self.until - self.forward)) / self.forward);
+        [
+            weight,
+            rate / self.forward,
+            curve / (self.forward * self.forward),
+        ]
+    }
+
     /// The cycle (strokes) and its rate (1/s) `tau` seconds after the
     /// finish. The RowErg and the SkiErg go to the rest pose with a rate
     /// that falls in a straight line to 0. The cranks of the BikeErg turn
@@ -651,19 +776,42 @@ impl Glide {
                 slope: moved.slope / self.development,
             };
         }
+        let [forward, forward_rate, _] = self.forward(tau);
+        let back = CurvePoint {
+            value: self.to_catch * forward,
+            slope: self.to_catch * forward_rate,
+        };
         let rate = self.cycle.slope;
         if !(self.to_rest > 0.0 && rate > 0.0) {
-            return CurvePoint {
-                value: self.cycle.value,
+            return add(
+                CurvePoint {
+                    value: self.cycle.value,
+                    slope: 0.0,
+                },
+                back,
+            );
+        }
+        let ease = 2.0 * self.to_rest / rate;
+        let room = self.until - self.forward;
+        if ease > room {
+            // A short gap: a Hermite curve to the rest pose in the time
+            // there is, with the rate at its start. It never goes back,
+            // because the rate is less than 3 times its chord.
+            let to = CurvePoint {
+                value: self.cycle.value + self.to_rest,
                 slope: 0.0,
             };
+            return add(hermite(self.cycle, to, room, tau.min(room)), back);
         }
-        let time = (2.0 * self.to_rest / rate).min(tau);
-        CurvePoint {
-            value: self.cycle.value + rate * time
-                - rate * rate * time * time / (4.0 * self.to_rest),
-            slope: (rate - rate * rate * time / (2.0 * self.to_rest)).max(0.0),
-        }
+        let time = ease.min(tau);
+        add(
+            CurvePoint {
+                value: self.cycle.value + rate * time
+                    - rate * rate * time * time / (4.0 * self.to_rest),
+                slope: (rate - rate * rate * time / (2.0 * self.to_rest)).max(0.0),
+            },
+            back,
+        )
     }
 
     /// The rate at which the rate of [`Self::cycle`] changes (1/s²).
@@ -678,11 +826,27 @@ impl Glide {
                 0.0
             };
         }
+        let back = self.to_catch * self.forward(tau)[2];
         let rate = self.cycle.slope;
-        if self.to_rest > 0.0 && rate > 0.0 && tau < 2.0 * self.to_rest / rate {
-            -rate * rate / (2.0 * self.to_rest)
+        if !(self.to_rest > 0.0 && rate > 0.0) {
+            return back;
+        }
+        let ease = 2.0 * self.to_rest / rate;
+        let room = self.until - self.forward;
+        if ease > room {
+            // The Hermite curve of a short gap ([`Self::cycle`]).
+            if tau >= room {
+                return back;
+            }
+            let u = tau / room;
+            return (6.0 * u - 4.0) / room * rate
+                + (6.0 - 12.0 * u) / (room * room) * self.to_rest
+                + back;
+        }
+        if tau < ease {
+            back - rate * rate / (2.0 * self.to_rest)
         } else {
-            0.0
+            back
         }
     }
 
@@ -692,15 +856,15 @@ impl Glide {
         if self.sport == Sport::Bike {
             return [0.0; 3];
         }
-        let u = tau / self.rest_time;
-        if u >= 1.0 {
-            return [1.0, 0.0, 0.0];
-        }
-        let u = u.max(0.0);
+        let time = self.rest_time;
+        let [rest, rest_rate, rest_curve] = smooth_step(tau / time);
+        let [forward, forward_rate, forward_curve] = self.forward(tau);
         [
-            u * u * (3.0 - 2.0 * u),
-            6.0 * u * (1.0 - u) / self.rest_time,
-            6.0 * (1.0 - 2.0 * u) / (self.rest_time * self.rest_time),
+            rest * (1.0 - forward),
+            rest_rate / time * (1.0 - forward) - rest * forward_rate,
+            rest_curve / (time * time) * (1.0 - forward)
+                - 2.0 * rest_rate / time * forward_rate
+                - rest * forward_curve,
         ]
     }
 
@@ -749,6 +913,12 @@ impl Travel {
     /// clock is `line` ([`super::engine::logged_line`]).
     #[must_use]
     pub fn new(timeline: &StrokeTimeline, line: &[Stroke]) -> Self {
+        Self::ending(timeline, line, None)
+    }
+
+    /// [`Self::new`], with the glide of `gap` after the last row in place of
+    /// the finish glide.
+    pub(crate) fn ending(timeline: &StrokeTimeline, line: &[Stroke], gap: Option<Gap>) -> Self {
         let sport = timeline.sport;
         let finish = line
             .last()
@@ -851,7 +1021,9 @@ impl Travel {
             Some(start) => std::iter::once((start.end, start.distance()))
                 .chain(
                     line.iter()
-                        .filter(|sample| sample.t > start.end)
+                        // A sample at the end of the start is its end: the
+                        // times of a part of the scene are off by a rounding.
+                        .filter(|sample| sample.t > start.end + 1e-9 * start.end.max(1.0))
                         .map(|sample| (sample.t, sample.d)),
                 )
                 .collect::<Vec<_>>(),
@@ -921,11 +1093,16 @@ impl Travel {
             travel.guarded |= travel.kept_forward;
         }
         travel.mean = mean;
-        travel.glide = finish.and_then(|from| travel.prepare_glide(timeline, from));
+        travel.glide = finish.and_then(|from| travel.prepare_glide(timeline, from, gap));
         travel
     }
 
-    fn prepare_glide(&self, timeline: &StrokeTimeline, from: f64) -> Option<Glide> {
+    fn prepare_glide(
+        &self,
+        timeline: &StrokeTimeline,
+        from: f64,
+        gap: Option<Gap>,
+    ) -> Option<Glide> {
         let last = timeline.entries.last()?;
         let ending = self.before_glide(from);
         let accent = self.accent_before_glide(from);
@@ -955,23 +1132,64 @@ impl Travel {
             0.0
         };
         let development = (last.end_d - last.start_d) / last.strokes;
+        let development = if development > 0.0 && development.is_finite() {
+            development
+        } else {
+            f64::INFINITY
+        };
+        let speed = ending.slope.max(0.0);
+        let mut resistance = Resistance::of(self.sport);
+        let mut rest_time = ease.max(0.5 * seconds);
+        let (mut forward, mut to_catch, mut until) = (0.0, 0.0, f64::INFINITY);
+        if let Some(gap) = gap {
+            until = gap.seconds.max(0.0);
+            if self.sport != Sport::Bike {
+                // From the rest pose back to the catch: the rest of the
+                // recovery, at the rate of the last row, in half of the gap
+                // at most.
+                to_catch = 1.0 - target;
+                forward = (to_catch * seconds).min(0.5 * until);
+            }
+            let room = until - forward;
+            rest_time = rest_time.min(room);
+            resistance = resistance.held(speed, room, gap.cap.max(0.0), &gap.limits);
+            if self.sport == Sport::Bike && development.is_finite() {
+                // The cranks of a fixed gear stop at their start position,
+                // where the next part starts: the stop is at a whole turn.
+                let (_, length) = resistance.stop(resistance.friction / resistance.mass, speed);
+                let turns = cycle.value + length / development;
+                let whole = (turns.floor() - cycle.value) * development;
+                if whole > 1e-9 {
+                    resistance = resistance.stopping_at(speed, whole);
+                }
+            }
+        }
         Some(Glide {
             sport: self.sport,
             from,
             distance: ending.value,
-            speed: ending.slope.max(0.0),
-            resistance: Resistance::of(self.sport),
+            speed,
+            resistance,
             accent,
-            fade: seconds,
+            fade: seconds.min(until),
             cycle,
             to_rest,
-            rest_time: ease.max(0.5 * seconds),
-            development: if development > 0.0 && development.is_finite() {
-                development
-            } else {
-                f64::INFINITY
-            },
+            rest_time,
+            development,
+            forward,
+            to_catch,
+            until,
         })
+    }
+
+    /// The position (m) and the cycle (strokes) at the end of the gap, where
+    /// the athlete is at rest at the catch.
+    pub(crate) fn end_of_gap(&self) -> Option<(f64, f64)> {
+        let glide = self
+            .glide
+            .as_ref()
+            .filter(|glide| glide.until.is_finite())?;
+        Some((glide.at(glide.until).value, glide.cycle(glide.until).value))
     }
 
     /// The position just before `t`, from the start or the strokes.
@@ -1084,6 +1302,13 @@ impl Travel {
         self.start_miss
     }
 
+    /// Returns true if a guard of the start acted: [`Self::guarded`] less
+    /// [`Self::kept_forward`].
+    #[must_use]
+    pub fn start_guarded(&self) -> bool {
+        self.start_guarded
+    }
+
     /// Returns true if [`Surge::keep_forward`] made the surge smaller. No
     /// demo, fixture or real log needs it (`the_guard_never_acts_on_a_log`,
     /// `a_real_log_needs_no_guard`). The one guard that the tests permit is
@@ -1161,9 +1386,10 @@ mod tests {
                 "{name}: the hull is {:.3} m behind the first row",
                 travel.start_miss()
             );
+            // Of the rows at the first time the last one is the sample.
             // The hull is not behind the start line: where the water holds
             // the blades at the first sample, it is on the line.
-            let first = line.iter().find(|sample| sample.t > 0.0).expect("a row");
+            let first = samples_of(&line).next().expect("a row");
             assert!(travel.start_miss() <= first.d, "{name}");
             assert!(travel.at(first.t).value >= 0.0, "{name}");
         }
@@ -2013,6 +2239,19 @@ mod tests {
         let first = hold.iter().position(|h| *h > 0.0).expect("a hold");
         let last = hold.iter().rposition(|h| *h > 0.0).expect("a hold");
         assert!(hold[first..=last].iter().all(|h| *h > 0.0), "{hold:?}");
+    }
+
+    /// A case that the property test found (the fourth seed of
+    /// `proptest-regressions/replay/travel.txt`), on the SkiErg: two rows at
+    /// 0.1 s, at 0 m and at 0.1 m, then a row of 2 s with no distance. The
+    /// sample at 0.1 s is the last of its rows, and the athlete from rest is
+    /// behind it by less than its distance.
+    #[test]
+    fn two_first_rows_and_a_row_of_no_distance_do_not_go_back() {
+        let strokes = [(0.1, 0.0), (0.1, 0.1), (2.1, 0.1)]
+            .map(|(t, d)| Stroke::new(t, d, 120.0, 30.0, 180.0));
+        let travel = check("two first rows", &strokes, Sport::Skierg, true);
+        assert!(travel.start_miss() < 0.1);
     }
 
     /// Two slow rows between two fast ones. A check at 24 points for each

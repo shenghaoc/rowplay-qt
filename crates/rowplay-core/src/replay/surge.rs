@@ -353,7 +353,7 @@ impl Surge {
     ///
     /// `from` is the end of the standing start ([`super::travel`]). The
     /// nodes are there and at the start of each later row. `A` is 1 at
-    /// `from`, because the start ends at a speed. [`Self::keep_forward`] is
+    /// each node: `from` is at a speed, and a part of the scene has no rest. [`Self::keep_forward`] is
     /// not applied.
     #[must_use]
     pub(crate) fn new(timeline: &StrokeTimeline, mean: &MonotoneCurve, from: f64) -> Option<Self> {
@@ -396,22 +396,16 @@ impl Surge {
             .map(|(i, at)| {
                 let after = rows[i.min(rows.len() - 1)];
                 let before = rows[i.saturating_sub(1)];
-                // `A` is 0 at the edge of a rest, where the speed is 0.
-                let fastest = before.1.max(after.1);
-                let amplitude = if i == 0 {
-                    1.0
-                } else if fastest > 0.0 {
-                    (2.0 * mean.at(*at).slope / fastest).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
+                // The scene cuts a log at its rests and its pauses
+                // (`super::scene`): a part is strokes from rest to its last
+                // row, thus `A` is 1 at each node.
                 let cycle = timeline.phase.at(*at).value;
                 Node {
                     at: *at,
                     moment: cycle - cycle.floor(),
                     rate: f64::midpoint(before.0, after.0),
                     speed: f64::midpoint(before.1, after.1),
-                    amplitude,
+                    amplitude: 1.0,
                 }
             })
             .collect();
@@ -870,9 +864,11 @@ mod tests {
         assert_eq!(surge.at(-1.0), CurvePoint::default());
     }
 
-    /// A rest has no surge, and the surge comes back after it.
+    /// A log with a stop in it is two parts in the scene
+    /// (`super::super::scene`). The surge of one part over the stop would go
+    /// back: the guard acts there, and only there.
     #[test]
-    fn a_rest_has_no_surge() {
+    fn a_stop_in_one_part_needs_the_guard() {
         let mut strokes: Vec<Stroke> = (1..=20)
             .map(|i| Stroke::new(f64::from(i) * 2.0, f64::from(i) * 9.0, 111.0, 30.0, 250.0))
             .collect();
@@ -886,13 +882,15 @@ mod tests {
                 250.0,
             )
         }));
-        let surge = prepared(&strokes, Sport::Rower).expect("a surge");
-        for t in [40.0, 41.0, 70.0, 99.9, 100.0] {
-            assert_eq!(surge.at(t).value, 0.0, "{t}");
-        }
+        let mut surge = prepared(&strokes, Sport::Rower).expect("a surge");
+        assert!(surge.amplitudes().iter().all(|amplitude| *amplitude == 1.0));
+        let line = logged_line(&strokes);
+        let mean = MonotoneCurve::new(line.iter().map(|sample| (sample.t, sample.d)));
+        assert!(surge.keep_forward(&mean), "the guard acts over the stop");
         let full = |from: f64| range((0..200).map(|i| surge.at(from + f64::from(i) * 0.01).value));
         // The hull leads the mean most just after the end of the drive, where
-        // a row is logged and the surge is 0.
+        // a row is logged and the surge is 0. Away from the stop the guard
+        // leaves the surge as it is.
         for from in [20.0, 120.0] {
             let (low, high) = full(from);
             assert!(high - low > 0.5 && high > 0.4 && low > -0.2, "{low} {high}");

@@ -329,7 +329,7 @@ pub(crate) fn strokes_in_row(seconds: f64, rate: f64, step: f64) -> f64 {
 /// The time resolution of a log (s): 1 if each time is whole seconds, 0.1 if
 /// each is tenths, else 0. The last row is left out: a line can end at the
 /// logbook time ([`super::engine::workout_line`]).
-fn time_step(strokes: &[Stroke]) -> f64 {
+pub(crate) fn time_step(strokes: &[Stroke]) -> f64 {
     let times = || {
         strokes[..strokes.len().saturating_sub(1)]
             .iter()
@@ -453,6 +453,30 @@ fn is_non_advancing_anchor(stroke: &Stroke, start_t: f64, start_d: f64) -> bool 
 /// Builds the normalised replay timeline.
 #[must_use]
 pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> StrokeTimeline {
+    let grid = Grid {
+        step: time_step(strokes),
+        offset: 0.0,
+    };
+    build_stroke_timeline_on(strokes, sport, real, grid)
+}
+
+/// The times of a log: its time step ([`time_step`]) and the time of the log
+/// at 0 s of the line (s). A part of a log in the scene (`scene::part_line`)
+/// starts at a cut, off the step: its times are on the step of the whole
+/// log after the offset.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Grid {
+    pub(crate) step: f64,
+    pub(crate) offset: f64,
+}
+
+/// [`build_stroke_timeline`] of a line whose times are on `grid`.
+pub(crate) fn build_stroke_timeline_on(
+    strokes: &[Stroke],
+    sport: Sport,
+    real: bool,
+    grid: Grid,
+) -> StrokeTimeline {
     if strokes.is_empty() {
         return StrokeTimeline {
             sport,
@@ -559,7 +583,7 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
     // ends at the moment of that stroke.
     let mut carry = 0.0_f64;
     // The times of a split are those of the logbook, with no step.
-    let step = if real { time_step(strokes) } else { 0.0 };
+    let step = if real { grid.step } else { 0.0 };
     let mut strokes_so_far = 0.0;
     let mut start_cycle = 0.0_f64;
     let rows = entries.len();
@@ -569,8 +593,8 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
         let part = seconds * rate / 60.0;
         // A time on the step of the log can be up to a step later than
         // logged; the logbook time at the end of a line is exact.
-        let on_step =
-            step > 0.0 && ((entry.end_t / step) - (entry.end_t / step).round()).abs() < 1e-6;
+        let logged = entry.end_t + grid.offset;
+        let on_step = step > 0.0 && ((logged / step) - (logged / step).round()).abs() < 1e-6;
         let longest = seconds + if on_step { step } else { 0.0 };
         let short = longest * rate / 60.0 < 1.0;
         entry.strokes = if real && row > 0 && row + 1 == rows && entry.strokes == 1.0 && short {
@@ -939,6 +963,40 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
             drive_frac,
             true,
         )
+    }
+}
+
+impl StrokePose {
+    /// The pose the share `offset` of a cycle on, with the same speed of
+    /// the cycle. A part of the scene of the BikeErg starts with the cranks
+    /// where the rest before it stopped them (`super::scene::Scene::pose`).
+    #[must_use]
+    pub(crate) fn turned(self, offset: f64) -> StrokePose {
+        let cycle = self.cycle_frac + offset;
+        let cycle_frac = clamp(cycle - cycle.floor(), 0.0, 0.999_999);
+        let drive = cycle_frac < self.drive_frac;
+        let phase = self.phase + offset * TAU;
+        StrokePose {
+            phase,
+            warped_phase: warp_stroke_phase(phase, self.drive_frac),
+            cycle_frac,
+            drive,
+            drive_progress: if drive {
+                clamp(cycle_frac / self.drive_frac, 0.0, 1.0)
+            } else {
+                1.0
+            },
+            recovery_progress: if drive {
+                0.0
+            } else {
+                clamp(
+                    (cycle_frac - self.drive_frac) / (1.0 - self.drive_frac),
+                    0.0,
+                    1.0,
+                )
+            },
+            ..self
+        }
     }
 }
 

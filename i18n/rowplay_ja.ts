@@ -3471,6 +3471,12 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>Race finished</oldsource>
         <translation>レース終了</translation>
     </message>
+    <message id="replay.restCountdown">
+        <source></source>
+        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>休憩 {n}/{count}：残り {time}</translation>
+    </message>
     <message id="replay.play">
         <source></source>
         <oldsource>Play</oldsource>

@@ -119,7 +119,8 @@ Some tests of `rowplay-core` and `rowplay-viewmodel` are property tests
   needs a count of its own takes it from `replay::property::cases`, which
   reads the variable. Do not write `ProptestConfig::with_cases`: it does
   not read the variable.
-- CI runs the property tests again with 1,000 cases for each test.
+- CI runs the property tests again with 1,000 cases for each test, with
+  the nextest profile `properties`, which has longer time limits.
 - A failing case is written to a file in `proptest-regressions/`, and each
   later run starts with the cases of that file. Commit the file, correct
   the cause, and add a test with a name for the case.
@@ -258,7 +259,9 @@ the map in `Main.qml`.
 - `full` adds the phase shots with `ROWPLAY_PHASE_SHOTS=1` and their
   close-ups with `ROWPLAY_PHASE_CLOSEUPS=1`. The phase shots include the
   standing start at 0 s and the finish glide 3 s after the last row of each
-  sport (`phase-<sport>-start`, `phase-<sport>-glide`, ADR 0034).
+  sport (`phase-<sport>-start`, `phase-<sport>-glide`, ADR 0034), and the
+  RowErg 30 s into the first rest of the interval demo (`phase-row-rest`,
+  ADR 0036).
 - `quick` and `captures` do the forbidden-pattern scan and the equipment,
   grip and venue checks on the content that they load.
 - The shadow check runs in `full` only. It uses a pair of grabs of each

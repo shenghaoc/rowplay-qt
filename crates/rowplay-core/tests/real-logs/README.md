@@ -1,7 +1,8 @@
 # Real Concept2 logs
 
-Four public Concept2 logs. The tests of `replay::travel` read the first
-three (`docs/rows-and-strokes.md`). The fourth is an interval workout.
+Four public Concept2 logs. The tests of `replay::travel` and
+`replay::scene` read them (`docs/rows-and-strokes.md`,
+`docs/rests-and-pauses.md`).
 
 They are not fixtures of rowplay-studio, thus they are not in
 `tests/fixtures/` (ADR 0020).

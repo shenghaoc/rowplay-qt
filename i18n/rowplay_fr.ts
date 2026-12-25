@@ -3471,6 +3471,12 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <oldsource>Race finished</oldsource>
         <translation>Course terminée</translation>
     </message>
+    <message id="replay.restCountdown">
+        <source></source>
+        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Repos {n} sur {count} : encore {time}</translation>
+    </message>
     <message id="replay.play">
         <source></source>
         <oldsource>Play</oldsource>

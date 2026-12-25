@@ -390,11 +390,12 @@ pub(crate) fn next_step(walk: &GateWalk, step: u32) -> Option<u32> {
 /// [`NO_STEP`] included.
 fn sequence_step(walk: &GateWalk, step: u32) -> Option<u32> {
     // The start and glide shots of the BikeErg and the RowErg (103 to 107)
-    // follow the phase shots, then the teardown (84).
+    // and the rest of an interval workout (108, 109) follow the phase shots,
+    // then the teardown (84).
     match step {
         83 if walk.phase_shots => return Some(103),
-        103..=106 => return Some(step + 1),
-        107 => return Some(84),
+        103..=108 => return Some(step + 1),
+        109 => return Some(84),
         _ => {}
     }
     if walk.profile == GateProfile::Full && step == 65 {
@@ -533,7 +534,7 @@ mod tests {
         assert_eq!(
             whole,
             with_steps(
-                &(&(&range(1, 84) | &range(103, 107)) | &range(110, 114)) | &range(200, 246)
+                &(&(&range(1, 84) | &range(103, 109)) | &range(110, 114)) | &range(200, 246)
             )
         );
         let split = &steps(GateProfile::Full, false) | &steps(GateProfile::Captures, true);
@@ -549,7 +550,7 @@ mod tests {
     /// step 65, which sets the tier (Medium) of each phase shot.
     #[test]
     fn the_captures_walk_is_start_up_the_replay_and_the_shots() {
-        let expected = &(&BTreeSet::from([1, 50, 52, 53]) | &range(65, 84)) | &range(103, 107);
+        let expected = &(&BTreeSet::from([1, 50, 52, 53]) | &range(65, 84)) | &range(103, 109);
         assert_eq!(steps(GateProfile::Captures, true), expected);
     }
 

@@ -1300,6 +1300,23 @@ Item {
                 Accessible.name: text
             }
 
+            // The rest countdown of an interval workout. In a rest the clock,
+            // the distance and the gap hold. `parts` are the rest, the count
+            // and the time left.
+            Label {
+                id: restLabel
+                Layout.fillWidth: true
+                readonly property var parts: Replay.restText.split("|")
+                visible: parts.length === 3
+                text: visible ? Tr.t("replay.restCountdown",
+                    { n: parts[0], count: parts[1], time: parts[2] }) : ""
+                font: Theme.tabularBody
+                color: Theme.textPrimary
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                Accessible.name: text
+            }
+
             // The race verdict. The words give the result, and the colour only
             // repeats it. The rival is always a past session, named by its date
             // and distance.
@@ -1334,9 +1351,9 @@ Item {
 
     // HUD auto-hide: during playback, the HUD and the pointer hide after 3 s
     // without pointer movement. The HUD does not hide while keyboard focus is
-    // in it. From the finish of the workout it comes back and stays: the
-    // playback goes on in the finish glide, and the HUD holds the final
-    // figures and the verdict there (ADR 0034).
+    // in it, or in a rest. From the finish of the workout it comes back and
+    // stays: the playback goes on in the finish glide, and the HUD holds the
+    // final figures and the verdict there (ADR 0034).
     property bool hudShown: true
     readonly property bool hudHasFocus: {
         var item = replayRoot.Window.activeFocusItem
@@ -1348,9 +1365,10 @@ Item {
         }
         return false
     }
-    // Each change of this state wakes the HUD.
+    // Each change of this state wakes the HUD. It shows through a rest, with
+    // its countdown.
     readonly property bool hudMayHide: visible && Replay.playing && !Replay.finished
-                                       && !hudHasFocus
+                                       && !hudHasFocus && Replay.restText.length === 0
 
     // `Timer.restart()` starts a stopped timer independently of a `running`
     // binding, thus only this function controls the countdown.
