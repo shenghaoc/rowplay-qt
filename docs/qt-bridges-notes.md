@@ -160,13 +160,24 @@ defect, thus CI also runs the quick gate walk on a release build.
   event loop. `invoke_mut` borrows the object mutably and qtbridge aborts if
   the object is already borrowed. qtbridge drops the closure silently if the
   object does not exist.
-- Workaround: the worker sends events through `mpsc`, then calls
-  `handle.invoke_mut(Backend::pump_events)`. `pumpEvents` is also a slot,
-  and a 50 ms QML `Timer` calls it while a worker runs.
+- Pattern: the worker posts each event as one closure,
+  `handle.invoke_mut(move |backend| backend.apply_event(&run, event))`. All
+  closures go to the application object as queued calls, thus they run in the
+  order of the posts. A timer as a fallback is not necessary: a post fails
+  only without an application or without the object, and then no timer runs.
+- Stale events: a closure that is in the queue cannot be removed. Thus it
+  holds an `Arc` that identifies its run, and the backend ignores it if that
+  run is not the current run.
+- Panics: a worker that panics posts nothing, and qtbridge does not report
+  it. `catch_panic` in `crates/rowplay-app/src/backend/mod.rs` catches the
+  panic, thus the worker always posts its last event.
 - Constraint: do not run a nested event loop (`processEvents`, `exec`,
-  `QEventLoop`) in a slot.
-- Code: `poke` in `crates/rowplay-app/src/backend/sync.rs`,
-  `crates/rowplay-app/src/backend/live.rs`, `qml/RowPlay/Main.qml`.
+  `QEventLoop`) in a slot, or in a QML handler of a signal that the closure
+  emits.
+- Constraint: an object without a QObject gives a handle that discards each
+  closure. Thus the unit tests call the function that applies an event
+  directly.
+- Code: `crates/rowplay-app/src/backend/sync.rs`, `live.rs`, `settings.rs`.
 
 ### A QML load failure does not stop the process
 
