@@ -164,7 +164,6 @@ Module {
         }
         Method { name: "refresh" }
         Method { name: "tick" }
-        Method { name: "pumpEvents" }
         Method { name: "resetForSignOut" }
     }
     Component {
