@@ -44,18 +44,16 @@ token is not necessary.
 
 - The Rust toolchain that `rust-toolchain.toml` pins. rustup installs it
   with `rustfmt` and `clippy`.
-- For the application: Qt 6.12 with the Quick 3D, Shader Tools, Quick
-  Timeline and Graphs modules, a C++ toolchain, and `qmake` on `PATH` (or
-  `QMAKE` set).
+- Qt 6.12 with the Quick 3D, Shader Tools, Quick Timeline and Graphs
+  modules, a C++ toolchain, and `qmake` on `PATH` (or `QMAKE` set).
 
-`build.rs` finds the Qt tools through `qmake`. The crates that do not use
-Qt build without Qt.
+`build.rs` finds the Qt tools through `qmake`.
 
 ## Build and run
 
 ```bash
-cargo test                          # core + platform + fixtures, no Qt needed
-cargo build -p rowplay-app          # needs Qt
+cargo build                         # all crates
+cargo test                          # all tests
 cargo run -p rowplay-app            # the app
 ```
 

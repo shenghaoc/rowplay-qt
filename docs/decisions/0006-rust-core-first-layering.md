@@ -29,6 +29,5 @@ below it in this table.
 
 ## Consequences
 
-- `cargo build` and `cargo test` at the workspace root use the crates
-  without Qt (`default-members`). `--workspace` and `-p rowplay-app` must
-  have Qt.
+- `cargo build` and `cargo test` at the workspace root use all crates, and
+  they must have Qt.
