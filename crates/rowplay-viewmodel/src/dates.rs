@@ -1,49 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Locale date display for the six supported languages.
-//!
-//! The patterns and month tables follow `Intl.DateTimeFormat` on Node. The
-//! tests compare with golden outputs of `Intl`.
+//! The dates and the times of day of the logbook as text. [`Locale`] gives
+//! their form, and this module gives their time zone.
 //!
 //! ISO instants use the home time zone of the caller, or UTC. Logbook strings
 //! and day keys use fixed UTC.
 
-use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Timelike, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use rowplay_core::datetime::{day_key_epoch_millis, parse_instant_millis, parse_logbook_date_time};
+use rowplay_core::formatting::Locale;
 
-use crate::settings::Language;
-
-/// Returns the short locale date of a logbook string, an ISO instant or a day
-/// key. Returns the input if it does not parse.
+/// Returns the date of a logbook string, an ISO instant or a day key.
+/// Returns the input if it does not parse.
 #[must_use]
-pub fn fmt_date(value: &str, language: Language, home_timezone: Option<&str>) -> String {
-    let Some(date) = display_date(value, home_timezone) else {
-        return value.to_owned();
-    };
-    fmt_short_date(date.year(), date.month(), date.day(), language)
+pub fn fmt_date(value: &str, locale: &dyn Locale, home_timezone: Option<&str>) -> String {
+    display_date(value, home_timezone).map_or_else(|| value.to_owned(), |date| locale.date(date))
 }
 
-/// Returns the locale time of day for epoch milliseconds. An unknown IANA
+/// Returns the time of day for epoch milliseconds. An unknown IANA
 /// `timezone` gives UTC.
 #[must_use]
 pub fn fmt_time_from_epoch_millis(
     epoch_ms: f64,
-    language: Language,
+    locale: &dyn Locale,
     timezone: Option<&str>,
 ) -> String {
-    let Some(dt) = in_timezone(epoch_ms, timezone) else {
-        return "--".to_owned();
-    };
-    clock_text(language, dt.hour(), dt.minute(), dt.second(), true)
+    in_timezone(epoch_ms, timezone).map_or_else(|| "--".to_owned(), |dt| locale.time(dt.time()))
 }
 
-/// Returns the wall-clock `HH:MM` of a logbook timestamp, without a zone
+/// Returns the wall-clock time of a logbook timestamp, without a zone
 /// conversion. Returns an empty string for an input without a time.
 #[must_use]
-pub(crate) fn fmt_time_of_day(value: &str) -> String {
-    match parse_logbook_date_time(value) {
-        Some(parts) => format!("{:02}:{:02}", parts.hour, parts.minute),
-        None => String::new(),
-    }
+pub(crate) fn fmt_time_of_day(value: &str, locale: &dyn Locale) -> String {
+    parse_logbook_date_time(value)
+        .and_then(rowplay_core::datetime::LogbookDateTime::to_naive)
+        .map_or_else(String::new, |wall| locale.time(wall.time()))
 }
 
 fn display_date(value: &str, home_timezone: Option<&str>) -> Option<NaiveDate> {
@@ -77,208 +67,53 @@ fn in_timezone(epoch_ms: f64, timezone: Option<&str>) -> Option<NaiveDateTime> {
     }
 }
 
-/// Returns the short locale date from parsed parts.
-#[must_use]
-pub(crate) fn fmt_short_date(year: i32, month: u32, day: u32, language: Language) -> String {
-    fmt_short_date_patterns(year, month, day, language)
-}
-
-fn fmt_short_date_patterns(year: i32, month: u32, day: u32, language: Language) -> String {
-    let idx = month_index(month);
-    match language {
-        Language::En => format!("{} {}, {}", EN_MONTHS[idx], day, year),
-        Language::De => format!("{}. {} {}", day, DE_MONTHS_IN_DATE[idx], year),
-        Language::Es => format!("{} {} {}", day, ES_MONTHS[idx], year),
-        Language::Fr => format!("{} {} {}", day, FR_MONTHS[idx], year),
-        Language::Zh | Language::Ja => format!("{year}年{month}月{day}日"),
-    }
-}
-
-/// `pad_hour` selects the 2-digit hour, not the numeric hour.
-fn clock_text(language: Language, hour24: u32, minute: u32, second: u32, pad_hour: bool) -> String {
-    if language == Language::En {
-        let suffix = if hour24 < 12 { "AM" } else { "PM" };
-        let hour12 = match hour24 % 12 {
-            0 => 12,
-            h => h,
-        };
-        if pad_hour {
-            format!("{hour12:02}:{minute:02}:{second:02} {suffix}")
-        } else {
-            format!("{hour12}:{minute:02}:{second:02} {suffix}")
-        }
-    } else if pad_hour {
-        format!("{hour24:02}:{minute:02}:{second:02}")
-    } else {
-        format!("{hour24}:{minute:02}:{second:02}")
-    }
-}
-
-fn month_index(month: u32) -> usize {
-    month.saturating_sub(1).min(11) as usize
-}
-
-const EN_MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-const DE_MONTHS_IN_DATE: [&str; 12] = [
-    "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez.",
-];
-const ES_MONTHS: [&str; 12] = [
-    "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic",
-];
-const FR_MONTHS: [&str; 12] = [
-    "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
-    "déc.",
-];
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rowplay_core::formatting::CLocale;
 
     #[test]
-    fn fmt_date_matches_intl_goldens() {
-        let en = [
-            "Jan 1, 2026",
-            "Feb 1, 2026",
-            "Mar 1, 2026",
-            "Apr 1, 2026",
-            "May 1, 2026",
-            "Jun 1, 2026",
-            "Jul 1, 2026",
-            "Aug 1, 2026",
-            "Sep 1, 2026",
-            "Oct 1, 2026",
-            "Nov 1, 2026",
-            "Dec 1, 2026",
-        ];
-        let de = [
-            "1. Jan. 2026",
-            "1. Feb. 2026",
-            "1. März 2026",
-            "1. Apr. 2026",
-            "1. Mai 2026",
-            "1. Juni 2026",
-            "1. Juli 2026",
-            "1. Aug. 2026",
-            "1. Sept. 2026",
-            "1. Okt. 2026",
-            "1. Nov. 2026",
-            "1. Dez. 2026",
-        ];
-        let es = [
-            "1 ene 2026",
-            "1 feb 2026",
-            "1 mar 2026",
-            "1 abr 2026",
-            "1 may 2026",
-            "1 jun 2026",
-            "1 jul 2026",
-            "1 ago 2026",
-            "1 sept 2026",
-            "1 oct 2026",
-            "1 nov 2026",
-            "1 dic 2026",
-        ];
-        let fr = [
-            "1 janv. 2026",
-            "1 févr. 2026",
-            "1 mars 2026",
-            "1 avr. 2026",
-            "1 mai 2026",
-            "1 juin 2026",
-            "1 juil. 2026",
-            "1 août 2026",
-            "1 sept. 2026",
-            "1 oct. 2026",
-            "1 nov. 2026",
-            "1 déc. 2026",
-        ];
-        let cjk = [
-            "2026年1月1日",
-            "2026年2月1日",
-            "2026年3月1日",
-            "2026年4月1日",
-            "2026年5月1日",
-            "2026年6月1日",
-            "2026年7月1日",
-            "2026年8月1日",
-            "2026年9月1日",
-            "2026年10月1日",
-            "2026年11月1日",
-            "2026年12月1日",
-        ];
-        for month in 1..=12 {
-            let key = format!("2026-{month:02}-01");
-            let i = (month - 1) as usize;
-            assert_eq!(fmt_date(&key, Language::En, None), en[i], "en {key}");
-            assert_eq!(fmt_date(&key, Language::De, None), de[i], "de {key}");
-            assert_eq!(fmt_date(&key, Language::Es, None), es[i], "es {key}");
-            assert_eq!(fmt_date(&key, Language::Fr, None), fr[i], "fr {key}");
-            assert_eq!(fmt_date(&key, Language::Ja, None), cjk[i], "ja {key}");
-            assert_eq!(fmt_date(&key, Language::Zh, None), cjk[i], "zh {key}");
-        }
-    }
-
-    #[test]
-    fn fmt_date_handles_logbook_strings() {
-        let value = "2026-03-05 06:07:08";
-        assert_eq!(fmt_date(value, Language::En, None), "Mar 5, 2026");
-        assert_eq!(fmt_date(value, Language::De, None), "5. März 2026");
-        assert_eq!(fmt_date(value, Language::Zh, None), "2026年3月5日");
-        assert_eq!(fmt_date(value, Language::Ja, None), "2026年3月5日");
-        assert_eq!(fmt_date(value, Language::Es, None), "5 mar 2026");
-        assert_eq!(fmt_date(value, Language::Fr, None), "5 mars 2026");
+    fn a_day_key_and_a_logbook_string_keep_their_date() {
+        assert_eq!(fmt_date("2026-01-01", &CLocale, None), "2026-01-01");
+        assert_eq!(
+            fmt_date("2026-03-05 06:07:08", &CLocale, None),
+            "2026-03-05"
+        );
+        assert_eq!(
+            fmt_date("2026-03-05 23:59:59", &CLocale, Some("Asia/Tokyo")),
+            "2026-03-05"
+        );
     }
 
     #[test]
     fn fmt_date_falls_back_to_the_input() {
-        assert_eq!(fmt_date("not a date", Language::En, None), "not a date");
+        assert_eq!(fmt_date("not a date", &CLocale, None), "not a date");
     }
 
     #[test]
-    fn fmt_time_from_epoch_millis_matches_intl_goldens() {
+    fn a_time_from_epoch_millis_is_in_the_time_zone() {
         let ms = 1_741_154_820_000.0; // 2025-03-05T06:07:00Z
-        assert_eq!(
-            fmt_time_from_epoch_millis(ms, Language::En, Some("UTC")),
-            "06:07:00 AM"
-        );
-        for language in [
-            Language::Zh,
-            Language::De,
-            Language::Es,
-            Language::Fr,
-            Language::Ja,
-        ] {
-            assert_eq!(
-                fmt_time_from_epoch_millis(ms, language, Some("UTC")),
-                "06:07:00"
-            );
-        }
-        assert_eq!(
-            fmt_time_from_epoch_millis(ms, Language::Ja, Some("Asia/Tokyo")),
-            "15:07:00"
-        );
+        let time = |timezone| fmt_time_from_epoch_millis(ms, &CLocale, timezone);
+        assert_eq!(time(None), "06:07");
+        assert_eq!(time(Some("UTC")), "06:07");
+        assert_eq!(time(Some("Asia/Tokyo")), "15:07");
+        assert_eq!(fmt_time_from_epoch_millis(1e30, &CLocale, None), "--");
     }
 
     #[test]
     fn fmt_time_of_day_reads_the_monitor_clock() {
-        assert_eq!(fmt_time_of_day("2026-03-05 06:07:08"), "06:07");
-        assert_eq!(fmt_time_of_day("2026-03-05 23:59:59"), "23:59");
-        assert_eq!(fmt_time_of_day("2026-03-05"), "");
-        assert_eq!(fmt_time_of_day("garbage"), "");
+        let time = |value| fmt_time_of_day(value, &CLocale);
+        assert_eq!(time("2026-03-05 06:07:08"), "06:07");
+        assert_eq!(time("2026-03-05 23:59:59"), "23:59");
+        assert_eq!(time("2026-03-05"), "");
+        assert_eq!(time("garbage"), "");
     }
 
     #[test]
     fn fmt_date_uses_the_home_timezone_for_instants() {
-        let instant = "2026-03-05T23:30:00.000Z";
-        assert_eq!(fmt_date(instant, Language::En, None), "Mar 5, 2026");
-        assert_eq!(
-            fmt_date(instant, Language::En, Some("Asia/Tokyo")),
-            "Mar 6, 2026"
-        );
-        assert_eq!(
-            fmt_date(instant, Language::En, Some("Not/AZone")),
-            "Mar 5, 2026"
-        );
+        let date = |timezone| fmt_date("2026-03-05T23:30:00.000Z", &CLocale, timezone);
+        assert_eq!(date(None), "2026-03-05");
+        assert_eq!(date(Some("Asia/Tokyo")), "2026-03-06");
+        assert_eq!(date(Some("Not/AZone")), "2026-03-05");
     }
 }

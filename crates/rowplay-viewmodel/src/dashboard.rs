@@ -7,13 +7,12 @@ use rowplay_core::analytics::{
     DashboardPersonalBest, DashboardSummary, dashboard_personal_bests, distance_band,
     recent_pace_workouts,
 };
-use rowplay_core::formatting::{fmt_distance, fmt_distance_in, fmt_pace, fmt_time};
+use rowplay_core::formatting::{Locale, fmt_distance, fmt_distance_in, fmt_pace, fmt_time};
 use rowplay_core::models::{DistanceUnit, Sport, Workout};
 use rowplay_core::workout_query::pb_workout_ids;
 
 use crate::dates::fmt_date;
 use crate::role::ColorRole;
-use crate::settings::Language;
 
 /// Metres per mile.
 pub const METRES_PER_MILE: f64 = 1_609.344;
@@ -33,7 +32,11 @@ pub struct MetricTile {
 
 /// Returns the tile row: sessions, total distance, total time, average pace.
 #[must_use]
-pub fn tiles(summary: &DashboardSummary, unit: DistanceUnit) -> Vec<MetricTile> {
+pub fn tiles(
+    summary: &DashboardSummary,
+    unit: DistanceUnit,
+    locale: &dyn Locale,
+) -> Vec<MetricTile> {
     vec![
         MetricTile {
             label_id: "dashboard.sessions",
@@ -43,21 +46,21 @@ pub fn tiles(summary: &DashboardSummary, unit: DistanceUnit) -> Vec<MetricTile> 
         },
         MetricTile {
             label_id: "dashboard.totalDistance",
-            value_text: fmt_distance_in(summary.total_distance, unit),
+            value_text: fmt_distance_in(summary.total_distance, unit, locale),
             role: ColorRole::Distance,
-            accessible_value: fmt_distance(summary.total_distance),
+            accessible_value: fmt_distance(summary.total_distance, locale),
         },
         MetricTile {
             label_id: "dashboard.totalTime",
-            value_text: fmt_time(summary.total_time, false),
+            value_text: fmt_time(summary.total_time, false, locale),
             role: ColorRole::Duration,
-            accessible_value: fmt_time(summary.total_time, false),
+            accessible_value: fmt_time(summary.total_time, false, locale),
         },
         MetricTile {
             label_id: "dashboard.avgPace",
-            value_text: fmt_pace(summary.average_pace),
+            value_text: fmt_pace(summary.average_pace, locale),
             role: ColorRole::Pace,
-            accessible_value: fmt_pace(summary.average_pace),
+            accessible_value: fmt_pace(summary.average_pace, locale),
         },
     ]
 }
@@ -87,7 +90,7 @@ pub fn pb_cards(
     workouts: &[Workout],
     sport_filter: Option<Sport>,
     unit: DistanceUnit,
-    language: Language,
+    locale: &dyn Locale,
     home_timezone: Option<&str>,
 ) -> Vec<PbCard> {
     let _ = unit; // The band label shows the PB distance, not the unit.
@@ -100,9 +103,9 @@ pub fn pb_cards(
             label: distance_band(pb.distance).label,
             sport_name: pb.sport.display_name(),
             sport_key: crate::library::sport_key(pb.sport),
-            time_text: fmt_time(pb.time, true),
-            pace_text: fmt_pace(pb.pace),
-            date_text: fmt_date(&pb.date, language, home_timezone),
+            time_text: fmt_time(pb.time, true, locale),
+            pace_text: fmt_pace(pb.pace, locale),
+            date_text: fmt_date(&pb.date, locale, home_timezone),
         })
         .collect()
 }
@@ -166,7 +169,7 @@ pub struct PacePoint {
 pub fn recent_pace_series(
     workouts: &[Workout],
     sport: Sport,
-    language: Language,
+    locale: &dyn Locale,
     home_timezone: Option<&str>,
 ) -> Vec<PacePoint> {
     recent_pace_workouts(workouts, sport, 10)
@@ -175,8 +178,8 @@ pub fn recent_pace_series(
         .map(|(index, workout)| PacePoint {
             x: index as f64,
             y: -workout.pace,
-            date_text: fmt_date(&workout.date, language, home_timezone),
-            pace_text: fmt_pace(workout.pace),
+            date_text: fmt_date(&workout.date, locale, home_timezone),
+            pace_text: fmt_pace(workout.pace, locale),
         })
         .collect()
 }
@@ -190,7 +193,11 @@ pub fn recent_pace_domain(workouts: &[Workout]) -> (f64, f64) {
 
 /// Returns `tick_count` tick labels with equal spacing for the pace axis.
 #[must_use]
-pub fn pace_axis_labels(domain: (f64, f64), tick_count: usize) -> Vec<(f64, String)> {
+pub fn pace_axis_labels(
+    domain: (f64, f64),
+    tick_count: usize,
+    locale: &dyn Locale,
+) -> Vec<(f64, String)> {
     let (low, high) = domain;
     if tick_count < 2 || !(low.is_finite() && high.is_finite()) || high <= low {
         return Vec::new();
@@ -198,7 +205,7 @@ pub fn pace_axis_labels(domain: (f64, f64), tick_count: usize) -> Vec<(f64, Stri
     (0..tick_count)
         .map(|i| {
             let value = low + (high - low) * (i as f64) / ((tick_count - 1) as f64);
-            (value, fmt_pace(-value))
+            (value, fmt_pace(-value, locale))
         })
         .collect()
 }
@@ -236,13 +243,15 @@ mod tests {
     use rowplay_core::demo::mock_workouts;
     use rowplay_core::models::Workout;
 
+    use rowplay_core::formatting::CLocale;
+
     use super::*;
 
     #[test]
     fn tiles_render_the_demo_summary() {
         let workouts = mock_workouts();
         let summary = dashboard_summary(&workouts);
-        let tiles = tiles(&summary, DistanceUnit::Metric);
+        let tiles = tiles(&summary, DistanceUnit::Metric, &CLocale);
         assert_eq!(tiles.len(), 4);
         assert_eq!(tiles[0].label_id, "dashboard.sessions");
         assert_eq!(tiles[0].value_text, "17");
@@ -257,7 +266,7 @@ mod tests {
     #[test]
     fn pb_cards_use_web_band_labels() {
         let workouts = mock_workouts();
-        let cards = pb_cards(&workouts, None, DistanceUnit::Metric, Language::En, None);
+        let cards = pb_cards(&workouts, None, DistanceUnit::Metric, &CLocale, None);
         assert!(!cards.is_empty());
         for card in &cards {
             assert!(
@@ -342,7 +351,7 @@ mod tests {
     #[test]
     fn pace_series_is_negated_and_chronological() {
         let workouts = mock_workouts();
-        let points = recent_pace_series(&workouts, Sport::Rower, Language::En, None);
+        let points = recent_pace_series(&workouts, Sport::Rower, &CLocale, None);
         assert!(!points.is_empty());
         assert!(points.len() <= 10);
         for (index, point) in points.iter().enumerate() {
@@ -355,13 +364,13 @@ mod tests {
 
     #[test]
     fn pace_axis_labels_format_through_core() {
-        let labels = pace_axis_labels((-133.0, -117.0), 4);
+        let labels = pace_axis_labels((-133.0, -117.0), 4, &CLocale);
         assert_eq!(labels.len(), 4);
         assert_eq!(labels[0].0, -133.0);
         assert_eq!(labels[3].0, -117.0);
-        assert_eq!(labels[0].1, fmt_pace(133.0));
-        assert!(pace_axis_labels((-133.0, -117.0), 1).is_empty());
-        assert!(pace_axis_labels((0.0, 0.0), 4).is_empty());
+        assert_eq!(labels[0].1, fmt_pace(133.0, &CLocale));
+        assert!(pace_axis_labels((-133.0, -117.0), 1, &CLocale).is_empty());
+        assert!(pace_axis_labels((0.0, 0.0), 4, &CLocale).is_empty());
     }
 
     #[test]

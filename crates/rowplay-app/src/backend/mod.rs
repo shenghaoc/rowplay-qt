@@ -42,6 +42,7 @@ use rowplay_platform::token_store::{
     TokenStoreError,
 };
 use rowplay_platform::workout_cache::{FallbackWorkoutCache, SqliteWorkoutCache, WorkoutCache};
+use rowplay_qtcore::QtLocale;
 use rowplay_viewmodel::settings::Language;
 
 static APP_STATE: OnceLock<AppState> = OnceLock::new();
@@ -250,6 +251,12 @@ impl AppState {
     #[must_use]
     pub(crate) fn language(&self) -> Language {
         Language::from_preference(self.prefs().language.as_deref())
+    }
+
+    /// Returns the notation of the UI language for numbers and dates.
+    #[must_use]
+    pub(crate) fn locale(&self) -> QtLocale {
+        QtLocale::new(self.language().into())
     }
 
     /// Returns the current library snapshot.

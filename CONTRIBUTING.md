@@ -557,7 +557,8 @@ A reviewer must also reject:
 
 - A weaker
   [privacy invariant](docs/architecture.md#privacy-and-security-invariants).
-- New C++, other than the test-only C++ of ADR 0001.
+- C++ for a Qt feature that already has a Rust interface, and C++ with logic
+  of the application (ADR 0001).
 - An asset that the application downloads at run time.
 
 ## Pull requests

@@ -11,6 +11,7 @@ use glam::{DQuat, DVec3};
 use qtbridge::QmlElement;
 use qtbridge::qobject;
 use rowplay_core::demo::DEFAULT_WORKOUT_ID;
+use rowplay_core::formatting::Locale;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::engine::ReplaySpeed;
 use rowplay_core::replay::motion::PerfGovernor;
@@ -282,10 +283,7 @@ impl Default for ReplayBackend {
             scene_names: assets::scene_names(),
             frame_layout: frame::layout_json(),
             equipment_layout,
-            speed_labels: SPEEDS
-                .iter()
-                .map(|speed| speed.label().to_owned())
-                .collect(),
+            speed_labels: speed_labels(),
             tier_settings: tier_settings_json(
                 quality_from_index(AppState::get().prefs().replay_quality),
                 Sport::Rower,
@@ -547,7 +545,11 @@ impl ReplayBackend {
     qproperty!("frameLayout", Member = frame_layout, Constant);
     // The fixed instance placements and leaf fits.
     qproperty!("equipmentLayout", Member = equipment_layout, Constant);
-    qproperty!("speedLabels", Member = speed_labels, Constant);
+    qproperty!(
+        "speedLabels",
+        Member = speed_labels,
+        Notify = playback_changed
+    );
     // "loading", "ready" or "error".
     qproperty!("loadState", Member = load_state, Notify = replay_changed);
     qproperty!("errorText", Member = error_text, Notify = replay_changed);
@@ -706,10 +708,18 @@ impl ReplayBackend {
     #[qsignal(qml_name = "ghostLabelsChanged")]
     fn ghost_labels_changed(&mut self);
 
-    /// Formats the ghost labels again after a change of language or time zone.
+    /// Formats the text of the frame, the speeds and the ghost labels again
+    /// after a change of language or time zone. A paused replay makes no new frame.
     #[qslot]
     fn refresh_strings(&mut self) {
         self.format_ghost_labels();
+        self.speed_labels = speed_labels();
+        self.notify_playback();
+        self.verdict_text.clear();
+        self.dirty = true;
+        if self.advance(0.0) {
+            self.notify_frame();
+        }
     }
 
     #[qslot]
@@ -851,6 +861,7 @@ impl ReplayBackend {
             trace::mark("load.end", "loaded=0");
             return;
         }
+        self.speed_labels = speed_labels();
         self.dirty = true;
         self.advance(0.0);
         trace::mark("load.first-pass", "");
@@ -1164,7 +1175,7 @@ impl ReplayBackend {
             match details.iter().find(|d| d.id() == self.ghost_id) {
                 Some(detail) if self.ghost_id >= 0 => ghost_labels(
                     &detail.workout,
-                    state.language(),
+                    &state.locale(),
                     state.prefs().home_timezone.as_deref(),
                 ),
                 _ => (String::new(), String::new()),
@@ -1385,9 +1396,11 @@ impl ReplayBackend {
         // total is the logbook time; the clock has the rests in it.
         let work = player.state().work_time();
         let work_finish = player.state().work_finish();
+        let locale = AppState::get().locale();
         self.rest_text = rest_bundle(
             player.state().resting(),
             player.state().rests().rests().len(),
+            &locale,
         );
         let playing = player.state().playing();
         let mut stroke = player.stroke_pose();
@@ -1534,7 +1547,7 @@ impl ReplayBackend {
         );
 
         let unit = AppState::get().prefs().preferred_distance_unit;
-        self.hud_text = hud_bundle(&hud_strings(&sampled, work_finish, unit));
+        self.hud_text = hud_bundle(&hud_strings(&sampled, work_finish, unit, &locale));
 
         self.frame_seq += 1;
         let f = &mut self.frame;
@@ -1776,6 +1789,7 @@ impl ReplayBackend {
                 &sample_at(player_line, held),
                 &sample_at(ghost_line, held),
                 seconds,
+                &locale,
             );
 
             // "win|<seconds>|<metres>", "lose|<seconds>|<metres>" or "tie". QML
@@ -1790,14 +1804,14 @@ impl ReplayBackend {
                     let result =
                         race_result(race.player().state().line(), ghost.state().line(), &workout);
                     if let Some(result) = result {
-                        let seconds = result.time_margin.unwrap_or(0.0);
+                        let seconds = locale.number(result.time_margin.unwrap_or(0.0), 1);
                         let metres = result.distance_margin.unwrap_or(0.0);
                         self.verdict_text = match result.outcome {
                             RaceOutcome::PlayerWon => {
-                                format!("win|{seconds:.1}|{metres:.0}")
+                                format!("win|{seconds}|{metres:.0}")
                             }
                             RaceOutcome::RivalWon => {
-                                format!("lose|{seconds:.1}|{metres:.0}")
+                                format!("lose|{seconds}|{metres:.0}")
                             }
                             RaceOutcome::Tie => "tie".to_owned(),
                         };
@@ -1848,17 +1862,23 @@ impl QmlElement for ReplayBackend {
     const IS_SINGLETON: bool = true;
 }
 
+/// The labels of [`SPEEDS`], in the language of the UI.
+fn speed_labels() -> Vec<String> {
+    let locale = AppState::get().locale();
+    SPEEDS.iter().map(|speed| speed.label(&locale)).collect()
+}
+
 /// Returns `{date}` and `{distance}` of the race verdict for a rival. The
 /// distance uses no unit preference (`X.XX km` from 1 km, metres below),
 /// because the verdict gives its margin in metres.
 fn ghost_labels(
     workout: &rowplay_core::models::Workout,
-    language: rowplay_viewmodel::settings::Language,
+    locale: &dyn Locale,
     home_timezone: Option<&str>,
 ) -> (String, String) {
     (
-        rowplay_viewmodel::dates::fmt_date(&workout.date, language, home_timezone),
-        rowplay_core::formatting::fmt_distance(workout.distance),
+        rowplay_viewmodel::dates::fmt_date(&workout.date, locale, home_timezone),
+        rowplay_core::formatting::fmt_distance(workout.distance, locale),
     )
 }
 
@@ -2439,7 +2459,7 @@ mod tests {
             );
             let (player, ghost) = (player_state.current_frame(), ghost_state.current_frame());
             (
-                race_gap_bundle(&player, &ghost, seconds),
+                race_gap_bundle(&player, &ghost, seconds, &AppState::get().locale()),
                 player.d,
                 ghost.d,
                 seconds,
@@ -2554,7 +2574,7 @@ mod tests {
             .expect("demo 1005")
             .workout
             .time;
-        let logbook = rowplay_core::formatting::fmt_time(logbook, false);
+        let logbook = rowplay_core::formatting::fmt_time(logbook, false, &AppState::get().locale());
         assert_eq!(total, Some(logbook), "the HUD total");
     }
 
@@ -2592,7 +2612,7 @@ mod tests {
             };
             assert_eq!(
                 replay.gap_text,
-                race_gap_bundle(&pair.0, &pair.1, seconds),
+                race_gap_bundle(&pair.0, &pair.1, seconds, &AppState::get().locale()),
                 "the gap does not come from the pair as sampled"
             );
         }
@@ -2855,7 +2875,8 @@ mod tests {
     #[test]
     fn ghost_labels_format_like_the_web() {
         use rowplay_core::models::Workout;
-        use rowplay_viewmodel::settings::Language;
+        use rowplay_qtcore::QtLocale;
+        let english = QtLocale::new("en");
         let workout = |distance: f64| Workout {
             distance,
             ..rowplay_core::demo::demo_details()[1].workout.clone()
@@ -2867,16 +2888,16 @@ mod tests {
             (999.4, "999 m"),
             (500.0, "500 m"),
         ] {
-            let (_, text) = ghost_labels(&workout(distance), Language::En, None);
+            let (_, text) = ghost_labels(&workout(distance), &english, None);
             assert_eq!(text, expected, "{distance} m");
         }
         let detail_1002 = &rowplay_core::demo::demo_details()[1];
         assert_eq!(detail_1002.id(), 1002, "demo order changed");
-        let (date_en, _) = ghost_labels(&detail_1002.workout, Language::En, None);
-        let (date_de, _) = ghost_labels(&detail_1002.workout, Language::De, None);
+        let (date_en, _) = ghost_labels(&detail_1002.workout, &english, None);
+        let (date_de, _) = ghost_labels(&detail_1002.workout, &QtLocale::new("de"), None);
         assert_eq!(date_en, "May 24, 2026");
         assert_eq!(date_de, "24. Mai 2026");
         // The signature has no unit parameter.
-        let _: fn(&Workout, Language, Option<&str>) -> (String, String) = ghost_labels;
+        let _: fn(&Workout, &dyn Locale, Option<&str>) -> (String, String) = ghost_labels;
     }
 }

@@ -4,12 +4,13 @@
 //!
 //! The unit suffixes (W, Cal, bpm, spm, rpm) have no translation.
 
-use rowplay_core::formatting::{fmt_distance_in, fmt_pace, fmt_time, pace_to_watts_for_sport};
+use rowplay_core::formatting::{
+    Locale, fmt_distance_in, fmt_pace, fmt_time, pace_to_watts_for_sport,
+};
 use rowplay_core::models::{DistanceUnit, Split, Sport, WorkoutDetail};
 
 use crate::dates::{fmt_date, fmt_time_of_day};
 use crate::role::ColorRole;
-use crate::settings::Language;
 
 /// The header of the detail view.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,7 +21,7 @@ pub struct DetailHeader {
     pub sport_name: &'static str,
     /// Locale short date.
     pub date_text: String,
-    /// Monitor-local `HH:MM`.
+    /// Monitor-local time of day.
     pub time_text: String,
     /// Concept2 `source` when present.
     pub source_text: String,
@@ -98,7 +99,7 @@ pub fn power_text(sport: Sport, pace: f64) -> String {
 #[must_use]
 pub fn header(
     detail: &WorkoutDetail,
-    language: Language,
+    locale: &dyn Locale,
     home_timezone: Option<&str>,
 ) -> DetailHeader {
     let workout = &detail.workout;
@@ -106,8 +107,8 @@ pub fn header(
         .workout_type
         .clone()
         .unwrap_or_else(|| workout.sport.display_name().to_owned());
-    let date_text = fmt_date(&workout.date, language, home_timezone);
-    let time_text = fmt_time_of_day(&workout.date);
+    let date_text = fmt_date(&workout.date, locale, home_timezone);
+    let time_text = fmt_time_of_day(&workout.date, locale);
     let source_text = workout.source.clone().unwrap_or_default();
 
     let mut parts = vec![date_text.clone(), time_text.clone()];
@@ -130,31 +131,35 @@ pub fn header(
 /// Returns the metric strip: distance, time, pace, cadence and power, then
 /// the optional calories and heart rate.
 #[must_use]
-pub fn metric_strip(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<StripMetric> {
+pub fn metric_strip(
+    detail: &WorkoutDetail,
+    unit: DistanceUnit,
+    locale: &dyn Locale,
+) -> Vec<StripMetric> {
     let workout = &detail.workout;
     let sport = workout.sport;
     let mut strip = vec![
         StripMetric {
             label_id: "dashboard.distance",
-            value_text: fmt_distance_in(workout.distance, unit),
+            value_text: fmt_distance_in(workout.distance, unit, locale),
             role: ColorRole::Distance,
             accessible_label_id: None,
             accessible_value: None,
         },
         StripMetric {
             label_id: "dashboard.time",
-            value_text: fmt_time(workout.time, true),
+            value_text: fmt_time(workout.time, true, locale),
             role: ColorRole::Neutral,
             accessible_label_id: None,
             accessible_value: None,
         },
         StripMetric {
             label_id: "replay.pacePer500m",
-            value_text: fmt_time(workout.pace, true),
+            value_text: fmt_time(workout.pace, true, locale),
             role: ColorRole::Pace,
             // The screen reader reads "Average Pace: 1:58", without tenths.
             accessible_label_id: Some("dashboard.avgPace"),
-            accessible_value: Some(fmt_pace(workout.pace)),
+            accessible_value: Some(fmt_pace(workout.pace, locale)),
         },
         StripMetric {
             label_id: "dashboard.avgRate",
@@ -202,16 +207,20 @@ pub fn metric_strip(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<StripMetr
 
 /// Returns the rows of splits or intervals in log order.
 #[must_use]
-pub fn split_rows(detail: &WorkoutDetail, unit: DistanceUnit) -> Vec<SplitRow> {
+pub fn split_rows(
+    detail: &WorkoutDetail,
+    unit: DistanceUnit,
+    locale: &dyn Locale,
+) -> Vec<SplitRow> {
     let sport = detail.workout.sport;
     detail
         .splits
         .iter()
-        .map(|split| split_row(split, sport, unit))
+        .map(|split| split_row(split, sport, unit, locale))
         .collect()
 }
 
-fn split_row(split: &Split, sport: Sport, unit: DistanceUnit) -> SplitRow {
+fn split_row(split: &Split, sport: Sport, unit: DistanceUnit, locale: &dyn Locale) -> SplitRow {
     // The scalar `hr` is the fallback for `heart_rate.average`.
     let hr = split
         .heart_rate
@@ -225,12 +234,12 @@ fn split_row(split: &Split, sport: Sport, unit: DistanceUnit) -> SplitRow {
         distance_text: if is_rest {
             REST_PLACEHOLDER.to_owned()
         } else {
-            fmt_distance_in(split.distance, unit)
+            fmt_distance_in(split.distance, unit, locale)
         },
-        time_text: fmt_time(split.time, true),
+        time_text: fmt_time(split.time, true, locale),
         // `pace > 0` is false for NaN.
         pace_text: if !is_rest && split.pace > 0.0 {
-            fmt_pace(split.pace)
+            fmt_pace(split.pace, locale)
         } else {
             REST_PLACEHOLDER.to_owned()
         },
@@ -277,7 +286,7 @@ pub const fn split_column_ids() -> [&'static str; 7] {
 
 /// Returns the targets read-out, or no rows without targets.
 #[must_use]
-pub fn target_rows(detail: &WorkoutDetail) -> Vec<TargetRow> {
+pub fn target_rows(detail: &WorkoutDetail, locale: &dyn Locale) -> Vec<TargetRow> {
     let Some(targets) = &detail.workout.targets else {
         return Vec::new();
     };
@@ -289,7 +298,7 @@ pub fn target_rows(detail: &WorkoutDetail) -> Vec<TargetRow> {
     {
         rows.push(TargetRow {
             label_id: "replay.mTargetPace",
-            value_text: fmt_pace(pace),
+            value_text: fmt_pace(pace, locale),
         });
     }
     if let Some(watts) = targets.watts
@@ -335,6 +344,8 @@ pub fn target_rows(detail: &WorkoutDetail) -> Vec<TargetRow> {
 mod tests {
     use rowplay_core::demo::{demo_details, mock_workout_detail};
 
+    use rowplay_core::formatting::CLocale;
+
     use super::*;
 
     fn demo_2000m() -> WorkoutDetail {
@@ -362,7 +373,7 @@ mod tests {
     #[test]
     fn header_renders_the_demo_piece() {
         let detail = demo_2000m();
-        let header = header(&detail, Language::En, None);
+        let header = header(&detail, &CLocale, None);
         assert!(!header.title.is_empty());
         assert_eq!(header.sport_name, "RowErg");
         assert!(!header.date_text.is_empty());
@@ -374,7 +385,7 @@ mod tests {
     fn an_interval_header_leaves_its_tag_to_the_translated_ui() {
         let mut detail = demo_2000m();
         detail.workout.is_interval = true;
-        let header = header(&detail, Language::De, None);
+        let header = header(&detail, &CLocale, None);
         assert!(header.is_interval);
         assert!(
             !header.accessible_text.to_lowercase().contains("interval"),
@@ -387,14 +398,14 @@ mod tests {
     #[test]
     fn metric_strip_carries_roles_and_optional_entries() {
         let detail = demo_2000m();
-        let strip = metric_strip(&detail, DistanceUnit::Metric);
+        let strip = metric_strip(&detail, DistanceUnit::Metric, &CLocale);
         assert!(strip.len() >= 5);
         assert_eq!(strip[0].label_id, "dashboard.distance");
         assert_eq!(strip[0].role, ColorRole::Distance);
         assert_eq!(strip[2].label_id, "replay.pacePer500m");
         assert_eq!(
             strip[2].accessible_value.as_deref(),
-            Some(fmt_pace(detail.workout.pace).as_str())
+            Some(fmt_pace(detail.workout.pace, &CLocale).as_str())
         );
         assert!(strip[4].value_text.ends_with('W') || strip[4].value_text == "-");
 
@@ -402,7 +413,7 @@ mod tests {
             .into_iter()
             .find(|d| d.workout.heart_rate_avg.is_some() && d.workout.calories_total.is_some())
             .expect("demo piece with HR and calories");
-        let extras_strip = metric_strip(&with_extras, DistanceUnit::Metric);
+        let extras_strip = metric_strip(&with_extras, DistanceUnit::Metric, &CLocale);
         assert!(
             extras_strip
                 .iter()
@@ -419,7 +430,7 @@ mod tests {
     #[test]
     fn split_rows_render_every_demo_split() {
         let detail = demo_2000m();
-        let rows = split_rows(&detail, DistanceUnit::Metric);
+        let rows = split_rows(&detail, DistanceUnit::Metric, &CLocale);
         assert_eq!(rows.len(), detail.splits.len());
         for row in &rows {
             assert!(row.time_text.contains(':'));
@@ -437,7 +448,7 @@ mod tests {
             .into_iter()
             .find(|d| d.workout.is_interval)
             .expect("demo interval piece");
-        let rows = split_rows(&interval, DistanceUnit::Metric);
+        let rows = split_rows(&interval, DistanceUnit::Metric, &CLocale);
         assert!(!rows.is_empty());
         assert!(rows.iter().any(|r| r.is_rest));
     }
@@ -448,7 +459,7 @@ mod tests {
             .into_iter()
             .find(|d| d.workout.is_interval)
             .expect("demo interval piece");
-        let rows = split_rows(&interval, DistanceUnit::Metric);
+        let rows = split_rows(&interval, DistanceUnit::Metric, &CLocale);
         for (position, row) in rows.iter().enumerate() {
             assert_eq!(row.number_text, (row.index + 1).to_string());
             assert_eq!(row.index as usize, position);
@@ -470,7 +481,7 @@ mod tests {
             .into_iter()
             .find(|d| d.workout.targets.is_some())
             .expect("demo piece with targets");
-        let rows = target_rows(&with_targets);
+        let rows = target_rows(&with_targets, &CLocale);
         assert!(!rows.is_empty());
         for row in &rows {
             assert!(row.label_id.starts_with("replay.mTarget"));
@@ -480,6 +491,6 @@ mod tests {
             .into_iter()
             .find(|d| d.workout.targets.is_none())
             .expect("demo piece without targets");
-        assert!(target_rows(&without).is_empty());
+        assert!(target_rows(&without, &CLocale).is_empty());
     }
 }

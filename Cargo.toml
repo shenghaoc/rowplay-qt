@@ -5,6 +5,7 @@ members = [
     "crates/rowplay-core",
     "crates/rowplay-platform",
     "crates/rowplay-viewmodel",
+    "crates/rowplay-qtcore",
     "crates/rowplay-app",
     "crates/rowplay-fixtures",
     "crates/rowplay-quicktest",
@@ -23,6 +24,7 @@ authors = ["shenghaoc"]
 rowplay-core = { path = "crates/rowplay-core", version = "0.1.0" }
 rowplay-platform = { path = "crates/rowplay-platform", version = "0.1.0" }
 rowplay-viewmodel = { path = "crates/rowplay-viewmodel", version = "0.1.0" }
+rowplay-qtcore = { path = "crates/rowplay-qtcore", version = "0.1.0" }
 rowplay-fixtures = { path = "crates/rowplay-fixtures", version = "0.1.0" }
 rowplay-quicktest = { path = "crates/rowplay-quicktest" }
 serde = { version = "1.0", features = ["derive"] }
