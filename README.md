@@ -246,7 +246,6 @@ crates/rowplay-app/        the app (a library and its binary): qtbridge backend 
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
 crates/rowplay-quicktest/  Qt Quick Test and the qmltypes reader, for the tests of the app (development only)
 crates/rowplay-cc0/        the CC0 downloads and the material maps from them (development only)
-crates/xtask/              cargo xtask: hero-fit
 qml/                       QML modules and rowplay.qrc
 assets/                    vendored .glb files, textures and icons (ASSET_PROVENANCE.md)
 packaging/                 macOS Info.plist, Linux .desktop and AppStream, Windows Inno Setup script

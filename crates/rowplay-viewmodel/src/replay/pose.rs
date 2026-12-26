@@ -45,11 +45,11 @@ pub mod geometry {
     /// 2020, page 7). The centre of a shoe is the centre of its heel cup.
     pub(crate) const ROW_SHOE_CENTRES: f64 = 0.13;
     /// The distance of the sole landmark inboard of the heel centre (m),
-    /// with the foot in its shoe (`cargo xtask hero-fit`).
+    /// with the foot in its shoe (`just hero-fit`).
     pub(crate) const ROW_SOLE_INBOARD: f64 = 0.0065;
     /// The height of the sole landmark above the floor of the heel cups (m).
     /// With this value, the heel is on the floor of its cup at the finish
-    /// (`cargo xtask hero-fit`).
+    /// (`just hero-fit`).
     pub(crate) const ROW_FOOT_OVER_FLOOR: f64 = 0.1303;
     /// RowErg: the inboard distance from the pivot to the hand on the scull
     /// grip (m). This is the lever of a real rig, less the distance from
@@ -67,7 +67,7 @@ pub mod geometry {
     pub(crate) const ROW_PELVIS: [f64; 2] = [row::SEAT_TOP + ROW_PELVIS_OVER_SEAT, -0.14];
     /// The height of the hips bone above the top of the seat pad (m). With
     /// this value the athlete sits on the pad at each step
-    /// (`cargo xtask hero-fit`).
+    /// (`just hero-fit`).
     pub const ROW_PELVIS_OVER_SEAT: f64 = 0.108;
     /// SkiErg: the foot anchor of one side (lateral, y, z).
     pub(crate) const SKI_FOOT: DVec3 = DVec3::new(

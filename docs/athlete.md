@@ -166,7 +166,7 @@ marker. The pitch of each shoe is the pedal angle of Kautz et al. (1991)
 at the crank angle (`bike_equipment::shoe_pitch`), and the pedal has the
 same pitch.
 
-`cargo xtask hero-fit` measures the seat, the feet and the cockpit against
+`just hero-fit` measures the seat, the feet and the cockpit against
 the skinned athlete. [The hero fit](hero-fit.md) gives the rows.
 
 ### Tolerances
@@ -405,7 +405,7 @@ the search keeps the most relaxed: the pose with the largest smallest
 margin to the limits of the five ranges, each margin as a fraction of its
 range. The search runs at build time (`GripSurfaces::measure`), and the
 closure applies the stored pose. If a hand has no wrap, that measure
-returns a SkiErg error and the app build stops. `cargo xtask hero-fit`
+returns a SkiErg error and the app build stops. `just hero-fit`
 reads only the RowErg: it prints the error as a warning and continues
 (`GripSurfaces::measure_ski_thumb_wraps_apart`).
 

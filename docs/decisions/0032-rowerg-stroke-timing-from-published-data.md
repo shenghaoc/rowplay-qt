@@ -31,7 +31,7 @@ times of the legs, the trunk, the arms and the blade were authored also.
   drive) is the one value that this athlete on this boat does not have.
   The hands go down 8.5 cm to lift the blade, and before the finish they
   are at the trunk: with the published exit the hands go up to 7.7 cm into
-  the abdomen, and `cargo xtask hero-fit` counts 216 triangles of a hand
+  the abdomen, and `just hero-fit` counts 216 triangles of a hand
   through the body at the finish. A shorter draw removes them only at a
   finish angle of approximately 36°, which is three standard deviations
   under the published 43.5°. Thus the published finish angle stays, and

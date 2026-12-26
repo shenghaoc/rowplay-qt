@@ -1,6 +1,6 @@
 {
   "schema": "rowplay-qt.fixtures.manifest.v1",
-  "description": "Golden parity fixtures vendored from rowplay-studio. Regenerate with cargo xtask vendor-fixtures.",
+  "description": "Golden parity fixtures vendored from rowplay-studio. PROVENANCE.md gives the source commits.",
   "fixtures": [
     {
       "path": "Concept2/REDACTION.md",

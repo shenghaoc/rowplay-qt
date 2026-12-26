@@ -221,7 +221,7 @@ impl GripSurfaces {
     /// SkiErg thumb wrap apart from the surfaces. A SkiErg hand without a
     /// wrap keeps the ordinary thumb closure
     /// ([`MeasuredGrip::thumb_wrap`] is `None`). Thus a tool that reads
-    /// only another sport, such as `cargo xtask hero-fit`, does not stop on
+    /// only another sport, such as `just hero-fit`, does not stop on
     /// a SkiErg pose.
     ///
     /// # Errors
@@ -951,7 +951,7 @@ mod tests {
     /// A SkiErg thumb without a wrap is a SkiErg failure. The strict
     /// measure refuses it, as the app build does. The other measure returns
     /// it apart: the RowErg and BikeErg grips are the same, and the body
-    /// solver accepts the surfaces, as `cargo xtask hero-fit` needs.
+    /// solver accepts the surfaces, as `just hero-fit` needs.
     #[test]
     fn a_skierg_thumb_without_a_wrap_does_not_stop_the_other_sports() {
         use crate::replay::body::BodySolver;

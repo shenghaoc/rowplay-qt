@@ -10,7 +10,7 @@ This document gives the state of the application and the open work.
 | Sync and cache | The app syncs the Concept2 Logbook with the user's token into a SQLite cache. The OS keychain holds the token. Log out deletes the cache and the token. Demo mode needs no account. |
 | Replay, per sport | RowErg, SkiErg and BikeErg replay in 3D with a transport, a chase camera, a HUD and four quality tiers. A ghost of the same sport gives a race gap and a verdict. |
 | Venues and surroundings | The RowErg basin is an authored asset: terrain, plants, structures, course dressing, a cloud sky and water with a reflection. The SkiErg terrain, snowdrifts, conifer forest and structures are an authored asset on its vendored venue. The SkiErg has a sky with clouds and a sun, and a depth fog. The BikeErg velodrome is an authored asset: a 250 m track and its hall, with baked light. A reflection probe lights the athletes and the equipment from the hall. |
-| Athlete | Rust poses one modelled athlete. The SkiErg pull blends keyframed reference strokes. `cargo xtask hero-fit` holds the fit of the athlete in the boat. |
+| Athlete | Rust poses one modelled athlete. The SkiErg pull blends keyframed reference strokes. `just hero-fit` holds the fit of the athlete in the boat. |
 | Water effects | RowErg has a wake, catch spray and drive mist. SkiErg has a snow trail and pole spray. BikeErg has no effect. The effects are off at Low and under reduce motion. |
 | Live mode | Settings can start a poll of the newest Logbook page at a fixed interval, with a backoff after a failure. |
 | Packaging, Linux | CI builds an AppImage and does a launch check. A release draft attaches it. |
