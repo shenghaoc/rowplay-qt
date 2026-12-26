@@ -33,6 +33,9 @@ use rowplay_platform::paths;
 )]
 const APP_ID: &str = "io.github.shenghaoc.rowplay";
 
+/// The domain of [`APP_ID`]. `QSettings` has it in the name of its store.
+const ORGANIZATION_DOMAIN: &str = "shenghaoc.github.io";
+
 /// The `qml/` tree. `build.rs` compiles it to a binary Qt resource.
 static RESOURCES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rowplay.rcc"));
 /// The `i18n/` catalogues, compiled with `lrelease` to
@@ -114,9 +117,10 @@ pub fn register_singletons() {
 /// binary.
 pub fn run() -> ExitCode {
     backend::trace::start();
+    // The paths of the log, the cache and the preferences have these names.
+    rowplay_qtcore::standard_paths::set_application("rowplay-qt", ORGANIZATION_DOMAIN);
     start_logging();
     let mut app = QApp::new();
-    app.application_name("rowplay-qt");
     set_desktop_identity();
     // The registered data must outlive the application, thus it is `static`.
     assert!(

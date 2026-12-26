@@ -169,8 +169,8 @@ impl AppSink {
     fn home(&self) -> Option<&str> {
         self.home
             .get_or_init(|| {
-                directories::BaseDirs::new()
-                    .map(|base| base.home_dir().to_string_lossy().into_owned())
+                rowplay_qtcore::standard_paths::home()
+                    .map(|home| home.to_string_lossy().into_owned())
                     .filter(|home| home.len() > 1)
             })
             .as_deref()

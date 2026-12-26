@@ -24,7 +24,7 @@ An architecture decision record (ADR) gives one decision of the project.
 | [0004](0004-procedural-sky-image-based-lighting.md) | The sky radiance is procedural. The only permitted HDRIs are the CC0 HDRIs of Poly Haven and ambientCG (ADR 0028). |
 | [0005](0005-bake-venues-do-not-port-the-environment-builder.md) | The venues are baked `.glb` assets. The runtime generates no venue geometry. |
 | [0006](0006-rust-core-first-layering.md) | The crate layers are app, view model, platform and core. A crate of any layer can use Qt. |
-| [0007](0007-platform-libraries.md) | The platform libraries are `ureq` (rustls, blocking), `keyring`, `rusqlite` (bundled), `directories` and `url` under our redirect policy. No tokio. The dependency rule: use a maintained library before you write the code. |
+| [0007](0007-platform-libraries.md) | The platform libraries are `ureq` (rustls, blocking), `keyring`, `rusqlite` (bundled) and `url` under our redirect policy, with the paths and the settings of Qt. No tokio. The dependency rule: use a maintained library before you write the code. |
 | [0008](0008-balsam-components-not-runtimeloader.md) | `balsam` converts the replay packs to QML components in each build. No code uses `RuntimeLoader`. |
 | [0011](0011-venue-assets-stay-in-plain-git.md) | Vendored assets stay in plain Git, without Git LFS. The ceiling for `assets/replay/` is 100 MiB. |
 | [0012](0012-packaging-route.md) | Packaging with `macdeployqt`, `windeployqt` and Inno Setup, and `linuxdeploy`. Each package has a launch check. Releases are drafts. |

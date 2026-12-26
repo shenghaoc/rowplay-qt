@@ -8,22 +8,11 @@
 #include <QtCore/QLocale>
 #include <QtCore/QTime>
 
-#include "rust/cxx.h"
+#include "rowplay-qtcore/src/text.h"
 
 namespace rowplay {
 
 using QLocale = ::QLocale;
-
-inline QString to_qstring(rust::Str text)
-{
-    return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
-}
-
-inline rust::String to_rust(const QString &text)
-{
-    const QByteArray utf8 = text.toUtf8();
-    return rust::String(utf8.constData(), static_cast<std::size_t>(utf8.size()));
-}
 
 inline std::unique_ptr<QLocale> locale_new(rust::Str language)
 {

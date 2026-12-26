@@ -5,8 +5,8 @@ Status: accepted
 ## Context
 
 `rowplay-platform` has the production services: the Concept2 Logbook client,
-the token store in the OS keychain, the workout cache and the preferences
-file. ADR 0006 sets the crate layers. These constraints apply:
+the token store in the OS keychain, the workout cache and the
+preferences. ADR 0006 sets the crate layers. These constraints apply:
 
 - No tokio. The application runs a Qt event loop. A second
   reactor in a Qt process is a risk.
@@ -23,13 +23,20 @@ file. ADR 0006 sets the crate layers. These constraints apply:
 | `ureq` | `3.4.1`, no default features, `rustls` | Concept2 client | A Qt worker thread uses blocking I/O. `rustls` makes an OpenSSL build unnecessary. The client needs no `cookies`, `json`, `charset` or proxy feature. `max_redirects(0)` with the redirect policy of the project prevents a token leak. |
 | `keyring` | `4.2.0`, default features (`v1`) | token store | `v1` selects the native store of each platform: Keychain Services, the Credential Manager and the Secret Service. The Secret Service store uses `zbus` and `crypto-rust`, thus it needs no C library and no OpenSSL. |
 | `rusqlite` | `0.40.2`, `bundled` | workout cache | `bundled` compiles SQLite, thus no platform must have a system library or headers. |
-| `directories` | `6.0.0` | data and configuration paths | It obeys the convention of each platform: XDG, `Library/Application Support` and `%APPDATA%`. |
 
 Other choices:
 
-- `tempfile` writes the preferences to a temporary file in the same folder
-  (a unique name, `0600` on Unix), then renames it over the file. The tests
-  use its temporary folders.
+- `QStandardPaths` gives the directories: `AppLocalDataLocation` for the
+  cache and `StateLocation` for the log. Qt has no location for logs on
+  macOS, thus the log is in `~/Library/Logs`, which Console.app shows.
+- `QSettings` keeps the preferences in the native store of each platform:
+  the property list `io.github.shenghaoc.rowplay-qt` on macOS, the registry
+  key `HKCU\Software\shenghaoc.github.io\rowplay-qt` on Windows and
+  `~/.config/shenghaoc.github.io/rowplay-qt.conf` on Linux. The names are
+  the application name and the organization domain. With `ROWPLAY_DATA_DIR`
+  the store is `<dir>/preferences.ini`. Qt replaces a file in one step. The
+  file has the usual mode of a settings file, `0644`, because it holds no
+  logbook data and no token.
 - `serde_json` is a dependency of `rowplay-core`, because the Concept2
   mapper gets byte slices and gives core models.
 - `rowplay-platform` uses `chrono` for the sync timestamps.

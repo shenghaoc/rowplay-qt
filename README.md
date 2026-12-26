@@ -216,7 +216,7 @@ application menu.
 | Platform | Log folder |
 | --- | --- |
 | macOS | `~/Library/Logs/rowplay-qt/` |
-| Windows | `%LOCALAPPDATA%\rowplay-qt\logs\` |
+| Windows | `%LOCALAPPDATA%\rowplay-qt\State\` |
 | Linux | `$XDG_STATE_HOME/rowplay-qt/` (default `~/.local/state/rowplay-qt/`) |
 
 - `ROWPLAY_DATA_DIR=<dir>` moves the log to `<dir>/logs/`. It also moves
@@ -244,7 +244,7 @@ crates/rowplay-platform/   services with mocks: token store, cache, Concept2 cli
 crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options, screen view models
 crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
-crates/rowplay-qtcore/     QtCore classes that the Rust bindings of Qt do not have (QLocale)
+crates/rowplay-qtcore/     QtCore classes that the Rust bindings of Qt do not have (QLocale, QSettings, QStandardPaths)
 crates/rowplay-quicktest/  Qt Quick Test and the qmltypes reader, for the tests of the app (development only)
 crates/rowplay-cc0/        the CC0 downloads and the material maps from them (development only)
 qml/                       QML modules and rowplay.qrc

@@ -21,7 +21,7 @@ production implementation and a mock.
 - No tokio.
 - The services are `TokenStore` (`KeyringTokenStore`), `WorkoutCache`
   (`SqliteWorkoutCache`), `Concept2Client` (`Concept2HttpClient`) and
-  `PreferencesStore` (`FilePreferencesStore`, JSON). The crate also
+  `PreferencesStore` (`SettingsPreferencesStore`, `QSettings`). The crate also
   contains the sync coordinator, `load_library`, `paths` and the log sinks.
 - ADR 0007 gives its I/O crates.
 
