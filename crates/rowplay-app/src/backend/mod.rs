@@ -33,7 +33,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 use rowplay_core::models::WorkoutDetail;
 use rowplay_core::privacy::redact;
 use rowplay_platform::account::AccountWriters;
-use rowplay_platform::logging::logger;
 use rowplay_platform::preferences::{Preferences, PreferencesStore, SettingsPreferencesStore};
 use rowplay_platform::token_store::{
     FallbackTokenStore, InMemoryTokenStore, KeyringTokenStore, SecretToken, TokenStore,
@@ -112,10 +111,9 @@ impl AppState {
         expect(dead_code, reason = "a test build opens the services in memory")
     )]
     fn open() -> AppState {
-        let log = logger("app-state");
         let prefs_store: Arc<dyn PreferencesStore> = Arc::new(SettingsPreferencesStore);
         let prefs = prefs_store.load().unwrap_or_else(|error| {
-            log.warn("preferences unreadable; using defaults:", &[&error]);
+            tracing::warn!("preferences unreadable; using defaults: {error}");
             Preferences::default()
         });
 
@@ -123,10 +121,7 @@ impl AppState {
             match KeyringTokenStore::new() {
                 Ok(store) => (Arc::new(store), false),
                 Err(error) => {
-                    log.warn(
-                        "OS keychain unavailable; tokens will not persist:",
-                        &[&error],
-                    );
+                    tracing::warn!("OS keychain unavailable; tokens will not persist: {error}");
                     // A log out must remove the token that an earlier run
                     // saved in the keychain, or fail and keep the token.
                     let fallback = FallbackTokenStore::new(|| {
@@ -138,10 +133,7 @@ impl AppState {
         let loaded = keychain.load();
         let keychain_available = !keychain_fallback && keychain_answered(&loaded);
         if !keychain_available {
-            log.warn(
-                "OS keychain unavailable; the Concept2 token cannot be saved",
-                &[],
-            );
+            tracing::warn!("OS keychain unavailable; the Concept2 token cannot be saved");
         }
         // See `test_env` for `ROWPLAY_SYNC_MOCK`.
         let tokens_in_memory = test_env("ROWPLAY_SYNC_MOCK").is_some();
@@ -156,9 +148,8 @@ impl AppState {
                 Ok(store) => (Arc::new(store), None),
                 Err(error) => {
                     let message = redact(&error.to_string());
-                    log.warn(
-                        "workout cache unavailable; workouts will not persist:",
-                        &[&message],
+                    tracing::warn!(
+                        "workout cache unavailable; workouts will not persist: {message}"
                     );
                     // A log out must empty the file that this run did not open,
                     // or fail and keep the token.

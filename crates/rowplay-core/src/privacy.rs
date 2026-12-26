@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The log redaction.
-//!
-//! All code that logs user data must use [`redact`] or [`PrivacySafeLogger`].
+//! The redaction of the log and of the error messages. The log of
+//! `rowplay-platform` applies [`redact`] to each line.
 
-use std::fmt::Display;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -84,112 +82,6 @@ pub fn redact(input: &str) -> String {
     result
 }
 
-#[must_use]
-pub(crate) fn redact_display(value: &dyn Display) -> String {
-    redact(&value.to_string())
-}
-
-/// Redacts a message and each argument, then joins them with spaces.
-#[must_use]
-pub(crate) fn format_privacy_safe_log_message(message: &str, args: &[&dyn Display]) -> String {
-    let mut parts = Vec::with_capacity(args.len() + 1);
-    parts.push(redact(message));
-    parts.extend(args.iter().map(|arg| redact_display(*arg)));
-    parts.join(" ")
-}
-
-/// The severity of a log line. `<&str>::from` gives the label in upper case.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::IntoStaticStr)]
-#[strum(serialize_all = "UPPERCASE")]
-pub enum LogLevel {
-    /// An expected event.
-    Info,
-    /// A fault from which the app can recover.
-    Warn,
-    /// A failure.
-    Error,
-}
-
-/// The destination of redacted log lines.
-///
-/// The core crate does no I/O, thus the platform crate supplies the sink. A
-/// backend object logs from the thread that calls it, thus a sink must be
-/// `Send + Sync`.
-pub trait LogSink: Send + Sync {
-    /// Receives one redacted line.
-    fn write(&self, level: LogLevel, category: &str, message: &str);
-}
-
-/// A logger that redacts each message and argument before it gives the line
-/// to its sink.
-pub struct PrivacySafeLogger<'a> {
-    category: String,
-    sink: &'a dyn LogSink,
-}
-
-impl<'a> PrivacySafeLogger<'a> {
-    /// Makes a logger for a category, for example `sync`, `token` or `cache`.
-    pub fn new(category: impl Into<String>, sink: &'a dyn LogSink) -> Self {
-        PrivacySafeLogger {
-            category: category.into(),
-            sink,
-        }
-    }
-
-    /// Logs an error with redacted arguments.
-    pub fn error(&self, message: &str, args: &[&dyn Display]) {
-        self.sink.write(
-            LogLevel::Error,
-            &self.category,
-            &format_privacy_safe_log_message(message, args),
-        );
-    }
-
-    /// Logs an information line with redacted arguments.
-    pub fn info(&self, message: &str, args: &[&dyn Display]) {
-        self.sink.write(
-            LogLevel::Info,
-            &self.category,
-            &format_privacy_safe_log_message(message, args),
-        );
-    }
-
-    /// Logs a warning with redacted arguments.
-    pub fn warn(&self, message: &str, args: &[&dyn Display]) {
-        self.sink.write(
-            LogLevel::Warn,
-            &self.category,
-            &format_privacy_safe_log_message(message, args),
-        );
-    }
-}
-
-/// A sink in memory, for tests.
-#[cfg(test)]
-#[derive(Debug, Default)]
-struct MemorySink {
-    lines: std::sync::Mutex<Vec<(LogLevel, String, String)>>,
-}
-
-#[cfg(test)]
-impl MemorySink {
-    /// Returns the received lines as `(level, category, message)`.
-    fn lines(&self) -> Vec<(LogLevel, String, String)> {
-        self.lines.lock().expect("sink lock").clone()
-    }
-}
-
-#[cfg(test)]
-impl LogSink for MemorySink {
-    fn write(&self, level: LogLevel, category: &str, message: &str) {
-        self.lines.lock().expect("sink lock").push((
-            level,
-            category.to_owned(),
-            message.to_owned(),
-        ));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,7 +113,6 @@ mod tests {
         let result = redact(payload);
         assert!(result.contains(REDACTED));
         assert!(!result.contains("strokes"));
-        assert_eq!(redact_display(&42), "42");
     }
 
     #[test]
@@ -332,41 +223,5 @@ mod tests {
         assert!(!multi.contains("abcdef1234567890abcdef1234567890"));
         assert!(!multi.contains("1234567890abcdef1234567890abcdef"));
         assert!(multi.matches(REDACTED).count() >= 2);
-    }
-
-    #[test]
-    fn logger_redacts_message_and_arguments() {
-        let formatted = format_privacy_safe_log_message(
-            "Sync failed: Authorization: Bearer abcdef1234567890abcdef1234567890",
-            &[],
-        );
-        assert!(
-            !formatted.contains("abcdef1234567890abcdef1234567890") && formatted.contains(REDACTED)
-        );
-        let formatted_token =
-            format_privacy_safe_log_message("Token value:", &[&"abcdef1234567890abcdef1234567890"]);
-        assert!(
-            !formatted_token.contains("abcdef1234567890abcdef1234567890")
-                && formatted_token.contains(REDACTED)
-        );
-
-        let sink = MemorySink::default();
-        let logger = PrivacySafeLogger::new("test", &sink);
-        logger.error("Token value:", &[&"abcdef1234567890abcdef1234567890"]);
-        logger.warn(
-            "Auth header:",
-            &[&"Authorization: Bearer abcdef1234567890abcdef1234567890"],
-        );
-        logger.error("Sync failed", &[&"abcdef0123456789abcdef0123456789"]);
-        let lines = sink.lines();
-        assert_eq!(lines.len(), 3);
-        assert_eq!(lines[0].0, LogLevel::Error);
-        assert_eq!(lines[1].0, LogLevel::Warn);
-        assert!(
-            lines
-                .iter()
-                .all(|(_, category, msg)| category == "test" && !msg.contains("abcdef"))
-        );
-        assert_eq!(lines[2].2, format!("Sync failed {REDACTED}"));
     }
 }

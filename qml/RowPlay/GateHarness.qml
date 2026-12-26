@@ -1219,6 +1219,9 @@ Item {
                             Tr.t("workoutList.matching",
                                  { n: Library.filteredCount }),
                             "| uiLanguage:", Qt.uiLanguage)
+                // The gate test finds these lines in the log file.
+                console.warn("gate log: a warning")
+                console.log("gate log: a console.log line")
                 harness.logGateAppMenu()
                 harness.checkGateMembers()
                 harness.logGateAccent()

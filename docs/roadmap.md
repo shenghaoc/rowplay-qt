@@ -160,9 +160,6 @@ its design is in [athlete.md](athlete.md).
   of ADR 0014 yet. The change waits for the owner's approval.
 - **Signing and notarisation.** The owner must decide. ADR 0014 lists what
   each one needs.
-- **Qt messages in the log file.** The messages of Qt and QML do not go to
-  `rowplay-qt.log`, because the bridge has no message handler. Tracked in
-  #193.
 - **Windows console.** A start from a terminal shows no output. The fix
   (`AttachConsole`) needs `unsafe` code and an ADR.
 - **Other packages.** Flatpak is deferred (ADR 0012). macOS x86_64 and

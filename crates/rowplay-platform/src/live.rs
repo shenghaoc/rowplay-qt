@@ -18,7 +18,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rowplay_core::privacy::redact;
 
 use crate::concept2::{Concept2Client, Concept2Error};
-use crate::logging::logger;
 use crate::workout_cache::WorkoutCache;
 
 /// The result of one live poll of page 1.
@@ -74,17 +73,15 @@ pub fn poll_recent(
     known_ids: &BTreeSet<i64>,
     cancel: &AtomicBool,
 ) -> Result<LivePollResult, LivePollError> {
-    let log = logger("live-poll");
-
     cache.create_schema().map_err(|error| {
         let message = redact(&error.to_string());
-        log.warn("cache schema creation failed", &[&message]);
+        tracing::warn!("cache schema creation failed: {message}");
         LivePollError::Cache(message)
     })?;
 
     let page = client
         .list_results(1, LIVE_PER_PAGE)
-        .map_err(|error| map_client_error(&log, error))?;
+        .map_err(map_client_error)?;
 
     let cached_ids: BTreeSet<i64> = cache
         .list_workouts()
@@ -121,12 +118,12 @@ pub fn poll_recent(
                     // Do not log the result id. It names a logbook entry of
                     // the athlete.
                     let message = redact(&error.to_string());
-                    log.warn("cache save failed", &[&message]);
+                    tracing::warn!("cache save failed: {message}");
                     return Err(LivePollError::Cache(message));
                 }
             },
             Err(error) => {
-                return Err(map_client_error(&log, error));
+                return Err(map_client_error(error));
             }
         }
     }
@@ -134,12 +131,9 @@ pub fn poll_recent(
     Ok(result)
 }
 
-fn map_client_error(
-    log: &rowplay_core::privacy::PrivacySafeLogger<'static>,
-    error: Concept2Error,
-) -> LivePollError {
+fn map_client_error(error: Concept2Error) -> LivePollError {
     let message = redact(&error.to_string());
-    log.warn("live poll client error", &[&message]);
+    tracing::warn!("live poll client error: {message}");
     match error {
         Concept2Error::Unauthorized | Concept2Error::Forbidden => LivePollError::Unauthorized,
         Concept2Error::RateLimited { retry_after_secs } => {
