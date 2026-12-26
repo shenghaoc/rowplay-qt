@@ -16,6 +16,7 @@ mod ffi {
         type QLocale;
 
         fn locale_new(language: &str) -> UniquePtr<QLocale>;
+        fn locale_set_default(locale: &QLocale);
         fn locale_number(locale: &QLocale, value: f64, decimals: i32) -> String;
         fn locale_long_date_format(locale: &QLocale) -> String;
         fn locale_date(locale: &QLocale, year: i32, month: i32, day: i32, format: &str) -> String;
@@ -39,6 +40,13 @@ impl QtLocale {
             locale: ffi::locale_new(language),
             date_format: OnceCell::new(),
         }
+    }
+
+    /// Makes this the default `QLocale` of the process. Qt Quick writes its
+    /// numbers in this notation. A new `QQmlApplicationEngine` loads the
+    /// catalogue of its language before it loads QML.
+    pub fn set_default(&self) {
+        ffi::locale_set_default(&self.locale);
     }
 }
 

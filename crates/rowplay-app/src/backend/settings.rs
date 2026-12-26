@@ -423,6 +423,7 @@ impl SettingsBackend {
         self.apply(|prefs| prefs.language = Some(code.to_owned()));
         self.language_index = index;
         code.clone_into(&mut self.language_code);
+        AppState::get().locale().set_default();
         self.settings_changed();
     }
 

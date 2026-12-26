@@ -114,8 +114,8 @@ Pane {
             TextField {
                 id: searchField
                 Layout.fillWidth: true
-                placeholderText: Tr.t("workoutList.searchComments")
-                Accessible.name: Tr.t("workoutList.search")
+                placeholderText: qsTrId("workoutList.searchComments")
+                Accessible.name: qsTrId("workoutList.search")
                 // Debounce the filter. A rebuild of 5000 workouts takes
                 // approximately 65 ms.
                 onTextChanged: searchDebounce.restart()
@@ -129,7 +129,7 @@ Pane {
                 icon.color: enabled ? Theme.textPrimary : Theme.textDisabled
                 icon.width: Theme.iconSize
                 icon.height: Theme.iconSize
-                text: Tr.t("workoutList.sortGroup")
+                text: qsTrId("workoutList.sortGroup")
                 focusPolicy: Qt.TabFocus
                 hoverEnabled: true
                 Accessible.name: text
@@ -157,8 +157,8 @@ Pane {
                                          : Tr.m(modelData)
                             checkable: true
                             checked: active
-                            Accessible.name: active ? Tr.t(modelData) + (Library.sortAscending ? " ↑" : " ↓")
-                                                    : Tr.t(modelData)
+                            Accessible.name: active ? qsTrId(modelData) + (Library.sortAscending ? " ↑" : " ↓")
+                                                    : qsTrId(modelData)
                             // A click on the active field reverses its
                             // direction.
                             onTriggered: {
@@ -190,8 +190,8 @@ Pane {
                 id: dateFromField
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                placeholderText: Tr.t("workoutList.dateFrom")
-                Accessible.name: Tr.t("workoutList.dateFrom")
+                placeholderText: qsTrId("workoutList.dateFrom")
+                Accessible.name: qsTrId("workoutList.dateFrom")
                 Accessible.description: panel.dateFromInvalid ? panel.dateErrorText : ""
                 onEditingFinished: panel.applyDateRange()
             }
@@ -200,8 +200,8 @@ Pane {
                 id: dateToField
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                placeholderText: Tr.t("workoutList.dateTo")
-                Accessible.name: Tr.t("workoutList.dateTo")
+                placeholderText: qsTrId("workoutList.dateTo")
+                Accessible.name: qsTrId("workoutList.dateTo")
                 Accessible.description: panel.dateToInvalid ? panel.dateErrorText : ""
                 onEditingFinished: panel.applyDateRange()
             }
@@ -222,7 +222,7 @@ Pane {
 
                     Label {
                         Layout.fillWidth: true
-                        text: Tr.t("common.tryAgain")
+                        text: qsTrId("common.tryAgain")
                         font: Theme.subheadline
                         color: Theme.alertRed
                         wrapMode: Text.WordWrap
@@ -242,7 +242,7 @@ Pane {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spacingXSmall
             Layout.topMargin: Theme.spacingXxSmall
-            text: Tr.t("workoutList.matching", { n: Library.filteredCount })
+            text: qsTrId("workoutList.matching", Library.filteredCount)
             font: Theme.subheadline
             color: Theme.textSecondary
             elide: Text.ElideRight
@@ -254,7 +254,7 @@ Pane {
             Layout.fillHeight: true
             visible: Library.filteredCount === 0
             text: Library.cacheError.length > 0 ? Library.cacheError
-                                                : Tr.t("workoutList.empty")
+                                                : qsTrId("workoutList.empty")
             color: Library.cacheError.length > 0 ? Theme.alertRed
                                                  : Theme.textSecondary
             font: Theme.body
@@ -426,7 +426,7 @@ Pane {
                                             Label {
                                                 id: pbLabel
                                                 anchors.centerIn: parent
-                                                text: Tr.t("dashboard.pbTag")
+                                                text: qsTrId("dashboard.pbTag")
                                                 font: Theme.compactLabel
                                                 color: Theme.textOn(Theme.comparisonOrange)
                                             }
@@ -514,7 +514,7 @@ Pane {
     // True if the field has an invalid date.
     property bool dateFromInvalid: false
     property bool dateToInvalid: false
-    readonly property string dateErrorText: Tr.t("common.tryAgain") + " "
+    readonly property string dateErrorText: qsTrId("common.tryAgain") + " "
                                             + Library.dayKeyExample
 
     function applyDateRange() {

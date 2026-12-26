@@ -25,13 +25,13 @@
     </message>
     <message id="liveMode.intervalSec">
         <source></source>
-        <oldsource>{n}s</oldsource>
-        <translation>{n} 秒</translation>
+        <oldsource>%1s</oldsource>
+        <translation>%1 秒</translation>
     </message>
     <message id="liveMode.intervalMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} 分</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 分</translation>
     </message>
     <message id="liveMode.lastPollLabel">
         <source></source>
@@ -60,13 +60,13 @@
     </message>
     <message id="liveMode.newWorkout">
         <source></source>
-        <oldsource>New workout — {distance} · {time} · {sport}</oldsource>
-        <translation>新しいワークアウト — {distance} · {time} · {sport}</translation>
+        <oldsource>New workout — %1 · %2 · %3</oldsource>
+        <translation>新しいワークアウト — %1 · %2 · %3</translation>
     </message>
     <message id="liveMode.newWorkouts">
         <source></source>
-        <oldsource>{count} new workouts synced</oldsource>
-        <translation>{count} 件の新しいワークアウトを同期しました</translation>
+        <oldsource>%1 new workouts synced</oldsource>
+        <translation>%1 件の新しいワークアウトを同期しました</translation>
     </message>
     <message id="liveMode.view">
         <source></source>
@@ -98,10 +98,12 @@
         <oldsource>Live sync resumed</oldsource>
         <translation>ライブ同期を再開しました</translation>
     </message>
-    <message id="liveMode.warning">
+    <message id="liveMode.warning" numerus="yes">
         <source></source>
-        <oldsource>Live sync has failed {count} times in a row</oldsource>
-        <translation>ライブ同期が {count} 回連続で失敗しました</translation>
+        <oldsource>Live sync has failed %n times in a row</oldsource>
+        <translation>
+            <numerusform>ライブ同期が %n 回連続で失敗しました</numerusform>
+        </translation>
     </message>
     <message id="annotations.title">
         <source></source>
@@ -150,8 +152,8 @@
     </message>
     <message id="annotations.seekTo">
         <source></source>
-        <oldsource>Seek to {time}</oldsource>
-        <translation>{time} にジャンプ</translation>
+        <oldsource>Seek to %1</oldsource>
+        <translation>%1 にジャンプ</translation>
     </message>
     <message id="annotations.timestampLabel">
         <source></source>
@@ -230,8 +232,8 @@
     </message>
     <message id="leaderboard.athletes">
         <source></source>
-        <oldsource>{n} athletes</oldsource>
-        <translation>{n} 人のアスリート</translation>
+        <oldsource>%1 athletes</oldsource>
+        <translation>%1 人のアスリート</translation>
     </message>
     <message id="leaderboard.open">
         <source></source>
@@ -265,8 +267,8 @@
     </message>
     <message id="leaderboard.publishOk">
         <source></source>
-        <oldsource>Published — you are rank {rank} on {sport} {distance}.</oldsource>
-        <translation>公開しました — {sport} {distance} で {rank} 位です。</translation>
+        <oldsource>Published — you are rank %1 on %2 %3.</oldsource>
+        <translation>公開しました — %2 %3 で %1 位です。</translation>
     </message>
     <message id="leaderboard.publishOffBoard">
         <source></source>
@@ -383,20 +385,32 @@
         <oldsource>Syncing…</oldsource>
         <translation>同期中…</translation>
     </message>
-    <message id="sync.done">
+    <message id="sync.added" numerus="yes">
         <source></source>
-        <oldsource>{added} new · {total} total workouts cached</oldsource>
-        <translation>新規 {added} · 合計 {total} ワークアウトをキャッシュ</translation>
+        <oldsource>%n new</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>
+            <numerusform>新規 %n</numerusform>
+        </translation>
+    </message>
+    <message id="sync.done" numerus="yes">
+        <source></source>
+        <oldsource>%1 · %n total workouts cached</oldsource>
+        <translation>
+            <numerusform>%1 · 合計 %n ワークアウトをキャッシュ</numerusform>
+        </translation>
     </message>
     <message id="sync.failed">
         <source></source>
         <oldsource>Sync failed</oldsource>
         <translation>同期に失敗しました</translation>
     </message>
-    <message id="sync.incrementalDone">
+    <message id="sync.incrementalDone" numerus="yes">
         <source></source>
-        <oldsource>Caught up — {total} workouts cached</oldsource>
-        <translation>最新です — {total} ワークアウトをキャッシュ</translation>
+        <oldsource>Caught up — %n workouts cached</oldsource>
+        <translation>
+            <numerusform>最新です — %n ワークアウトをキャッシュ</numerusform>
+        </translation>
     </message>
     <message id="sync.retry">
         <source></source>
@@ -410,8 +424,8 @@
     </message>
     <message id="sync.errorHint">
         <source></source>
-        <oldsource>{message}</oldsource>
-        <translation>{message}</translation>
+        <oldsource>%1</oldsource>
+        <translation>%1</translation>
     </message>
     <message id="sync.demoUnavailable">
         <source></source>
@@ -430,13 +444,13 @@
     </message>
     <message id="sync.historyWindow">
         <source></source>
-        <oldsource>Showing the last {months} months — loading older history…</oldsource>
-        <translation>直近 {months} か月を表示 — より古い履歴を読み込み中…</translation>
+        <oldsource>Showing the last %1 months — loading older history…</oldsource>
+        <translation>直近 %1 か月を表示 — より古い履歴を読み込み中…</translation>
     </message>
     <message id="sync.historyBackfilling">
         <source></source>
-        <oldsource>{total} workouts · history back to {date}</oldsource>
-        <translation>{total} ワークアウト · 履歴は {date} まで</translation>
+        <oldsource>%1 workouts · history back to %2</oldsource>
+        <translation>%1 ワークアウト · 履歴は %2 まで</translation>
     </message>
     <message id="sync.historyComplete">
         <source></source>
@@ -1248,8 +1262,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.syncedNote">
         <source></source>
-        <oldsource>{total} workouts · last synced {date}</oldsource>
-        <translation>{total} セッション · 最終同期 {date}</translation>
+        <oldsource>%1 workouts · last synced %2</oldsource>
+        <translation>%1 セッション · 最終同期 %2</translation>
     </message>
     <message id="dashboard.recentNote">
         <source></source>
@@ -1288,8 +1302,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.vsAvg">
         <source></source>
-        <oldsource>vs your {sport} avg</oldsource>
-        <translation>あなたの {sport} 平均との比較</translation>
+        <oldsource>vs your %1 avg</oldsource>
+        <translation>あなたの %1 平均との比較</translation>
     </message>
     <message id="dashboard.sessions">
         <source></source>
@@ -1413,8 +1427,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.tour.dismissHint">
         <source></source>
-        <oldsource>Dismiss {title}</oldsource>
-        <translation>{title} を閉じる</translation>
+        <oldsource>Dismiss %1</oldsource>
+        <translation>%1 を閉じる</translation>
     </message>
     <message id="dashboard.tour.latestReplay.title">
         <source></source>
@@ -1523,8 +1537,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.likeForLike">
         <source></source>
-        <oldsource>{sport}, like-for-like distance</oldsource>
-        <translation>{sport}、同距離比較</translation>
+        <oldsource>%1, like-for-like distance</oldsource>
+        <translation>%1、同距離比較</translation>
     </message>
     <message id="dashboard.mPace">
         <source></source>
@@ -1548,33 +1562,33 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.holdingSteady">
         <source></source>
-        <oldsource>Holding steady — {metric} flat over {days} days</oldsource>
-        <translation>安定 — {days} 日間 {metric} は横ばい</translation>
+        <oldsource>Holding steady — %1 flat over %2 days</oldsource>
+        <translation>安定 — %2 日間 %1 は横ばい</translation>
     </message>
     <message id="dashboard.improving">
         <source></source>
-        <oldsource>Improving — {change} over {days} days</oldsource>
-        <translation>向上中 — {days} 日で {change}</translation>
+        <oldsource>Improving — %1 over %2 days</oldsource>
+        <translation>向上中 — %2 日で %1</translation>
     </message>
     <message id="dashboard.slipping">
         <source></source>
-        <oldsource>Slipping — {change} over {days} days</oldsource>
-        <translation>低下 — {days} 日で {change}</translation>
+        <oldsource>Slipping — %1 over %2 days</oldsource>
+        <translation>低下 — %2 日で %1</translation>
     </message>
     <message id="dashboard.faster">
         <source></source>
-        <oldsource>{delta} faster</oldsource>
-        <translation>{delta} 速い</translation>
+        <oldsource>%1 faster</oldsource>
+        <translation>%1 速い</translation>
     </message>
     <message id="dashboard.slower">
         <source></source>
-        <oldsource>{delta} slower</oldsource>
-        <translation>{delta} 遅い</translation>
+        <oldsource>%1 slower</oldsource>
+        <translation>%1 遅い</translation>
     </message>
     <message id="dashboard.emptyTrend">
         <source></source>
-        <oldsource>Only {n} session in this band — log another {band} to see a trend.</oldsource>
-        <translation>この帯域は {n} セッションのみ — あと 1 回 {band} を記録するとトレンドが見えます。</translation>
+        <oldsource>Only %1 session in this band — log another %2 to see a trend.</oldsource>
+        <translation>この帯域は %1 セッションのみ — あと 1 回 %2 を記録するとトレンドが見えます。</translation>
     </message>
     <message id="dashboard.dpsTrend.title">
         <source></source>
@@ -1638,18 +1652,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.calActiveDays">
         <source></source>
-        <oldsource>{n} active days</oldsource>
-        <translation>アクティブ {n} 日</translation>
+        <oldsource>%1 active days</oldsource>
+        <translation>アクティブ %1 日</translation>
     </message>
     <message id="dashboard.calCurrentStreak">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>{n} 日連続</translation>
+        <oldsource>%1-day streak</oldsource>
+        <translation>%1 日連続</translation>
     </message>
     <message id="dashboard.calLongestStreak">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>最長: {n} 日</translation>
+        <oldsource>Longest: %1 days</oldsource>
+        <translation>最長: %1 日</translation>
     </message>
     <message id="dashboard.calLess">
         <source></source>
@@ -1663,18 +1677,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.calTooltip">
         <source></source>
-        <oldsource>{date} · {sessions} sessions · {volume}</oldsource>
-        <translation>{date} · {sessions} セッション · {volume}</translation>
+        <oldsource>%1 · %2 sessions · %3</oldsource>
+        <translation>%1 · %2 セッション · %3</translation>
     </message>
     <message id="dashboard.calEmpty">
         <source></source>
-        <oldsource>{date} · no training</oldsource>
-        <translation>{date} · トレーニングなし</translation>
+        <oldsource>%1 · no training</oldsource>
+        <translation>%1 · トレーニングなし</translation>
     </message>
     <message id="dashboard.calAria">
         <source></source>
-        <oldsource>Training calendar, {active} active days, {streak}-day current streak</oldsource>
-        <translation>トレーニングカレンダー、アクティブ {active} 日、現在 {streak} 日連続</translation>
+        <oldsource>Training calendar, %1 active days, %2-day current streak</oldsource>
+        <translation>トレーニングカレンダー、アクティブ %1 日、現在 %2 日連続</translation>
     </message>
     <message id="dashboard.calDowSun">
         <source></source>
@@ -1933,8 +1947,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.goalsYear">
         <source></source>
-        <oldsource>{year} goal</oldsource>
-        <translation>{year} 年の目標</translation>
+        <oldsource>%1 goal</oldsource>
+        <translation>%1 年の目標</translation>
     </message>
     <message id="dashboard.goalsKindMeters">
         <source></source>
@@ -1978,53 +1992,44 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.goalsProgress">
         <source></source>
-        <oldsource>{current} / {target}</oldsource>
-        <translation>{current} / {target}</translation>
+        <oldsource>%1 / %2</oldsource>
+        <translation>%1 / %2</translation>
     </message>
     <message id="dashboard.goalsPct">
         <source></source>
-        <oldsource>{pct}% complete</oldsource>
-        <translation>{pct}% 達成</translation>
+        <oldsource>%1% complete</oldsource>
+        <translation>%1% 達成</translation>
     </message>
     <message id="dashboard.goalsOnPace">
         <source></source>
-        <oldsource>On pace — projected {projected} by year end</oldsource>
-        <translation>順調 — 年末予測 {projected}</translation>
+        <oldsource>On pace — projected %1 by year end</oldsource>
+        <translation>順調 — 年末予測 %1</translation>
     </message>
     <message id="dashboard.goalsBehind">
         <source></source>
-        <oldsource>Behind pace — projected {projected} · need {needed} more</oldsource>
-        <translation>遅れ — 予測 {projected} · あと {needed} 必要</translation>
+        <oldsource>Behind pace — projected %1 · need %2 more</oldsource>
+        <translation>遅れ — 予測 %1 · あと %2 必要</translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent">
+    <message id="dashboard.goalsStreakCurrent" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>{n} 日連続</translation>
+        <oldsource>%n-day streak</oldsource>
+        <translation>
+            <numerusform>%n 日連続</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent_one">
+    <message id="dashboard.goalsStreakLongest" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>{n} 日連続</translation>
+        <oldsource>Longest: %n days</oldsource>
+        <translation>
+            <numerusform>最長: %n 日</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakLongest">
+    <message id="dashboard.goalsDaysSince" numerus="yes">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>最長: {n} 日</translation>
-    </message>
-    <message id="dashboard.goalsStreakLongest_one">
-        <source></source>
-        <oldsource>Longest: {n} day</oldsource>
-        <translation>最長: {n} 日</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince">
-        <source></source>
-        <oldsource>{n} days since last session</oldsource>
-        <translation>前回セッションから {n} 日</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince_one">
-        <source></source>
-        <oldsource>{n} day since last session</oldsource>
-        <translation>前回セッションから {n} 日</translation>
+        <oldsource>%n days since last session</oldsource>
+        <translation>
+            <numerusform>前回セッションから %n 日</numerusform>
+        </translation>
     </message>
     <message id="dashboard.goalsDaysSinceToday">
         <source></source>
@@ -2033,8 +2038,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.goalsWeekly">
         <source></source>
-        <oldsource>{active} of {total} active weeks</oldsource>
-        <translation>{total} 週中 {active} 週がアクティブ</translation>
+        <oldsource>%1 of %2 active weeks</oldsource>
+        <translation>%2 週中 %1 週がアクティブ</translation>
     </message>
     <message id="dashboard.badgesTitle">
         <source></source>
@@ -2108,13 +2113,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.pbCelebrate">
         <source></source>
-        <oldsource>New {distance} PB — {time}!</oldsource>
-        <translation>新しい {distance} PB — {time}！</translation>
+        <oldsource>New %1 PB — %2!</oldsource>
+        <translation>新しい %1 PB — %2！</translation>
     </message>
     <message id="dashboard.pbCelebrateMore">
         <source></source>
-        <oldsource>{count} new personal bests!</oldsource>
-        <translation>{count} 件の新 PB！</translation>
+        <oldsource>%1 new personal bests!</oldsource>
+        <translation>%1 件の新 PB！</translation>
     </message>
     <message id="dashboard.predictor.title">
         <source></source>
@@ -2208,13 +2213,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpExplainModel">
         <source></source>
-        <oldsource>{scope} model: CP {cp} W and W′ {wPrime} kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
-        <translation>{scope} モデル: CP {cp} W と W′ {wPrime} kJ は、記録されたベスト努力からフィットしています。研究室での測定値ではなく、トレーニング用の推定として扱ってください。</translation>
+        <oldsource>%1 model: CP %2 W and W′ %3 kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
+        <translation>%1 モデル: CP %2 W と W′ %3 kJ は、記録されたベスト努力からフィットしています。研究室での測定値ではなく、トレーニング用の推定として扱ってください。</translation>
     </message>
     <message id="dashboard.cpExplainEstimate">
         <source></source>
-        <oldsource>{scope} estimate: CP is approximated at {cp} W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
-        <translation>{scope} 推定: CP は最良の長めの努力から {cp} W と近似しています。CP/W′ をフィットするには、短・中・長時間の最大努力をさらに記録してください。</translation>
+        <oldsource>%1 estimate: CP is approximated at %2 W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
+        <translation>%1 推定: CP は最良の長めの努力から %2 W と近似しています。CP/W′ をフィットするには、短・中・長時間の最大努力をさらに記録してください。</translation>
     </message>
     <message id="dashboard.cpScopeLabel">
         <source></source>
@@ -2228,8 +2233,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpEmptyScope">
         <source></source>
-        <oldsource>Not enough usable {scope} efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
-        <translation>利用できる {scope} の努力がまだ足りません。このモデルを信頼する前に、複数の時間帯で最大努力のピースを追加してください。</translation>
+        <oldsource>Not enough usable %1 efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
+        <translation>利用できる %1 の努力がまだ足りません。このモデルを信頼する前に、複数の時間帯で最大努力のピースを追加してください。</translation>
     </message>
     <message id="dashboard.cpConfidenceLabel">
         <source></source>
@@ -2258,18 +2263,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpSample">
         <source></source>
-        <oldsource>{n} usable efforts · {points} envelope points</oldsource>
-        <translation>{n} 件の利用可能な努力 · {points} 個の包絡点</translation>
+        <oldsource>%1 usable efforts · %2 envelope points</oldsource>
+        <translation>%1 件の利用可能な努力 · %2 個の包絡点</translation>
     </message>
     <message id="dashboard.cpFreshness">
         <source></source>
-        <oldsource>Newest effort {date}</oldsource>
-        <translation>最新の努力 {date}</translation>
+        <oldsource>Newest effort %1</oldsource>
+        <translation>最新の努力 %1</translation>
     </message>
     <message id="dashboard.cpFit">
         <source></source>
-        <oldsource>Fit R² {r2} · residual {residual}%</oldsource>
-        <translation>フィット R² {r2} · 残差 {residual}%</translation>
+        <oldsource>Fit R² %1 · residual %2%</oldsource>
+        <translation>フィット R² %1 · 残差 %2%</translation>
     </message>
     <message id="dashboard.cpWarningsLabel">
         <source></source>
@@ -2353,13 +2358,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpPaceHint">
         <source></source>
-        <oldsource>{scope} even-split pace for about {min} minutes</oldsource>
-        <translation>{scope} の約 {min} 分間のイーブンスプリットペース</translation>
+        <oldsource>%1 even-split pace for about %2 minutes</oldsource>
+        <translation>%1 の約 %2 分間のイーブンスプリットペース</translation>
     </message>
     <message id="dashboard.cpTimeHint">
         <source></source>
-        <oldsource>{scope} predicted finish for {dist}</oldsource>
-        <translation>{dist} の {scope} 予測フィニッシュ</translation>
+        <oldsource>%1 predicted finish for %2</oldsource>
+        <translation>%2 の %1 予測フィニッシュ</translation>
     </message>
     <message id="dashboard.cpPreset6">
         <source></source>
@@ -2938,18 +2943,20 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="workoutList.windowed">
         <source></source>
-        <oldsource>{n} workouts · virtualized for performance</oldsource>
-        <translation>{n} 件のワークアウト · パフォーマンス向上のため仮想化</translation>
+        <oldsource>%1 workouts · virtualized for performance</oldsource>
+        <translation>%1 件のワークアウト · パフォーマンス向上のため仮想化</translation>
     </message>
     <message id="workoutList.filtersTitle">
         <source></source>
         <oldsource>Find workouts</oldsource>
         <translation>ワークアウトを探す</translation>
     </message>
-    <message id="workoutList.matching">
+    <message id="workoutList.matching" numerus="yes">
         <source></source>
-        <oldsource>{n} matching</oldsource>
-        <translation>{n} 件一致</translation>
+        <oldsource>%n matching</oldsource>
+        <translation>
+            <numerusform>%n 件一致</numerusform>
+        </translation>
     </message>
     <message id="workoutList.clearFilters">
         <source></source>
@@ -3028,8 +3035,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="workoutList.durationMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} 分</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 分</translation>
     </message>
     <message id="workoutList.chipMarathon">
         <source></source>
@@ -3198,8 +3205,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.hrImportPreview">
         <source></source>
-        <oldsource>{count} samples · ~{avg} bpm avg</oldsource>
-        <translation>{count} サンプル · 約 {avg} bpm 平均</translation>
+        <oldsource>%1 samples · ~%2 bpm avg</oldsource>
+        <translation>%1 サンプル · 約 %2 bpm 平均</translation>
     </message>
     <message id="replay.hrImportApply">
         <source></source>
@@ -3298,13 +3305,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.moments.reasonBestSustained">
         <source></source>
-        <oldsource>{delta}% quicker than today's baseline.</oldsource>
-        <translation>本日の基準より {delta}% 速い。</translation>
+        <oldsource>%1% quicker than today's baseline.</oldsource>
+        <translation>本日の基準より %1% 速い。</translation>
     </message>
     <message id="replay.moments.reasonSlowerPatch">
         <source></source>
-        <oldsource>{delta}% below today's baseline; check rhythm and recovery here.</oldsource>
-        <translation>本日の基準より {delta}% 遅い。リズムと回復を確認。</translation>
+        <oldsource>%1% below today's baseline; check rhythm and recovery here.</oldsource>
+        <translation>本日の基準より %1% 遅い。リズムと回復を確認。</translation>
     </message>
     <message id="replay.moments.reasonEfficientRhythm">
         <source></source>
@@ -3313,28 +3320,28 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.moments.reasonFinishStronger">
         <source></source>
-        <oldsource>Final third was {delta}% quicker than the first third.</oldsource>
-        <translation>ラスト1/3が最初の1/3より {delta}% 速い。</translation>
+        <oldsource>Final third was %1% quicker than the first third.</oldsource>
+        <translation>ラスト1/3が最初の1/3より %1% 速い。</translation>
     </message>
     <message id="replay.moments.reasonFinishFade">
         <source></source>
-        <oldsource>Final third faded {delta}% versus the first third.</oldsource>
-        <translation>ラスト1/3が最初の1/3より {delta}% 遅い。</translation>
+        <oldsource>Final third faded %1% versus the first third.</oldsource>
+        <translation>ラスト1/3が最初の1/3より %1% 遅い。</translation>
     </message>
     <message id="replay.moments.reasonFinishSteady">
         <source></source>
-        <oldsource>Final third stayed within {delta}% of the first third.</oldsource>
-        <translation>ラスト1/3が最初の1/3から {delta}% の範囲内。</translation>
+        <oldsource>Final third stayed within %1% of the first third.</oldsource>
+        <translation>ラスト1/3が最初の1/3から %1% の範囲内。</translation>
     </message>
     <message id="replay.moments.reasonBestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m quicker than the set average.</oldsource>
-        <translation>レップ {rep} がセット平均より {delta} 秒/500m 速い。</translation>
+        <oldsource>Rep %1 was %2s/500m quicker than the set average.</oldsource>
+        <translation>レップ %1 がセット平均より %2 秒/500m 速い。</translation>
     </message>
     <message id="replay.moments.reasonSlowestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m below the set average.</oldsource>
-        <translation>レップ {rep} がセット平均より {delta} 秒/500m 遅い。</translation>
+        <oldsource>Rep %1 was %2s/500m below the set average.</oldsource>
+        <translation>レップ %1 がセット平均より %2 秒/500m 遅い。</translation>
     </message>
     <message id="replay.lowRes">
         <source></source>
@@ -3378,8 +3385,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.chooseSession">
         <source></source>
-        <oldsource>Choose a {sport} session…</oldsource>
-        <translation>{sport} のセッションを選択…</translation>
+        <oldsource>Choose a %1 session…</oldsource>
+        <translation>%1 のセッションを選択…</translation>
     </message>
     <message id="replay.setPace">
         <source></source>
@@ -3418,13 +3425,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.ahead">
         <source></source>
-        <oldsource>▲ ahead by {m}m</oldsource>
-        <translation>▲ {m} m リード</translation>
+        <oldsource>▲ ahead by %1m</oldsource>
+        <translation>▲ %1 m リード</translation>
     </message>
     <message id="replay.behind">
         <source></source>
-        <oldsource>▼ behind by {m}m</oldsource>
-        <translation>▼ {m} m ビハインド</translation>
+        <oldsource>▼ behind by %1m</oldsource>
+        <translation>▼ %1 m ビハインド</translation>
     </message>
     <message id="replay.searchSessions">
         <source></source>
@@ -3438,33 +3445,33 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.raceVerdictWinSession">
         <source></source>
-        <oldsource>You beat your {date} {distance} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>{date} の {distance} に {seconds} 秒差で勝利（ゴール時 {m} m リード）</translation>
+        <oldsource>You beat your %1 %2 by %3s (you finished %4 m ahead)</oldsource>
+        <translation>%1 の %2 に %3 秒差で勝利（ゴール時 %4 m リード）</translation>
     </message>
     <message id="replay.raceVerdictLoseSession">
         <source></source>
-        <oldsource>Your {date} {distance} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{date} の {distance} に {seconds} 秒差で敗北（ゴール時 {m} m ビハインド）</translation>
+        <oldsource>Your %1 %2 beat you by %3s (you finished %4 m behind)</oldsource>
+        <translation>%1 の %2 に %3 秒差で敗北（ゴール時 %4 m ビハインド）</translation>
     </message>
     <message id="replay.raceVerdictWinPace">
         <source></source>
-        <oldsource>You beat the {pace} pace boat by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>{pace} ペースボートに {seconds} 秒差で勝利（ゴール時 {m} m リード）</translation>
+        <oldsource>You beat the %1 pace boat by %2s (you finished %3 m ahead)</oldsource>
+        <translation>%1 ペースボートに %2 秒差で勝利（ゴール時 %3 m リード）</translation>
     </message>
     <message id="replay.raceVerdictLosePace">
         <source></source>
-        <oldsource>The {pace} pace boat beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{pace} ペースボートに {seconds} 秒差で敗北（ゴール時 {m} m ビハインド）</translation>
+        <oldsource>The %1 pace boat beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>%1 ペースボートに %2 秒差で敗北（ゴール時 %3 m ビハインド）</translation>
     </message>
     <message id="replay.raceVerdictWinFile">
         <source></source>
-        <oldsource>You beat {name} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>{name} に {seconds} 秒差で勝利（ゴール時 {m} m リード）</translation>
+        <oldsource>You beat %1 by %2s (you finished %3 m ahead)</oldsource>
+        <translation>%1 に %2 秒差で勝利（ゴール時 %3 m リード）</translation>
     </message>
     <message id="replay.raceVerdictLoseFile">
         <source></source>
-        <oldsource>{name} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{name} に {seconds} 秒差で敗北（ゴール時 {m} m ビハインド）</translation>
+        <oldsource>%1 beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>%1 に %2 秒差で敗北（ゴール時 %3 m ビハインド）</translation>
     </message>
     <message id="replay.raceFinished">
         <source></source>
@@ -3473,9 +3480,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.restCountdown">
         <source></source>
-        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <oldsource>Rest %1 of %2: %3 left</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>休憩 {n}/{count}：残り {time}</translation>
+        <translation>休憩 %1/%2：残り %3</translation>
     </message>
     <message id="replay.play">
         <source></source>
@@ -3704,18 +3711,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.repComparisonN">
         <source></source>
-        <oldsource>Rep comparison ({n} reps)</oldsource>
-        <translation>レップ比較（{n} レップ）</translation>
+        <oldsource>Rep comparison (%1 reps)</oldsource>
+        <translation>レップ比較（%1 レップ）</translation>
     </message>
     <message id="replay.repComparisonRep">
         <source></source>
-        <oldsource>Rep {n}</oldsource>
-        <translation>レップ {n}</translation>
+        <oldsource>Rep %1</oldsource>
+        <translation>レップ %1</translation>
     </message>
     <message id="replay.repComparisonAvgPace">
         <source></source>
-        <oldsource>avg {pace}</oldsource>
-        <translation>平均 {pace}</translation>
+        <oldsource>avg %1</oldsource>
+        <translation>平均 %1</translation>
     </message>
     <message id="replay.repComparisonMetricPace">
         <source></source>
@@ -3939,18 +3946,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.racingSession">
         <source></source>
-        <oldsource>Racing your {date} session</oldsource>
-        <translation>{date} のセッションとレース</translation>
+        <oldsource>Racing your %1 session</oldsource>
+        <translation>%1 のセッションとレース</translation>
     </message>
     <message id="replay.racingFile">
         <source></source>
-        <oldsource>Racing {name}</oldsource>
-        <translation>{name} とレース</translation>
+        <oldsource>Racing %1</oldsource>
+        <translation>%1 とレース</translation>
     </message>
     <message id="replay.ghostYour">
         <source></source>
-        <oldsource>your {date}</oldsource>
-        <translation>あなたの {date}</translation>
+        <oldsource>your %1</oldsource>
+        <translation>あなたの %1</translation>
     </message>
     <message id="replay.loadSessionFailed">
         <source></source>
@@ -3964,8 +3971,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.pacingAt">
         <source></source>
-        <oldsource>Pacing at {pace}</oldsource>
-        <translation>{pace} でペーシング</translation>
+        <oldsource>Pacing at %1</oldsource>
+        <translation>%1 でペーシング</translation>
     </message>
     <message id="replay.noSamples">
         <source></source>
@@ -4239,8 +4246,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.racingAgainst">
         <source></source>
-        <oldsource>Racing: {name}</oldsource>
-        <translation>レース相手：{name}</translation>
+        <oldsource>Racing: %1</oldsource>
+        <translation>レース相手：%1</translation>
     </message>
     <message id="replay.compareAction">
         <source></source>
@@ -4524,8 +4531,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.factWorkouts">
         <source></source>
-        <oldsource>{n} workouts available to export</oldsource>
-        <translation>エクスポート可能なワークアウト {n} 件</translation>
+        <oldsource>%1 workouts available to export</oldsource>
+        <translation>エクスポート可能なワークアウト %1 件</translation>
     </message>
     <message id="settings.factDemo">
         <source></source>
@@ -4569,8 +4576,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.exportTcx">
         <source></source>
-        <oldsource>Workout #{id} · TCX</oldsource>
-        <translation>ワークアウト #{id} · TCX</translation>
+        <oldsource>Workout #%1 · TCX</oldsource>
+        <translation>ワークアウト #%1 · TCX</translation>
     </message>
     <message id="settings.syncTitle">
         <source></source>
@@ -4602,10 +4609,12 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>Sync is unavailable in demo mode — connect your logbook to sync real data.</oldsource>
         <translation>デモモードでは同期不可 — ログブックに接続して実データを同期してください。</translation>
     </message>
-    <message id="settings.lastSync">
+    <message id="settings.lastSync" numerus="yes">
         <source></source>
-        <oldsource>{total} workouts cached · last sync {date}</oldsource>
-        <translation>{total} ワークアウトをキャッシュ · 最終同期 {date}</translation>
+        <oldsource>%n workouts cached · last sync %1</oldsource>
+        <translation>
+            <numerusform>%n ワークアウトをキャッシュ · 最終同期 %1</numerusform>
+        </translation>
     </message>
     <message id="settings.neverSynced">
         <source></source>
@@ -4695,13 +4704,15 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.lastSyncError">
         <source></source>
-        <oldsource>{total} workouts · last sync failed: {message}</oldsource>
-        <translation>{total} ワークアウト · 前回の同期失敗: {message}</translation>
+        <oldsource>%1 workouts · last sync failed: %2</oldsource>
+        <translation>%1 ワークアウト · 前回の同期失敗: %2</translation>
     </message>
-    <message id="settings.partialCache">
+    <message id="settings.partialCache" numerus="yes">
         <source></source>
-        <oldsource>{n} workouts cached · history still loading</oldsource>
-        <translation>{n} ワークアウトをキャッシュ · 履歴はまだ読み込み中</translation>
+        <oldsource>%n workouts cached · history still loading</oldsource>
+        <translation>
+            <numerusform>%n ワークアウトをキャッシュ · 履歴はまだ読み込み中</numerusform>
+        </translation>
     </message>
     <message id="settings.exportPreviewCsv">
         <source></source>
@@ -4947,8 +4958,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="compare.alignedNote">
         <source></source>
-        <oldsource>Aligned over {distance}</oldsource>
-        <translation>{distance} で位置合わせ</translation>
+        <oldsource>Aligned over %1</oldsource>
+        <translation>%1 で位置合わせ</translation>
     </message>
     <message id="compare.noStrokeData">
         <source></source>
@@ -4972,23 +4983,23 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="compare.verdictTimeA">
         <source></source>
-        <oldsource>Workout A was {seconds}s faster</oldsource>
-        <translation>ワークアウト A が {seconds} 秒速い</translation>
+        <oldsource>Workout A was %1s faster</oldsource>
+        <translation>ワークアウト A が %1 秒速い</translation>
     </message>
     <message id="compare.verdictTimeB">
         <source></source>
-        <oldsource>Workout B was {seconds}s faster</oldsource>
-        <translation>ワークアウト B が {seconds} 秒速い</translation>
+        <oldsource>Workout B was %1s faster</oldsource>
+        <translation>ワークアウト B が %1 秒速い</translation>
     </message>
     <message id="compare.verdictPaceA">
         <source></source>
-        <oldsource>Workout A was {delta} faster</oldsource>
-        <translation>ワークアウト A が {delta} 速い</translation>
+        <oldsource>Workout A was %1 faster</oldsource>
+        <translation>ワークアウト A が %1 速い</translation>
     </message>
     <message id="compare.verdictPaceB">
         <source></source>
-        <oldsource>Workout B was {delta} faster</oldsource>
-        <translation>ワークアウト B が {delta} 速い</translation>
+        <oldsource>Workout B was %1 faster</oldsource>
+        <translation>ワークアウト B が %1 速い</translation>
     </message>
     <message id="compare.statTime">
         <source></source>
@@ -5081,9 +5092,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.appVersion">
         <source></source>
-        <oldsource>Version {version}</oldsource>
+        <oldsource>Version %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>バージョン {version}</translation>
+        <translation>バージョン %1</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
@@ -5105,9 +5116,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
-        <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
+        <oldsource>Rate limit reached — retrying in %1s</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>レート制限に達しました — {seconds} 秒後に再試行します</translation>
+        <translation>レート制限に達しました — %1 秒後に再試行します</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
@@ -5123,9 +5134,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="nav.about">
         <source></source>
-        <oldsource>About {app}</oldsource>
+        <oldsource>About %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>{app} について</translation>
+        <translation>%1 について</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
@@ -5159,9 +5170,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
-        <oldsource>A&amp;bout {app}</oldsource>
+        <oldsource>A&amp;bout %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>{app} について(&amp;B)</translation>
+        <translation>%1 について(&amp;B)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>

@@ -39,7 +39,7 @@ Pane {
             spacing: Theme.spacingXxLarge
 
             Label {
-                text: Tr.t("nav.dashboard")
+                text: qsTrId("nav.dashboard")
                 font: Theme.pageTitle
                 color: Theme.textPrimary
                 Accessible.name: text
@@ -64,7 +64,7 @@ Pane {
                     MetricTile {
                         required property var modelData
                         Layout.fillWidth: true
-                        label: Tr.t(modelData.labelId)
+                        label: qsTrId(modelData.labelId)
                         value: modelData.valueText
                         valueColor: Theme.metricColor(modelData.role)
                     }
@@ -78,7 +78,7 @@ Pane {
                 visible: pbRepeater.count > 0
 
                 Label {
-                    text: Tr.t("dashboard.pbTitle")
+                    text: qsTrId("dashboard.pbTitle")
                     font: Theme.sectionHeadline
                     color: Theme.textPrimary
                     Accessible.name: text
@@ -107,7 +107,7 @@ Pane {
                             padding: Theme.spacingLarge
                             Accessible.name: modelData.label + " "
                                              + modelData.sportName + " "
-                                             + Tr.t("dashboard.pbTag")
+                                             + qsTrId("dashboard.pbTag")
                             Accessible.description: modelData.timeText + ", "
                                                     + modelData.paceText + ", "
                                                     + modelData.dateText
@@ -190,7 +190,7 @@ Pane {
                     radius: Theme.radiusLarge
                     border.width: Theme.cardBorderWidth
                     border.color: Theme.separator
-                    Accessible.name: Tr.t("dashboard.bySport")
+                    Accessible.name: qsTrId("dashboard.bySport")
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -199,7 +199,7 @@ Pane {
 
                         Label {
                             id: sportTitle
-                            text: Tr.t("dashboard.bySport")
+                            text: qsTrId("dashboard.bySport")
                             font: Theme.sectionHeadline
                             color: Theme.textPrimary
                             Accessible.ignored: true
@@ -265,7 +265,7 @@ Pane {
                     radius: Theme.radiusLarge
                     border.width: Theme.cardBorderWidth
                     border.color: Theme.separator
-                    Accessible.name: Tr.t("dashboard.trendTitle")
+                    Accessible.name: qsTrId("dashboard.trendTitle")
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -274,7 +274,7 @@ Pane {
 
                         Label {
                             id: trendTitle
-                            text: Tr.t("dashboard.trendTitle")
+                            text: qsTrId("dashboard.trendTitle")
                             font: Theme.sectionHeadline
                             color: Theme.textPrimary
                             Accessible.ignored: true
@@ -282,8 +282,7 @@ Pane {
                         Label {
                             id: trendSubtitle
                             Layout.bottomMargin: Theme.spacingMedium
-                            text: Tr.t("dashboard.likeForLike",
-                                       { sport: Library.paceSportName })
+                            text: qsTrId("dashboard.likeForLike").arg(Library.paceSportName)
                             font: Theme.subheadline
                             color: Theme.textSecondary
                             Accessible.ignored: true

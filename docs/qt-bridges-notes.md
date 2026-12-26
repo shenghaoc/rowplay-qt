@@ -192,7 +192,8 @@ defect, thus CI also runs the quick gate walk on a release build.
 - Workaround: `QQmlApplicationEngine` loads `i18n/qml_<lang>.qm` from the
   directory of the main QML file and loads it again when `Qt.uiLanguage`
   changes. QML assigns `Qt.uiLanguage` imperatively, because a `Binding`
-  cannot target it.
+  cannot target it. A new engine loads the catalogue of the default
+  `QLocale`, thus `run` sets that default first (`QtLocale::set_default`).
 - Qt's own strings: `build.rs` compiles each `qml_<lang>.qm` with a
   dependency on `qtbase_<lang>.qm` and embeds the two files together. Qt
   loads a dependency from the directory of the catalogue. Qt searches the
@@ -728,8 +729,6 @@ The rowing water samples a second `View3D` that imports the same scene.
   `availableWidth` for the child.
 - A checkable `AbstractButton` reports the CheckBox role. An explicit
   `Accessible.role: Accessible.Button` hides the toggle state.
-- The QML engine has no `String.prototype.replaceAll`. Use
-  `split(...).join(...)` (`Tr.qml`).
 
 ### Qt Graphs
 

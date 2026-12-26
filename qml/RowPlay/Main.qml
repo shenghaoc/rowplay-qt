@@ -215,7 +215,7 @@ ApplicationWindow {
                         anchors.leftMargin: Theme.spacingMedium
                         anchors.verticalCenter: parent.verticalCenter
                         glyph: "sidebar.left"
-                        text: Tr.t("dashboard.sectionWorkoutsEyebrow")
+                        text: qsTrId("dashboard.sectionWorkoutsEyebrow")
                         shortcutText: Tr.keys(sidebarShortcut)
                         checkable: true
                         checked: sidebarDrawer.shown
@@ -237,7 +237,7 @@ ApplicationWindow {
                         CommandButton {
                             id: closeReplayButton
                             glyph: "chevron.left"
-                            text: Tr.t("common.back")
+                            text: qsTrId("common.back")
                             shortcutText: Tr.keys(escapeShortcut)
                             onClicked: Library.closeReplay()
                         }
@@ -270,12 +270,12 @@ ApplicationWindow {
                         x: Math.max(leadingEdge,
                                     Math.min(Math.round((parent.width - width) / 2),
                                              trailingButtons.x - Theme.spacingLarge - width))
-                        model: [Tr.t("dashboard.all")].concat(Library.sportNames)
+                        model: [qsTrId("dashboard.all")].concat(Library.sportNames)
                         currentIndex: Library.sportFilterIndex
                         onActivated: function(index) {
                             Library.setSportFilter(index)
                         }
-                        Accessible.name: Tr.t("workoutList.filtersTitle")
+                        Accessible.name: qsTrId("workoutList.filtersTitle")
                     }
 
                     RowLayout {
@@ -288,7 +288,7 @@ ApplicationWindow {
 
                         CommandButton {
                             glyph: "arrow.clockwise"
-                            text: Tr.t("pwa.reload")
+                            text: qsTrId("pwa.reload")
                             shortcutText: Tr.keys(refreshShortcut)
                             enabled: !Sync.isRunning
                             onClicked: Library.reload()
@@ -296,7 +296,7 @@ ApplicationWindow {
 
                         CommandButton {
                             glyph: "sliders"
-                            text: Tr.t("settings.title")
+                            text: qsTrId("settings.title")
                             shortcutText: Tr.keys(preferencesShortcut.nativeText.length > 0
                                                   ? preferencesShortcut : preferencesFallback)
                             checkable: true
@@ -308,7 +308,7 @@ ApplicationWindow {
                             id: menuButton
                             visible: !root.isMac
                             glyph: "line.3.horizontal"
-                            text: Tr.t("nav.menuOpen")
+                            text: qsTrId("nav.menuOpen")
                             onClicked: appMenu.open()
 
                             // The application menu of Windows and Linux. Each
@@ -322,20 +322,20 @@ ApplicationWindow {
                                 MenuItem {
                                     id: dashboardItem
                                     text: Tr.m("nav.dashboard")
-                                    Accessible.name: Tr.t("nav.dashboard")
+                                    Accessible.name: qsTrId("nav.dashboard")
                                     onTriggered: root.showDashboard()
                                 }
                                 MenuItem {
                                     id: searchItem
                                     text: Tr.m("workoutList.search")
-                                    Accessible.name: Tr.t("workoutList.search")
+                                    Accessible.name: qsTrId("workoutList.search")
                                     enabled: findShortcut.enabled
                                     onTriggered: root.focusSearch()
                                 }
                                 MenuItem {
                                     id: reloadItem
                                     text: Tr.m("pwa.reload")
-                                    Accessible.name: Tr.t("pwa.reload")
+                                    Accessible.name: qsTrId("pwa.reload")
                                     enabled: !Sync.isRunning
                                     onTriggered: Library.reload()
                                 }
@@ -343,13 +343,13 @@ ApplicationWindow {
                                 MenuItem {
                                     id: settingsItem
                                     text: Tr.m("settings.title")
-                                    Accessible.name: Tr.t("settings.title")
+                                    Accessible.name: qsTrId("settings.title")
                                     onTriggered: root.showSettings()
                                 }
                                 MenuItem {
                                     id: aboutItem
-                                    text: Tr.m("nav.about", { app: root.title })
-                                    Accessible.name: Tr.t("nav.about", { app: root.title })
+                                    text: Tr.m("nav.about").arg(root.title)
+                                    Accessible.name: qsTrId("nav.about").arg(root.title)
                                     onTriggered: aboutDialog.open()
                                 }
                             }
@@ -431,7 +431,7 @@ ApplicationWindow {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: Tr.t("landing.title1")
+                                    text: qsTrId("landing.title1")
                                     font: Theme.pageTitle
                                     color: Theme.textPrimary
                                     wrapMode: Text.WordWrap
@@ -440,7 +440,7 @@ ApplicationWindow {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: Tr.t("landing.lead")
+                                    text: qsTrId("landing.lead")
                                     font: Theme.body
                                     color: Theme.textSecondary
                                     wrapMode: Text.WordWrap
@@ -455,14 +455,14 @@ ApplicationWindow {
 
                                 Button {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: Tr.t("landing.exploreDemo")
+                                    text: qsTrId("landing.exploreDemo")
                                     highlighted: true
                                     Accessible.name: text
                                     onClicked: Settings.setDemoModeEnabled(true)
                                 }
                                 Button {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: Tr.t("landing.connect")
+                                    text: qsTrId("landing.connect")
                                     Accessible.name: text
                                     onClicked: root.showSettings()
                                 }
@@ -579,7 +579,7 @@ ApplicationWindow {
 
             Label {
                 Layout.fillWidth: true
-                text: Tr.t("common.tagline")
+                text: qsTrId("common.tagline")
                 font: Theme.body
                 color: Theme.textPrimary
                 wrapMode: Text.WordWrap
@@ -587,14 +587,14 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: Tr.t("settings.appVersion", { version: Settings.appVersion })
+                text: qsTrId("settings.appVersion").arg(Settings.appVersion)
                 font: Theme.subheadline
                 color: Theme.textSecondary
                 Accessible.name: text
             }
             Label {
                 Layout.fillWidth: true
-                text: Tr.t("common.notAffiliated")
+                text: qsTrId("common.notAffiliated")
                 font: Theme.subheadline
                 color: Theme.textSecondary
                 wrapMode: Text.WordWrap
@@ -611,7 +611,7 @@ ApplicationWindow {
 
                 Button {
                     id: logFolderButton
-                    text: Tr.t("about.openLogFolder")
+                    text: qsTrId("about.openLogFolder")
                     Accessible.name: text
                     Accessible.description: Settings.logFolderPath
                     onClicked: aboutDialog.logFolderFailed =
@@ -633,7 +633,7 @@ ApplicationWindow {
                 Label {
                     Layout.fillWidth: true
                     visible: aboutDialog.logFolderFailed
-                    text: Tr.t("about.logFolderFailed")
+                    text: qsTrId("about.logFolderFailed")
                     font: Theme.subheadline
                     color: Theme.alertRed
                     wrapMode: Text.WordWrap
@@ -664,7 +664,7 @@ ApplicationWindow {
                 }
                 Platform.MenuItem {
                     role: Platform.MenuItem.PreferencesRole
-                    text: Tr.t("settings.title")
+                    text: qsTrId("settings.title")
                     onTriggered: root.showSettings()
                 }
                 Platform.MenuItem {

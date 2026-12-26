@@ -534,13 +534,13 @@ ADR 0002 and ADR 0021 give the licences of the assets.
 [i18n/README.md](i18n/README.md) gives the catalogues and their rules. The
 [design system](docs/design-system.md#access-keys) gives the access keys.
 
-- Each `Tr.t("…")` id in `qml/` must be in the catalogues.
+- Each `qsTrId("…")` id in `qml/` must be in the catalogues.
 - Do not translate Concept2, RowErg, SkiErg and BikeErg. They are Concept2
   trademarks.
 - The Qt strings follow the same language (ADR 0013).
 - The Settings title of the macOS application menu is in
   `crates/rowplay-app/src/macos_app_menu.rs`, not in `i18n/`. It is in the
-  Qt `MAC_APPLICATION_MENU` context and is not a `Tr.t` id. The QML gate
+  Qt `MAC_APPLICATION_MENU` context and is not a `qsTrId` id. The QML gate
   examines it.
 
 ## Documentation
