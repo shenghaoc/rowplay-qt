@@ -219,7 +219,7 @@ pub fn gate_table(count: u16) -> String {
 
 /// The facts of the course that the authored SkiErg environment must agree
 /// with: the snow edge and its height, and the gates of each tier.
-/// `cargo xtask blender` gives them to
+/// `just blender` gives them to
 /// `tools/blender/export_ski_environment.py`, which records them in the
 /// `skiEnvironment` section of `MANIFEST.json`.
 #[must_use]
@@ -303,7 +303,7 @@ mod tests {
     }
 
     /// The exporter examined the committed environment against this course.
-    /// If this test fails, run `cargo xtask blender ski-environment`.
+    /// If this test fails, run `just blender ski-environment`.
     #[test]
     fn the_authored_environment_agrees_with_the_course() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

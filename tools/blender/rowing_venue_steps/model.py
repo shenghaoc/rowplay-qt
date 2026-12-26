@@ -11,7 +11,7 @@ at them and correct the step before you go to the next one.
 `--look` writes the renders to DIR. They show the CC0 maps of `.cache/cc0/`
 (`cargo xtask assets fetch`). Without it, the steps render nothing. `--only`
 runs the given steps and does not write the file. After the last step,
-`cargo xtask blender dressing` exports the GLB.
+`just blender dressing` exports the GLB.
 """
 
 import argparse

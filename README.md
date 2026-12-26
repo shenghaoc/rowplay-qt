@@ -46,6 +46,8 @@ token is not necessary.
   with `rustfmt` and `clippy`.
 - Qt 6.12 with the Quick 3D, Shader Tools, Quick Timeline and Graphs
   modules, a C++ toolchain, and `qmake` on `PATH` (or `QMAKE` set).
+- [just](https://just.systems), optional: the `justfile` gives the commands
+  for development. On Windows, just also needs PowerShell 7.3 or later.
 
 `build.rs` finds the Qt tools through `qmake`.
 
@@ -243,11 +245,12 @@ crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options,
 crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
 crates/rowplay-quicktest/  Qt Quick Test for the QML component tests (development only)
-crates/xtask/              cargo xtask: launch-check, blender, hero-fit
+crates/xtask/              cargo xtask: launch-check, assets, hero-fit, qmltypes, qmllint
 qml/                       QML modules and rowplay.qrc
 assets/                    vendored .glb files, textures and icons (ASSET_PROVENANCE.md)
 packaging/                 macOS Info.plist, Linux .desktop and AppStream, Windows Inno Setup script
 i18n/                      Qt .ts catalogues
+justfile                   the commands for development (`just` lists them)
 tools/                     packaging scripts, CI scripts and the Blender asset pipeline
 tests/fixtures/            test fixtures, manifest.json (SHA-256) and PROVENANCE.md
 docs/                      architecture, CI and releases, roadmap, design system, Qt Bridges notes, source map, ADRs

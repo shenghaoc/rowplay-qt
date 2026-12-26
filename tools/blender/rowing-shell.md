@@ -11,7 +11,7 @@ the repository.
 ```text
 blender -b --factory-startup --python-exit-code 1 \
     --python tools/blender/rowing_shell_steps/model.py -- --look DIR
-cargo xtask blender shell
+just blender shell
 ```
 
 The first command makes the `.blend` file again and writes the renders to

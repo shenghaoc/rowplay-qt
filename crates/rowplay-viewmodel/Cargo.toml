@@ -29,5 +29,10 @@ gltf = { workspace = true, features = ["utils"] }
 proptest.workspace = true
 quick-xml.workspace = true
 
+# `cargo test` runs the tests of an example only with `test = true`.
+[[example]]
+name = "accept_athlete"
+test = true
+
 [lints]
 workspace = true

@@ -11,31 +11,30 @@ documents:
 
 ## Build and test
 
+[just](https://just.systems) runs the commands. The `justfile` in the root
+sets the lowest version, `just` lists the recipes and `just --show <recipe>`
+prints one. On Windows, just runs them in `pwsh` (PowerShell 7.3 or later).
+CI and the package scripts call Cargo and do not need just.
+
 ```bash
-cargo build                                   # all crates (needs qmake on PATH, or QMAKE=/path/to/qmake)
-cargo test                                    # all tests, with the gate walk
-cargo test --workspace --exclude rowplay-app  # all tests but those of the app
-ROWPLAY_KEYRING_TESTS=1 cargo test -p rowplay-platform   # opt-in OS keychain round trip
-cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
-cargo xtask qmllint                           # qmllint over qml/, after the app build
-cargo xtask qmltypes                          # after a change to a Rust QML singleton
-cargo run -p rowplay-app                      # the app (demo data by default)
-cargo test -p rowplay-app --test qml_runtime_gate        # QML runtime-error gate (any QPA)
-cargo test -p rowplay-app --test quick                   # QML component tests ("QML component tests")
-# headless screenshot + gate test (Linux, Mesa):
-QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
-  ROWPLAY_GATE_NO_WINDOW_MANAGER=1 ROWPLAY_QT_SMOKE=1 ROWPLAY_SMOKE_ARTIFACT_DIR=$PWD/artifacts \
-  ROWPLAY_SMOKE_SCREENSHOT_DIR=$PWD/artifacts \
-  xvfb-run -a cargo test -p rowplay-app
+just build                        # all crates (needs qmake on PATH, or QMAKE=/path/to/qmake)
+just test                         # all tests, with the gate walk
+just test --workspace --exclude rowplay-app   # all tests but those of the app
+just test-keyring                 # opt-in OS keychain round trip
+just fmt --check
+just clippy
+cargo xtask qmllint               # qmllint over qml/, after the app build
+cargo xtask qmltypes              # after a change to a Rust QML singleton
+just run                          # the app (demo data by default)
+just gate                         # QML runtime-error gate (any QPA)
+just quick                        # QML component tests ("QML component tests")
+# headless screenshot + gate test (Linux, Mesa), with the captures in artifacts/:
+just test-xvfb
+# the quick gate profile (see "Gate profiles"):
+ROWPLAY_GATE_PROFILE=quick just test-xvfb --test qml_runtime_gate -- --nocapture
 # on a Wayland desktop the same tests run without Xvfb:
 QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 \
   ROWPLAY_QT_SMOKE=1 ROWPLAY_SMOKE_ARTIFACT_DIR=$PWD/artifacts cargo test -p rowplay-app
-# the quick gate profile (see "Gate profiles"):
-ROWPLAY_GATE_PROFILE=quick QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
-  LIBGL_ALWAYS_SOFTWARE=1 ROWPLAY_GATE_NO_WINDOW_MANAGER=1 ROWPLAY_SMOKE_ARTIFACT_DIR=$PWD/artifacts \
-  ROWPLAY_SMOKE_SCREENSHOT_DIR=$PWD/artifacts \
-  xvfb-run -a cargo test -p rowplay-app --test qml_runtime_gate -- --nocapture
 git diff --check
 ```
 
@@ -58,8 +57,8 @@ Rules:
 - For work on the replay (the 3D scene, the materials, the athlete), a CI
   pass is not sufficient. Run the application locally, and let an agent
   with computer use examine the result.
-- If `cargo build` fails locally, repair the environment
-  before you start 3D work.
+- If `cargo build` fails locally, repair the environment before you
+  start 3D work.
 - For a fast result, run the tests of the crate that you change:
   `cargo test -p <crate>`. Then run `cargo test`.
 - Put changes to the dev profile in `.cargo/config.toml`, not in

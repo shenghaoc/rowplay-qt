@@ -29,7 +29,7 @@ read from the exported `ski-dressing.glb` and its floodlight table, each at
 the tiers that show it.
 
 The course comes from `rowplay_viewmodel::replay::piste`
-(`environment_contract`). `cargo xtask blender` gives it to `build_all.py`
+(`environment_contract`). `just blender` gives it to `build_all.py`
 as `--ski-course`, thus this script has no copy of the course dimensions.
 """
 
@@ -208,7 +208,7 @@ def exported_grounds(glb):
         source = sorted(tuple(sorted(single[i] for i in t.vertices)) for t in mesh.loop_triangles)
         if sorted(tuple(sorted(t)) for t in triangles) != source:
             raise ContractError(f"the triangles of {name} in {Path(glb).name} are not the triangles of the open "
-                                "file; export the environment again (cargo xtask blender ski-environment)")
+                                "file; export the environment again (just blender ski-environment)")
         points = [p for t in triangles for p in t]
         grounds.append(BVHTree.FromPolygons(points, [(i, i + 1, i + 2) for i in range(0, len(points), 3)]))
     return grounds
@@ -273,7 +273,7 @@ def _dressing_shapes(authored):
     glb, table = Path(authored) / DRESSING_GLB, Path(authored) / DRESSING_FLOODLIGHT
     if not glb.is_file() or not table.is_file():
         raise ContractError(f"the forest keeps away from the SkiErg dressing: {glb.name} and {table.name} "
-                            f"are missing (cargo xtask blender ski-dressing)")
+                            f"are missing (just blender ski-dressing)")
     doc = _glb_json(glb)
     shapes = []
     for mesh in doc["meshes"]:
