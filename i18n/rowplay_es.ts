@@ -25,13 +25,13 @@
     </message>
     <message id="liveMode.intervalSec">
         <source></source>
-        <oldsource>{n}s</oldsource>
-        <translation>{n} s</translation>
+        <oldsource>%1s</oldsource>
+        <translation>%1 s</translation>
     </message>
     <message id="liveMode.intervalMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} min</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 min</translation>
     </message>
     <message id="liveMode.lastPollLabel">
         <source></source>
@@ -60,13 +60,13 @@
     </message>
     <message id="liveMode.newWorkout">
         <source></source>
-        <oldsource>New workout — {distance} · {time} · {sport}</oldsource>
-        <translation>Entrenamiento nuevo — {distance} · {time} · {sport}</translation>
+        <oldsource>New workout — %1 · %2 · %3</oldsource>
+        <translation>Entrenamiento nuevo — %1 · %2 · %3</translation>
     </message>
     <message id="liveMode.newWorkouts">
         <source></source>
-        <oldsource>{count} new workouts synced</oldsource>
-        <translation>{count} entrenamientos nuevos sincronizados</translation>
+        <oldsource>%1 new workouts synced</oldsource>
+        <translation>%1 entrenamientos nuevos sincronizados</translation>
     </message>
     <message id="liveMode.view">
         <source></source>
@@ -98,10 +98,13 @@
         <oldsource>Live sync resumed</oldsource>
         <translation>Sincronización en vivo reanudada</translation>
     </message>
-    <message id="liveMode.warning">
+    <message id="liveMode.warning" numerus="yes">
         <source></source>
-        <oldsource>Live sync has failed {count} times in a row</oldsource>
-        <translation>La sincronización en vivo ha fallado {count} veces seguidas</translation>
+        <oldsource>Live sync has failed %n times in a row</oldsource>
+        <translation>
+            <numerusform>La sincronización en vivo ha fallado %n vez</numerusform>
+            <numerusform>La sincronización en vivo ha fallado %n veces seguidas</numerusform>
+        </translation>
     </message>
     <message id="annotations.title">
         <source></source>
@@ -150,8 +153,8 @@
     </message>
     <message id="annotations.seekTo">
         <source></source>
-        <oldsource>Seek to {time}</oldsource>
-        <translation>Ir a {time}</translation>
+        <oldsource>Seek to %1</oldsource>
+        <translation>Ir a %1</translation>
     </message>
     <message id="annotations.timestampLabel">
         <source></source>
@@ -230,8 +233,8 @@
     </message>
     <message id="leaderboard.athletes">
         <source></source>
-        <oldsource>{n} athletes</oldsource>
-        <translation>{n} atletas</translation>
+        <oldsource>%1 athletes</oldsource>
+        <translation>%1 atletas</translation>
     </message>
     <message id="leaderboard.open">
         <source></source>
@@ -265,8 +268,8 @@
     </message>
     <message id="leaderboard.publishOk">
         <source></source>
-        <oldsource>Published — you are rank {rank} on {sport} {distance}.</oldsource>
-        <translation>Publicado — eres el puesto {rank} en {sport} {distance}.</translation>
+        <oldsource>Published — you are rank %1 on %2 %3.</oldsource>
+        <translation>Publicado — eres el puesto %1 en %2 %3.</translation>
     </message>
     <message id="leaderboard.publishOffBoard">
         <source></source>
@@ -383,20 +386,35 @@
         <oldsource>Syncing…</oldsource>
         <translation>Sincronizando…</translation>
     </message>
-    <message id="sync.done">
+    <message id="sync.added" numerus="yes">
         <source></source>
-        <oldsource>{added} new · {total} total workouts cached</oldsource>
-        <translation>{added} nuevos · {total} entrenamientos en caché</translation>
+        <oldsource>%n new</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>
+            <numerusform>%n nuevo</numerusform>
+            <numerusform>%n nuevos</numerusform>
+        </translation>
+    </message>
+    <message id="sync.done" numerus="yes">
+        <source></source>
+        <oldsource>%1 · %n total workouts cached</oldsource>
+        <translation>
+            <numerusform>%1 · %n entrenamiento en caché</numerusform>
+            <numerusform>%1 · %n entrenamientos en caché</numerusform>
+        </translation>
     </message>
     <message id="sync.failed">
         <source></source>
         <oldsource>Sync failed</oldsource>
         <translation>Error al sincronizar</translation>
     </message>
-    <message id="sync.incrementalDone">
+    <message id="sync.incrementalDone" numerus="yes">
         <source></source>
-        <oldsource>Caught up — {total} workouts cached</oldsource>
-        <translation>Al día — {total} entrenamientos en caché</translation>
+        <oldsource>Caught up — %n workouts cached</oldsource>
+        <translation>
+            <numerusform>Al día — %n entrenamiento en caché</numerusform>
+            <numerusform>Al día — %n entrenamientos en caché</numerusform>
+        </translation>
     </message>
     <message id="sync.retry">
         <source></source>
@@ -410,8 +428,8 @@
     </message>
     <message id="sync.errorHint">
         <source></source>
-        <oldsource>{message}</oldsource>
-        <translation>{message}</translation>
+        <oldsource>%1</oldsource>
+        <translation>%1</translation>
     </message>
     <message id="sync.demoUnavailable">
         <source></source>
@@ -430,13 +448,13 @@
     </message>
     <message id="sync.historyWindow">
         <source></source>
-        <oldsource>Showing the last {months} months — loading older history…</oldsource>
-        <translation>Mostrando los últimos {months} meses — cargando historial anterior…</translation>
+        <oldsource>Showing the last %1 months — loading older history…</oldsource>
+        <translation>Mostrando los últimos %1 meses — cargando historial anterior…</translation>
     </message>
     <message id="sync.historyBackfilling">
         <source></source>
-        <oldsource>{total} workouts · history back to {date}</oldsource>
-        <translation>{total} entrenamientos · historial hasta {date}</translation>
+        <oldsource>%1 workouts · history back to %2</oldsource>
+        <translation>%1 entrenamientos · historial hasta %2</translation>
     </message>
     <message id="sync.historyComplete">
         <source></source>
@@ -1248,8 +1266,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.syncedNote">
         <source></source>
-        <oldsource>{total} workouts · last synced {date}</oldsource>
-        <translation>{total} entrenamientos · última sincronización {date}</translation>
+        <oldsource>%1 workouts · last synced %2</oldsource>
+        <translation>%1 entrenamientos · última sincronización %2</translation>
     </message>
     <message id="dashboard.recentNote">
         <source></source>
@@ -1288,8 +1306,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.vsAvg">
         <source></source>
-        <oldsource>vs your {sport} avg</oldsource>
-        <translation>vs tu media en {sport}</translation>
+        <oldsource>vs your %1 avg</oldsource>
+        <translation>vs tu media en %1</translation>
     </message>
     <message id="dashboard.sessions">
         <source></source>
@@ -1413,8 +1431,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.tour.dismissHint">
         <source></source>
-        <oldsource>Dismiss {title}</oldsource>
-        <translation>Cerrar {title}</translation>
+        <oldsource>Dismiss %1</oldsource>
+        <translation>Cerrar %1</translation>
     </message>
     <message id="dashboard.tour.latestReplay.title">
         <source></source>
@@ -1523,8 +1541,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.likeForLike">
         <source></source>
-        <oldsource>{sport}, like-for-like distance</oldsource>
-        <translation>{sport}, misma distancia</translation>
+        <oldsource>%1, like-for-like distance</oldsource>
+        <translation>%1, misma distancia</translation>
     </message>
     <message id="dashboard.mPace">
         <source></source>
@@ -1548,33 +1566,33 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.holdingSteady">
         <source></source>
-        <oldsource>Holding steady — {metric} flat over {days} days</oldsource>
-        <translation>Estable — {metric} plano en {days} días</translation>
+        <oldsource>Holding steady — %1 flat over %2 days</oldsource>
+        <translation>Estable — %1 plano en %2 días</translation>
     </message>
     <message id="dashboard.improving">
         <source></source>
-        <oldsource>Improving — {change} over {days} days</oldsource>
-        <translation>Mejorando — {change} en {days} días</translation>
+        <oldsource>Improving — %1 over %2 days</oldsource>
+        <translation>Mejorando — %1 en %2 días</translation>
     </message>
     <message id="dashboard.slipping">
         <source></source>
-        <oldsource>Slipping — {change} over {days} days</oldsource>
-        <translation>Bajando — {change} en {days} días</translation>
+        <oldsource>Slipping — %1 over %2 days</oldsource>
+        <translation>Bajando — %1 en %2 días</translation>
     </message>
     <message id="dashboard.faster">
         <source></source>
-        <oldsource>{delta} faster</oldsource>
-        <translation>{delta} más rápido</translation>
+        <oldsource>%1 faster</oldsource>
+        <translation>%1 más rápido</translation>
     </message>
     <message id="dashboard.slower">
         <source></source>
-        <oldsource>{delta} slower</oldsource>
-        <translation>{delta} más lento</translation>
+        <oldsource>%1 slower</oldsource>
+        <translation>%1 más lento</translation>
     </message>
     <message id="dashboard.emptyTrend">
         <source></source>
-        <oldsource>Only {n} session in this band — log another {band} to see a trend.</oldsource>
-        <translation>Solo {n} sesión en este rango — registra otro {band} para ver la tendencia.</translation>
+        <oldsource>Only %1 session in this band — log another %2 to see a trend.</oldsource>
+        <translation>Solo %1 sesión en este rango — registra otro %2 para ver la tendencia.</translation>
     </message>
     <message id="dashboard.dpsTrend.title">
         <source></source>
@@ -1638,18 +1656,18 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.calActiveDays">
         <source></source>
-        <oldsource>{n} active days</oldsource>
-        <translation>{n} días activos</translation>
+        <oldsource>%1 active days</oldsource>
+        <translation>%1 días activos</translation>
     </message>
     <message id="dashboard.calCurrentStreak">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>Racha de {n} días</translation>
+        <oldsource>%1-day streak</oldsource>
+        <translation>Racha de %1 días</translation>
     </message>
     <message id="dashboard.calLongestStreak">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>Máxima: {n} días</translation>
+        <oldsource>Longest: %1 days</oldsource>
+        <translation>Máxima: %1 días</translation>
     </message>
     <message id="dashboard.calLess">
         <source></source>
@@ -1663,18 +1681,18 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.calTooltip">
         <source></source>
-        <oldsource>{date} · {sessions} sessions · {volume}</oldsource>
-        <translation>{date} · {sessions} sesiones · {volume}</translation>
+        <oldsource>%1 · %2 sessions · %3</oldsource>
+        <translation>%1 · %2 sesiones · %3</translation>
     </message>
     <message id="dashboard.calEmpty">
         <source></source>
-        <oldsource>{date} · no training</oldsource>
-        <translation>{date} · sin entrenamiento</translation>
+        <oldsource>%1 · no training</oldsource>
+        <translation>%1 · sin entrenamiento</translation>
     </message>
     <message id="dashboard.calAria">
         <source></source>
-        <oldsource>Training calendar, {active} active days, {streak}-day current streak</oldsource>
-        <translation>Calendario de entrenamiento, {active} días activos, racha actual de {streak} días</translation>
+        <oldsource>Training calendar, %1 active days, %2-day current streak</oldsource>
+        <translation>Calendario de entrenamiento, %1 días activos, racha actual de %2 días</translation>
     </message>
     <message id="dashboard.calDowSun">
         <source></source>
@@ -1933,8 +1951,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.goalsYear">
         <source></source>
-        <oldsource>{year} goal</oldsource>
-        <translation>Meta {year}</translation>
+        <oldsource>%1 goal</oldsource>
+        <translation>Meta %1</translation>
     </message>
     <message id="dashboard.goalsKindMeters">
         <source></source>
@@ -1978,53 +1996,47 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.goalsProgress">
         <source></source>
-        <oldsource>{current} / {target}</oldsource>
-        <translation>{current} / {target}</translation>
+        <oldsource>%1 / %2</oldsource>
+        <translation>%1 / %2</translation>
     </message>
     <message id="dashboard.goalsPct">
         <source></source>
-        <oldsource>{pct}% complete</oldsource>
-        <translation>{pct}% completado</translation>
+        <oldsource>%1% complete</oldsource>
+        <translation>%1% completado</translation>
     </message>
     <message id="dashboard.goalsOnPace">
         <source></source>
-        <oldsource>On pace — projected {projected} by year end</oldsource>
-        <translation>En ritmo — proyectado {projected} a fin de año</translation>
+        <oldsource>On pace — projected %1 by year end</oldsource>
+        <translation>En ritmo — proyectado %1 a fin de año</translation>
     </message>
     <message id="dashboard.goalsBehind">
         <source></source>
-        <oldsource>Behind pace — projected {projected} · need {needed} more</oldsource>
-        <translation>Por debajo del ritmo — proyectado {projected} · faltan {needed}</translation>
+        <oldsource>Behind pace — projected %1 · need %2 more</oldsource>
+        <translation>Por debajo del ritmo — proyectado %1 · faltan %2</translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent">
+    <message id="dashboard.goalsStreakCurrent" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>Racha de {n} días</translation>
+        <oldsource>%n-day streak</oldsource>
+        <translation>
+            <numerusform>Racha de %n día</numerusform>
+            <numerusform>Racha de %n días</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent_one">
+    <message id="dashboard.goalsStreakLongest" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>Racha de {n} día</translation>
+        <oldsource>Longest: %n days</oldsource>
+        <translation>
+            <numerusform>Máxima: %n día</numerusform>
+            <numerusform>Máxima: %n días</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakLongest">
+    <message id="dashboard.goalsDaysSince" numerus="yes">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>Máxima: {n} días</translation>
-    </message>
-    <message id="dashboard.goalsStreakLongest_one">
-        <source></source>
-        <oldsource>Longest: {n} day</oldsource>
-        <translation>Máxima: {n} día</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince">
-        <source></source>
-        <oldsource>{n} days since last session</oldsource>
-        <translation>{n} días desde la última sesión</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince_one">
-        <source></source>
-        <oldsource>{n} day since last session</oldsource>
-        <translation>{n} día desde la última sesión</translation>
+        <oldsource>%n days since last session</oldsource>
+        <translation>
+            <numerusform>%n día desde la última sesión</numerusform>
+            <numerusform>%n días desde la última sesión</numerusform>
+        </translation>
     </message>
     <message id="dashboard.goalsDaysSinceToday">
         <source></source>
@@ -2033,8 +2045,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.goalsWeekly">
         <source></source>
-        <oldsource>{active} of {total} active weeks</oldsource>
-        <translation>{active} de {total} semanas activas</translation>
+        <oldsource>%1 of %2 active weeks</oldsource>
+        <translation>%1 de %2 semanas activas</translation>
     </message>
     <message id="dashboard.badgesTitle">
         <source></source>
@@ -2108,13 +2120,13 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.pbCelebrate">
         <source></source>
-        <oldsource>New {distance} PB — {time}!</oldsource>
-        <translation>¡Nuevo PB en {distance} — {time}!</translation>
+        <oldsource>New %1 PB — %2!</oldsource>
+        <translation>¡Nuevo PB en %1 — %2!</translation>
     </message>
     <message id="dashboard.pbCelebrateMore">
         <source></source>
-        <oldsource>{count} new personal bests!</oldsource>
-        <translation>¡{count} nuevas mejores marcas!</translation>
+        <oldsource>%1 new personal bests!</oldsource>
+        <translation>¡%1 nuevas mejores marcas!</translation>
     </message>
     <message id="dashboard.predictor.title">
         <source></source>
@@ -2208,13 +2220,13 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.cpExplainModel">
         <source></source>
-        <oldsource>{scope} model: CP {cp} W and W′ {wPrime} kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
-        <translation>Modelo de {scope}: CP {cp} W y W′ {wPrime} kJ se ajustan a partir de tus mejores esfuerzos registrados. Trátalo como una estimación de entrenamiento, no como una medición de laboratorio.</translation>
+        <oldsource>%1 model: CP %2 W and W′ %3 kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
+        <translation>Modelo de %1: CP %2 W y W′ %3 kJ se ajustan a partir de tus mejores esfuerzos registrados. Trátalo como una estimación de entrenamiento, no como una medición de laboratorio.</translation>
     </message>
     <message id="dashboard.cpExplainEstimate">
         <source></source>
-        <oldsource>{scope} estimate: CP is approximated at {cp} W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
-        <translation>Estimación de {scope}: la CP se aproxima a {cp} W desde tu mejor esfuerzo largo. Registra más esfuerzos máximos de duración corta, media y larga para ajustar CP/W′.</translation>
+        <oldsource>%1 estimate: CP is approximated at %2 W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
+        <translation>Estimación de %1: la CP se aproxima a %2 W desde tu mejor esfuerzo largo. Registra más esfuerzos máximos de duración corta, media y larga para ajustar CP/W′.</translation>
     </message>
     <message id="dashboard.cpScopeLabel">
         <source></source>
@@ -2228,8 +2240,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.cpEmptyScope">
         <source></source>
-        <oldsource>Not enough usable {scope} efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
-        <translation>Todavía no hay suficientes esfuerzos útiles de {scope}. Añade algunas piezas máximas de distintas duraciones antes de confiar en este modelo.</translation>
+        <oldsource>Not enough usable %1 efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
+        <translation>Todavía no hay suficientes esfuerzos útiles de %1. Añade algunas piezas máximas de distintas duraciones antes de confiar en este modelo.</translation>
     </message>
     <message id="dashboard.cpConfidenceLabel">
         <source></source>
@@ -2258,18 +2270,18 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.cpSample">
         <source></source>
-        <oldsource>{n} usable efforts · {points} envelope points</oldsource>
-        <translation>{n} esfuerzos útiles · {points} puntos de envolvente</translation>
+        <oldsource>%1 usable efforts · %2 envelope points</oldsource>
+        <translation>%1 esfuerzos útiles · %2 puntos de envolvente</translation>
     </message>
     <message id="dashboard.cpFreshness">
         <source></source>
-        <oldsource>Newest effort {date}</oldsource>
-        <translation>Esfuerzo más reciente {date}</translation>
+        <oldsource>Newest effort %1</oldsource>
+        <translation>Esfuerzo más reciente %1</translation>
     </message>
     <message id="dashboard.cpFit">
         <source></source>
-        <oldsource>Fit R² {r2} · residual {residual}%</oldsource>
-        <translation>Ajuste R² {r2} · residual {residual}%</translation>
+        <oldsource>Fit R² %1 · residual %2%</oldsource>
+        <translation>Ajuste R² %1 · residual %2%</translation>
     </message>
     <message id="dashboard.cpWarningsLabel">
         <source></source>
@@ -2353,13 +2365,13 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="dashboard.cpPaceHint">
         <source></source>
-        <oldsource>{scope} even-split pace for about {min} minutes</oldsource>
-        <translation>Ritmo uniforme de {scope} durante unos {min} minutos</translation>
+        <oldsource>%1 even-split pace for about %2 minutes</oldsource>
+        <translation>Ritmo uniforme de %1 durante unos %2 minutos</translation>
     </message>
     <message id="dashboard.cpTimeHint">
         <source></source>
-        <oldsource>{scope} predicted finish for {dist}</oldsource>
-        <translation>Tiempo final previsto de {scope} para {dist}</translation>
+        <oldsource>%1 predicted finish for %2</oldsource>
+        <translation>Tiempo final previsto de %1 para %2</translation>
     </message>
     <message id="dashboard.cpPreset6">
         <source></source>
@@ -2938,18 +2950,21 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="workoutList.windowed">
         <source></source>
-        <oldsource>{n} workouts · virtualized for performance</oldsource>
-        <translation>{n} entrenamientos · virtualizados para mejorar el rendimiento</translation>
+        <oldsource>%1 workouts · virtualized for performance</oldsource>
+        <translation>%1 entrenamientos · virtualizados para mejorar el rendimiento</translation>
     </message>
     <message id="workoutList.filtersTitle">
         <source></source>
         <oldsource>Find workouts</oldsource>
         <translation>Buscar entrenamientos</translation>
     </message>
-    <message id="workoutList.matching">
+    <message id="workoutList.matching" numerus="yes">
         <source></source>
-        <oldsource>{n} matching</oldsource>
-        <translation>{n} coincidencias</translation>
+        <oldsource>%n matching</oldsource>
+        <translation>
+            <numerusform>%n coincidencia</numerusform>
+            <numerusform>%n coincidencias</numerusform>
+        </translation>
     </message>
     <message id="workoutList.clearFilters">
         <source></source>
@@ -3028,8 +3043,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="workoutList.durationMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} min</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 min</translation>
     </message>
     <message id="workoutList.chipMarathon">
         <source></source>
@@ -3198,8 +3213,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.hrImportPreview">
         <source></source>
-        <oldsource>{count} samples · ~{avg} bpm avg</oldsource>
-        <translation>{count} muestras · ~{avg} bpm de media</translation>
+        <oldsource>%1 samples · ~%2 bpm avg</oldsource>
+        <translation>%1 muestras · ~%2 bpm de media</translation>
     </message>
     <message id="replay.hrImportApply">
         <source></source>
@@ -3298,13 +3313,13 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.moments.reasonBestSustained">
         <source></source>
-        <oldsource>{delta}% quicker than today's baseline.</oldsource>
-        <translation>{delta}% más rápido que la referencia de hoy.</translation>
+        <oldsource>%1% quicker than today's baseline.</oldsource>
+        <translation>%1% más rápido que la referencia de hoy.</translation>
     </message>
     <message id="replay.moments.reasonSlowerPatch">
         <source></source>
-        <oldsource>{delta}% below today's baseline; check rhythm and recovery here.</oldsource>
-        <translation>{delta}% por debajo de la referencia de hoy; revisa ritmo y recuperación.</translation>
+        <oldsource>%1% below today's baseline; check rhythm and recovery here.</oldsource>
+        <translation>%1% por debajo de la referencia de hoy; revisa ritmo y recuperación.</translation>
     </message>
     <message id="replay.moments.reasonEfficientRhythm">
         <source></source>
@@ -3313,28 +3328,28 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.moments.reasonFinishStronger">
         <source></source>
-        <oldsource>Final third was {delta}% quicker than the first third.</oldsource>
-        <translation>El último tercio fue {delta}% más rápido que el primero.</translation>
+        <oldsource>Final third was %1% quicker than the first third.</oldsource>
+        <translation>El último tercio fue %1% más rápido que el primero.</translation>
     </message>
     <message id="replay.moments.reasonFinishFade">
         <source></source>
-        <oldsource>Final third faded {delta}% versus the first third.</oldsource>
-        <translation>El último tercio perdió {delta}% respecto al primero.</translation>
+        <oldsource>Final third faded %1% versus the first third.</oldsource>
+        <translation>El último tercio perdió %1% respecto al primero.</translation>
     </message>
     <message id="replay.moments.reasonFinishSteady">
         <source></source>
-        <oldsource>Final third stayed within {delta}% of the first third.</oldsource>
-        <translation>El último tercio se mantuvo dentro de {delta}% del primero.</translation>
+        <oldsource>Final third stayed within %1% of the first third.</oldsource>
+        <translation>El último tercio se mantuvo dentro de %1% del primero.</translation>
     </message>
     <message id="replay.moments.reasonBestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m quicker than the set average.</oldsource>
-        <translation>La repetición {rep} fue {delta}s/500m más rápida que el promedio del set.</translation>
+        <oldsource>Rep %1 was %2s/500m quicker than the set average.</oldsource>
+        <translation>La repetición %1 fue %2s/500m más rápida que el promedio del set.</translation>
     </message>
     <message id="replay.moments.reasonSlowestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m below the set average.</oldsource>
-        <translation>La repetición {rep} fue {delta}s/500m más lenta que el promedio del set.</translation>
+        <oldsource>Rep %1 was %2s/500m below the set average.</oldsource>
+        <translation>La repetición %1 fue %2s/500m más lenta que el promedio del set.</translation>
     </message>
     <message id="replay.lowRes">
         <source></source>
@@ -3378,8 +3393,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.chooseSession">
         <source></source>
-        <oldsource>Choose a {sport} session…</oldsource>
-        <translation>Elige una sesión de {sport}…</translation>
+        <oldsource>Choose a %1 session…</oldsource>
+        <translation>Elige una sesión de %1…</translation>
     </message>
     <message id="replay.setPace">
         <source></source>
@@ -3418,13 +3433,13 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.ahead">
         <source></source>
-        <oldsource>▲ ahead by {m}m</oldsource>
-        <translation>▲ {m} m por delante</translation>
+        <oldsource>▲ ahead by %1m</oldsource>
+        <translation>▲ %1 m por delante</translation>
     </message>
     <message id="replay.behind">
         <source></source>
-        <oldsource>▼ behind by {m}m</oldsource>
-        <translation>▼ {m} m por detrás</translation>
+        <oldsource>▼ behind by %1m</oldsource>
+        <translation>▼ %1 m por detrás</translation>
     </message>
     <message id="replay.searchSessions">
         <source></source>
@@ -3438,33 +3453,33 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.raceVerdictWinSession">
         <source></source>
-        <oldsource>You beat your {date} {distance} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Ganaste a tu {distance} del {date} por {seconds}s (quedaste {m} m por delante en la meta)</translation>
+        <oldsource>You beat your %1 %2 by %3s (you finished %4 m ahead)</oldsource>
+        <translation>Ganaste a tu %2 del %1 por %3s (quedaste %4 m por delante en la meta)</translation>
     </message>
     <message id="replay.raceVerdictLoseSession">
         <source></source>
-        <oldsource>Your {date} {distance} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>Tu {distance} del {date} te ganó por {seconds}s (quedaste {m} m por detrás en la meta)</translation>
+        <oldsource>Your %1 %2 beat you by %3s (you finished %4 m behind)</oldsource>
+        <translation>Tu %2 del %1 te ganó por %3s (quedaste %4 m por detrás en la meta)</translation>
     </message>
     <message id="replay.raceVerdictWinPace">
         <source></source>
-        <oldsource>You beat the {pace} pace boat by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Ganaste al barco de ritmo {pace} por {seconds}s (quedaste {m} m por delante en la meta)</translation>
+        <oldsource>You beat the %1 pace boat by %2s (you finished %3 m ahead)</oldsource>
+        <translation>Ganaste al barco de ritmo %1 por %2s (quedaste %3 m por delante en la meta)</translation>
     </message>
     <message id="replay.raceVerdictLosePace">
         <source></source>
-        <oldsource>The {pace} pace boat beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>El barco de ritmo {pace} te ganó por {seconds}s (quedaste {m} m por detrás en la meta)</translation>
+        <oldsource>The %1 pace boat beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>El barco de ritmo %1 te ganó por %2s (quedaste %3 m por detrás en la meta)</translation>
     </message>
     <message id="replay.raceVerdictWinFile">
         <source></source>
-        <oldsource>You beat {name} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Ganaste a {name} por {seconds}s (quedaste {m} m por delante en la meta)</translation>
+        <oldsource>You beat %1 by %2s (you finished %3 m ahead)</oldsource>
+        <translation>Ganaste a %1 por %2s (quedaste %3 m por delante en la meta)</translation>
     </message>
     <message id="replay.raceVerdictLoseFile">
         <source></source>
-        <oldsource>{name} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{name} te ganó por {seconds}s (quedaste {m} m por detrás en la meta)</translation>
+        <oldsource>%1 beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>%1 te ganó por %2s (quedaste %3 m por detrás en la meta)</translation>
     </message>
     <message id="replay.raceFinished">
         <source></source>
@@ -3473,9 +3488,9 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.restCountdown">
         <source></source>
-        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <oldsource>Rest %1 of %2: %3 left</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Descanso {n} de {count}: quedan {time}</translation>
+        <translation>Descanso %1 de %2: quedan %3</translation>
     </message>
     <message id="replay.play">
         <source></source>
@@ -3704,18 +3719,18 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.repComparisonN">
         <source></source>
-        <oldsource>Rep comparison ({n} reps)</oldsource>
-        <translation>Comparación de repeticiones ({n} reps)</translation>
+        <oldsource>Rep comparison (%1 reps)</oldsource>
+        <translation>Comparación de repeticiones (%1 reps)</translation>
     </message>
     <message id="replay.repComparisonRep">
         <source></source>
-        <oldsource>Rep {n}</oldsource>
-        <translation>Rep {n}</translation>
+        <oldsource>Rep %1</oldsource>
+        <translation>Rep %1</translation>
     </message>
     <message id="replay.repComparisonAvgPace">
         <source></source>
-        <oldsource>avg {pace}</oldsource>
-        <translation>med {pace}</translation>
+        <oldsource>avg %1</oldsource>
+        <translation>med %1</translation>
     </message>
     <message id="replay.repComparisonMetricPace">
         <source></source>
@@ -3939,18 +3954,18 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.racingSession">
         <source></source>
-        <oldsource>Racing your {date} session</oldsource>
-        <translation>Carrera contra tu sesión del {date}</translation>
+        <oldsource>Racing your %1 session</oldsource>
+        <translation>Carrera contra tu sesión del %1</translation>
     </message>
     <message id="replay.racingFile">
         <source></source>
-        <oldsource>Racing {name}</oldsource>
-        <translation>Carrera contra {name}</translation>
+        <oldsource>Racing %1</oldsource>
+        <translation>Carrera contra %1</translation>
     </message>
     <message id="replay.ghostYour">
         <source></source>
-        <oldsource>your {date}</oldsource>
-        <translation>tu {date}</translation>
+        <oldsource>your %1</oldsource>
+        <translation>tu %1</translation>
     </message>
     <message id="replay.loadSessionFailed">
         <source></source>
@@ -3964,8 +3979,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.pacingAt">
         <source></source>
-        <oldsource>Pacing at {pace}</oldsource>
-        <translation>Ritmo objetivo {pace}</translation>
+        <oldsource>Pacing at %1</oldsource>
+        <translation>Ritmo objetivo %1</translation>
     </message>
     <message id="replay.noSamples">
         <source></source>
@@ -4239,8 +4254,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="replay.racingAgainst">
         <source></source>
-        <oldsource>Racing: {name}</oldsource>
-        <translation>Compitiendo contra: {name}</translation>
+        <oldsource>Racing: %1</oldsource>
+        <translation>Compitiendo contra: %1</translation>
     </message>
     <message id="replay.compareAction">
         <source></source>
@@ -4524,8 +4539,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="settings.factWorkouts">
         <source></source>
-        <oldsource>{n} workouts available to export</oldsource>
-        <translation>{n} entrenamientos disponibles para exportar</translation>
+        <oldsource>%1 workouts available to export</oldsource>
+        <translation>%1 entrenamientos disponibles para exportar</translation>
     </message>
     <message id="settings.factDemo">
         <source></source>
@@ -4569,8 +4584,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="settings.exportTcx">
         <source></source>
-        <oldsource>Workout #{id} · TCX</oldsource>
-        <translation>Entrenamiento #{id} · TCX</translation>
+        <oldsource>Workout #%1 · TCX</oldsource>
+        <translation>Entrenamiento #%1 · TCX</translation>
     </message>
     <message id="settings.syncTitle">
         <source></source>
@@ -4602,10 +4617,13 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <oldsource>Sync is unavailable in demo mode — connect your logbook to sync real data.</oldsource>
         <translation>La sincronización no está disponible en modo demo — conecta tu diario para sincronizar datos reales.</translation>
     </message>
-    <message id="settings.lastSync">
+    <message id="settings.lastSync" numerus="yes">
         <source></source>
-        <oldsource>{total} workouts cached · last sync {date}</oldsource>
-        <translation>{total} entrenamientos en caché · última sync {date}</translation>
+        <oldsource>%n workouts cached · last sync %1</oldsource>
+        <translation>
+            <numerusform>%n entrenamiento en caché · última sync %1</numerusform>
+            <numerusform>%n entrenamientos en caché · última sync %1</numerusform>
+        </translation>
     </message>
     <message id="settings.neverSynced">
         <source></source>
@@ -4695,13 +4713,16 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="settings.lastSyncError">
         <source></source>
-        <oldsource>{total} workouts · last sync failed: {message}</oldsource>
-        <translation>{total} entrenamientos · último sync falló: {message}</translation>
+        <oldsource>%1 workouts · last sync failed: %2</oldsource>
+        <translation>%1 entrenamientos · último sync falló: %2</translation>
     </message>
-    <message id="settings.partialCache">
+    <message id="settings.partialCache" numerus="yes">
         <source></source>
-        <oldsource>{n} workouts cached · history still loading</oldsource>
-        <translation>{n} entrenamientos en caché · historial aún cargándose</translation>
+        <oldsource>%n workouts cached · history still loading</oldsource>
+        <translation>
+            <numerusform>%n entrenamiento en caché · historial aún cargándose</numerusform>
+            <numerusform>%n entrenamientos en caché · historial aún cargándose</numerusform>
+        </translation>
     </message>
     <message id="settings.exportPreviewCsv">
         <source></source>
@@ -4947,8 +4968,8 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="compare.alignedNote">
         <source></source>
-        <oldsource>Aligned over {distance}</oldsource>
-        <translation>Alineado sobre {distance}</translation>
+        <oldsource>Aligned over %1</oldsource>
+        <translation>Alineado sobre %1</translation>
     </message>
     <message id="compare.noStrokeData">
         <source></source>
@@ -4972,23 +4993,23 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="compare.verdictTimeA">
         <source></source>
-        <oldsource>Workout A was {seconds}s faster</oldsource>
-        <translation>El entrenamiento A fue {seconds}s más rápido</translation>
+        <oldsource>Workout A was %1s faster</oldsource>
+        <translation>El entrenamiento A fue %1s más rápido</translation>
     </message>
     <message id="compare.verdictTimeB">
         <source></source>
-        <oldsource>Workout B was {seconds}s faster</oldsource>
-        <translation>El entrenamiento B fue {seconds}s más rápido</translation>
+        <oldsource>Workout B was %1s faster</oldsource>
+        <translation>El entrenamiento B fue %1s más rápido</translation>
     </message>
     <message id="compare.verdictPaceA">
         <source></source>
-        <oldsource>Workout A was {delta} faster</oldsource>
-        <translation>El entrenamiento A fue {delta} más rápido</translation>
+        <oldsource>Workout A was %1 faster</oldsource>
+        <translation>El entrenamiento A fue %1 más rápido</translation>
     </message>
     <message id="compare.verdictPaceB">
         <source></source>
-        <oldsource>Workout B was {delta} faster</oldsource>
-        <translation>El entrenamiento B fue {delta} más rápido</translation>
+        <oldsource>Workout B was %1 faster</oldsource>
+        <translation>El entrenamiento B fue %1 más rápido</translation>
     </message>
     <message id="compare.statTime">
         <source></source>
@@ -5081,9 +5102,9 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="settings.appVersion">
         <source></source>
-        <oldsource>Version {version}</oldsource>
+        <oldsource>Version %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Versión {version}</translation>
+        <translation>Versión %1</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
@@ -5105,9 +5126,9 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
-        <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
+        <oldsource>Rate limit reached — retrying in %1s</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Límite de frecuencia alcanzado — nuevo intento en {seconds} s</translation>
+        <translation>Límite de frecuencia alcanzado — nuevo intento en %1 s</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
@@ -5123,9 +5144,9 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="nav.about">
         <source></source>
-        <oldsource>About {app}</oldsource>
+        <oldsource>About %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Acerca de {app}</translation>
+        <translation>Acerca de %1</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
@@ -5159,9 +5180,9 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
-        <oldsource>A&amp;bout {app}</oldsource>
+        <oldsource>A&amp;bout %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>&amp;Acerca de {app}</translation>
+        <translation>&amp;Acerca de %1</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>

@@ -25,13 +25,13 @@
     </message>
     <message id="liveMode.intervalSec">
         <source></source>
-        <oldsource>{n}s</oldsource>
-        <translation>{n} s</translation>
+        <oldsource>%1s</oldsource>
+        <translation>%1 s</translation>
     </message>
     <message id="liveMode.intervalMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} min</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 min</translation>
     </message>
     <message id="liveMode.lastPollLabel">
         <source></source>
@@ -60,13 +60,13 @@
     </message>
     <message id="liveMode.newWorkout">
         <source></source>
-        <oldsource>New workout — {distance} · {time} · {sport}</oldsource>
-        <translation>Nouvelle séance — {distance} · {time} · {sport}</translation>
+        <oldsource>New workout — %1 · %2 · %3</oldsource>
+        <translation>Nouvelle séance — %1 · %2 · %3</translation>
     </message>
     <message id="liveMode.newWorkouts">
         <source></source>
-        <oldsource>{count} new workouts synced</oldsource>
-        <translation>{count} nouvelles séances synchronisées</translation>
+        <oldsource>%1 new workouts synced</oldsource>
+        <translation>%1 nouvelles séances synchronisées</translation>
     </message>
     <message id="liveMode.view">
         <source></source>
@@ -98,10 +98,13 @@
         <oldsource>Live sync resumed</oldsource>
         <translation>Synchronisation en direct reprise</translation>
     </message>
-    <message id="liveMode.warning">
+    <message id="liveMode.warning" numerus="yes">
         <source></source>
-        <oldsource>Live sync has failed {count} times in a row</oldsource>
-        <translation>La synchronisation en direct a échoué {count} fois de suite</translation>
+        <oldsource>Live sync has failed %n times in a row</oldsource>
+        <translation>
+            <numerusform>La synchronisation en direct a échoué %n fois de suite</numerusform>
+            <numerusform>La synchronisation en direct a échoué %n fois de suite</numerusform>
+        </translation>
     </message>
     <message id="annotations.title">
         <source></source>
@@ -150,8 +153,8 @@
     </message>
     <message id="annotations.seekTo">
         <source></source>
-        <oldsource>Seek to {time}</oldsource>
-        <translation>Aller à {time}</translation>
+        <oldsource>Seek to %1</oldsource>
+        <translation>Aller à %1</translation>
     </message>
     <message id="annotations.timestampLabel">
         <source></source>
@@ -230,8 +233,8 @@
     </message>
     <message id="leaderboard.athletes">
         <source></source>
-        <oldsource>{n} athletes</oldsource>
-        <translation>{n} athlètes</translation>
+        <oldsource>%1 athletes</oldsource>
+        <translation>%1 athlètes</translation>
     </message>
     <message id="leaderboard.open">
         <source></source>
@@ -265,8 +268,8 @@
     </message>
     <message id="leaderboard.publishOk">
         <source></source>
-        <oldsource>Published — you are rank {rank} on {sport} {distance}.</oldsource>
-        <translation>Publié — vous êtes au rang {rank} sur {sport} {distance}.</translation>
+        <oldsource>Published — you are rank %1 on %2 %3.</oldsource>
+        <translation>Publié — vous êtes au rang %1 sur %2 %3.</translation>
     </message>
     <message id="leaderboard.publishOffBoard">
         <source></source>
@@ -383,20 +386,35 @@
         <oldsource>Syncing…</oldsource>
         <translation>Synchronisation…</translation>
     </message>
-    <message id="sync.done">
+    <message id="sync.added" numerus="yes">
         <source></source>
-        <oldsource>{added} new · {total} total workouts cached</oldsource>
-        <translation>{added} nouveau(x) · {total} séances en cache</translation>
+        <oldsource>%n new</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>
+            <numerusform>%n nouvelle</numerusform>
+            <numerusform>%n nouvelles</numerusform>
+        </translation>
+    </message>
+    <message id="sync.done" numerus="yes">
+        <source></source>
+        <oldsource>%1 · %n total workouts cached</oldsource>
+        <translation>
+            <numerusform>%1 · %n séance en cache</numerusform>
+            <numerusform>%1 · %n séances en cache</numerusform>
+        </translation>
     </message>
     <message id="sync.failed">
         <source></source>
         <oldsource>Sync failed</oldsource>
         <translation>Échec de la synchronisation</translation>
     </message>
-    <message id="sync.incrementalDone">
+    <message id="sync.incrementalDone" numerus="yes">
         <source></source>
-        <oldsource>Caught up — {total} workouts cached</oldsource>
-        <translation>À jour — {total} séances en cache</translation>
+        <oldsource>Caught up — %n workouts cached</oldsource>
+        <translation>
+            <numerusform>À jour — %n séance en cache</numerusform>
+            <numerusform>À jour — %n séances en cache</numerusform>
+        </translation>
     </message>
     <message id="sync.retry">
         <source></source>
@@ -410,8 +428,8 @@
     </message>
     <message id="sync.errorHint">
         <source></source>
-        <oldsource>{message}</oldsource>
-        <translation>{message}</translation>
+        <oldsource>%1</oldsource>
+        <translation>%1</translation>
     </message>
     <message id="sync.demoUnavailable">
         <source></source>
@@ -430,13 +448,13 @@
     </message>
     <message id="sync.historyWindow">
         <source></source>
-        <oldsource>Showing the last {months} months — loading older history…</oldsource>
-        <translation>Affichage des {months} derniers mois — chargement de l’historique plus ancien…</translation>
+        <oldsource>Showing the last %1 months — loading older history…</oldsource>
+        <translation>Affichage des %1 derniers mois — chargement de l’historique plus ancien…</translation>
     </message>
     <message id="sync.historyBackfilling">
         <source></source>
-        <oldsource>{total} workouts · history back to {date}</oldsource>
-        <translation>{total} séances · historique jusqu’au {date}</translation>
+        <oldsource>%1 workouts · history back to %2</oldsource>
+        <translation>%1 séances · historique jusqu’au %2</translation>
     </message>
     <message id="sync.historyComplete">
         <source></source>
@@ -1248,8 +1266,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.syncedNote">
         <source></source>
-        <oldsource>{total} workouts · last synced {date}</oldsource>
-        <translation>{total} séances · dernière sync {date}</translation>
+        <oldsource>%1 workouts · last synced %2</oldsource>
+        <translation>%1 séances · dernière sync %2</translation>
     </message>
     <message id="dashboard.recentNote">
         <source></source>
@@ -1288,8 +1306,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.vsAvg">
         <source></source>
-        <oldsource>vs your {sport} avg</oldsource>
-        <translation>vs votre moy. {sport}</translation>
+        <oldsource>vs your %1 avg</oldsource>
+        <translation>vs votre moy. %1</translation>
     </message>
     <message id="dashboard.sessions">
         <source></source>
@@ -1413,8 +1431,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.tour.dismissHint">
         <source></source>
-        <oldsource>Dismiss {title}</oldsource>
-        <translation>Fermer {title}</translation>
+        <oldsource>Dismiss %1</oldsource>
+        <translation>Fermer %1</translation>
     </message>
     <message id="dashboard.tour.latestReplay.title">
         <source></source>
@@ -1523,8 +1541,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.likeForLike">
         <source></source>
-        <oldsource>{sport}, like-for-like distance</oldsource>
-        <translation>{sport}, distance comparable</translation>
+        <oldsource>%1, like-for-like distance</oldsource>
+        <translation>%1, distance comparable</translation>
     </message>
     <message id="dashboard.mPace">
         <source></source>
@@ -1548,33 +1566,33 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.holdingSteady">
         <source></source>
-        <oldsource>Holding steady — {metric} flat over {days} days</oldsource>
-        <translation>Stable — {metric} plat sur {days} jours</translation>
+        <oldsource>Holding steady — %1 flat over %2 days</oldsource>
+        <translation>Stable — %1 plat sur %2 jours</translation>
     </message>
     <message id="dashboard.improving">
         <source></source>
-        <oldsource>Improving — {change} over {days} days</oldsource>
-        <translation>En progrès — {change} sur {days} jours</translation>
+        <oldsource>Improving — %1 over %2 days</oldsource>
+        <translation>En progrès — %1 sur %2 jours</translation>
     </message>
     <message id="dashboard.slipping">
         <source></source>
-        <oldsource>Slipping — {change} over {days} days</oldsource>
-        <translation>En baisse — {change} sur {days} jours</translation>
+        <oldsource>Slipping — %1 over %2 days</oldsource>
+        <translation>En baisse — %1 sur %2 jours</translation>
     </message>
     <message id="dashboard.faster">
         <source></source>
-        <oldsource>{delta} faster</oldsource>
-        <translation>{delta} plus rapide</translation>
+        <oldsource>%1 faster</oldsource>
+        <translation>%1 plus rapide</translation>
     </message>
     <message id="dashboard.slower">
         <source></source>
-        <oldsource>{delta} slower</oldsource>
-        <translation>{delta} plus lent</translation>
+        <oldsource>%1 slower</oldsource>
+        <translation>%1 plus lent</translation>
     </message>
     <message id="dashboard.emptyTrend">
         <source></source>
-        <oldsource>Only {n} session in this band — log another {band} to see a trend.</oldsource>
-        <translation>Seulement {n} séance dans cette tranche — enregistrez un autre {band} pour voir une tendance.</translation>
+        <oldsource>Only %1 session in this band — log another %2 to see a trend.</oldsource>
+        <translation>Seulement %1 séance dans cette tranche — enregistrez un autre %2 pour voir une tendance.</translation>
     </message>
     <message id="dashboard.dpsTrend.title">
         <source></source>
@@ -1638,18 +1656,18 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.calActiveDays">
         <source></source>
-        <oldsource>{n} active days</oldsource>
-        <translation>{n} jours actifs</translation>
+        <oldsource>%1 active days</oldsource>
+        <translation>%1 jours actifs</translation>
     </message>
     <message id="dashboard.calCurrentStreak">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>série de {n} jours</translation>
+        <oldsource>%1-day streak</oldsource>
+        <translation>série de %1 jours</translation>
     </message>
     <message id="dashboard.calLongestStreak">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>Record : {n} jours</translation>
+        <oldsource>Longest: %1 days</oldsource>
+        <translation>Record : %1 jours</translation>
     </message>
     <message id="dashboard.calLess">
         <source></source>
@@ -1663,18 +1681,18 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.calTooltip">
         <source></source>
-        <oldsource>{date} · {sessions} sessions · {volume}</oldsource>
-        <translation>{date} · {sessions} séances · {volume}</translation>
+        <oldsource>%1 · %2 sessions · %3</oldsource>
+        <translation>%1 · %2 séances · %3</translation>
     </message>
     <message id="dashboard.calEmpty">
         <source></source>
-        <oldsource>{date} · no training</oldsource>
-        <translation>{date} · pas d’entraînement</translation>
+        <oldsource>%1 · no training</oldsource>
+        <translation>%1 · pas d’entraînement</translation>
     </message>
     <message id="dashboard.calAria">
         <source></source>
-        <oldsource>Training calendar, {active} active days, {streak}-day current streak</oldsource>
-        <translation>Calendrier d’entraînement, {active} jours actifs, série actuelle de {streak} jours</translation>
+        <oldsource>Training calendar, %1 active days, %2-day current streak</oldsource>
+        <translation>Calendrier d’entraînement, %1 jours actifs, série actuelle de %2 jours</translation>
     </message>
     <message id="dashboard.calDowSun">
         <source></source>
@@ -1933,8 +1951,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.goalsYear">
         <source></source>
-        <oldsource>{year} goal</oldsource>
-        <translation>objectif {year}</translation>
+        <oldsource>%1 goal</oldsource>
+        <translation>objectif %1</translation>
     </message>
     <message id="dashboard.goalsKindMeters">
         <source></source>
@@ -1978,53 +1996,47 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.goalsProgress">
         <source></source>
-        <oldsource>{current} / {target}</oldsource>
-        <translation>{current} / {target}</translation>
+        <oldsource>%1 / %2</oldsource>
+        <translation>%1 / %2</translation>
     </message>
     <message id="dashboard.goalsPct">
         <source></source>
-        <oldsource>{pct}% complete</oldsource>
-        <translation>{pct} % complété</translation>
+        <oldsource>%1% complete</oldsource>
+        <translation>%1 % complété</translation>
     </message>
     <message id="dashboard.goalsOnPace">
         <source></source>
-        <oldsource>On pace — projected {projected} by year end</oldsource>
-        <translation>Dans les temps — projection {projected} fin d’année</translation>
+        <oldsource>On pace — projected %1 by year end</oldsource>
+        <translation>Dans les temps — projection %1 fin d’année</translation>
     </message>
     <message id="dashboard.goalsBehind">
         <source></source>
-        <oldsource>Behind pace — projected {projected} · need {needed} more</oldsource>
-        <translation>En retard — projection {projected} · il manque {needed}</translation>
+        <oldsource>Behind pace — projected %1 · need %2 more</oldsource>
+        <translation>En retard — projection %1 · il manque %2</translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent">
+    <message id="dashboard.goalsStreakCurrent" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>série de {n} jours</translation>
+        <oldsource>%n-day streak</oldsource>
+        <translation>
+            <numerusform>série de %n jour</numerusform>
+            <numerusform>série de %n jours</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent_one">
+    <message id="dashboard.goalsStreakLongest" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>série de {n} jour</translation>
+        <oldsource>Longest: %n days</oldsource>
+        <translation>
+            <numerusform>Record : %n jour</numerusform>
+            <numerusform>Record : %n jours</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakLongest">
+    <message id="dashboard.goalsDaysSince" numerus="yes">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>Record : {n} jours</translation>
-    </message>
-    <message id="dashboard.goalsStreakLongest_one">
-        <source></source>
-        <oldsource>Longest: {n} day</oldsource>
-        <translation>Record : {n} jour</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince">
-        <source></source>
-        <oldsource>{n} days since last session</oldsource>
-        <translation>{n} jours depuis la dernière séance</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince_one">
-        <source></source>
-        <oldsource>{n} day since last session</oldsource>
-        <translation>{n} jour depuis la dernière séance</translation>
+        <oldsource>%n days since last session</oldsource>
+        <translation>
+            <numerusform>%n jour depuis la dernière séance</numerusform>
+            <numerusform>%n jours depuis la dernière séance</numerusform>
+        </translation>
     </message>
     <message id="dashboard.goalsDaysSinceToday">
         <source></source>
@@ -2033,8 +2045,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.goalsWeekly">
         <source></source>
-        <oldsource>{active} of {total} active weeks</oldsource>
-        <translation>{active} semaines actives sur {total}</translation>
+        <oldsource>%1 of %2 active weeks</oldsource>
+        <translation>%1 semaines actives sur %2</translation>
     </message>
     <message id="dashboard.badgesTitle">
         <source></source>
@@ -2108,13 +2120,13 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.pbCelebrate">
         <source></source>
-        <oldsource>New {distance} PB — {time}!</oldsource>
-        <translation>Nouveau PB {distance} — {time} !</translation>
+        <oldsource>New %1 PB — %2!</oldsource>
+        <translation>Nouveau PB %1 — %2 !</translation>
     </message>
     <message id="dashboard.pbCelebrateMore">
         <source></source>
-        <oldsource>{count} new personal bests!</oldsource>
-        <translation>{count} nouveaux records personnels !</translation>
+        <oldsource>%1 new personal bests!</oldsource>
+        <translation>%1 nouveaux records personnels !</translation>
     </message>
     <message id="dashboard.predictor.title">
         <source></source>
@@ -2208,13 +2220,13 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.cpExplainModel">
         <source></source>
-        <oldsource>{scope} model: CP {cp} W and W′ {wPrime} kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
-        <translation>Modèle {scope} : CP {cp} W et W′ {wPrime} kJ sont ajustés à partir de vos meilleurs efforts enregistrés. Considérez cela comme une estimation d’entraînement, pas comme une mesure de laboratoire.</translation>
+        <oldsource>%1 model: CP %2 W and W′ %3 kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
+        <translation>Modèle %1 : CP %2 W et W′ %3 kJ sont ajustés à partir de vos meilleurs efforts enregistrés. Considérez cela comme une estimation d’entraînement, pas comme une mesure de laboratoire.</translation>
     </message>
     <message id="dashboard.cpExplainEstimate">
         <source></source>
-        <oldsource>{scope} estimate: CP is approximated at {cp} W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
-        <translation>Estimation {scope} : la CP est approximée à {cp} W à partir de votre meilleur effort long. Enregistrez davantage d’efforts maximaux courts, moyens et longs pour ajuster CP/W′.</translation>
+        <oldsource>%1 estimate: CP is approximated at %2 W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
+        <translation>Estimation %1 : la CP est approximée à %2 W à partir de votre meilleur effort long. Enregistrez davantage d’efforts maximaux courts, moyens et longs pour ajuster CP/W′.</translation>
     </message>
     <message id="dashboard.cpScopeLabel">
         <source></source>
@@ -2228,8 +2240,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.cpEmptyScope">
         <source></source>
-        <oldsource>Not enough usable {scope} efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
-        <translation>Pas encore assez d’efforts {scope} exploitables. Ajoutez quelques pièces maximales sur différentes durées avant de faire confiance à ce modèle.</translation>
+        <oldsource>Not enough usable %1 efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
+        <translation>Pas encore assez d’efforts %1 exploitables. Ajoutez quelques pièces maximales sur différentes durées avant de faire confiance à ce modèle.</translation>
     </message>
     <message id="dashboard.cpConfidenceLabel">
         <source></source>
@@ -2258,18 +2270,18 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.cpSample">
         <source></source>
-        <oldsource>{n} usable efforts · {points} envelope points</oldsource>
-        <translation>{n} efforts exploitables · {points} points d’enveloppe</translation>
+        <oldsource>%1 usable efforts · %2 envelope points</oldsource>
+        <translation>%1 efforts exploitables · %2 points d’enveloppe</translation>
     </message>
     <message id="dashboard.cpFreshness">
         <source></source>
-        <oldsource>Newest effort {date}</oldsource>
-        <translation>Effort le plus récent {date}</translation>
+        <oldsource>Newest effort %1</oldsource>
+        <translation>Effort le plus récent %1</translation>
     </message>
     <message id="dashboard.cpFit">
         <source></source>
-        <oldsource>Fit R² {r2} · residual {residual}%</oldsource>
-        <translation>Fit R² {r2} · résidu {residual}%</translation>
+        <oldsource>Fit R² %1 · residual %2%</oldsource>
+        <translation>Fit R² %1 · résidu %2%</translation>
     </message>
     <message id="dashboard.cpWarningsLabel">
         <source></source>
@@ -2353,13 +2365,13 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="dashboard.cpPaceHint">
         <source></source>
-        <oldsource>{scope} even-split pace for about {min} minutes</oldsource>
-        <translation>Allure régulière {scope} pendant environ {min} minutes</translation>
+        <oldsource>%1 even-split pace for about %2 minutes</oldsource>
+        <translation>Allure régulière %1 pendant environ %2 minutes</translation>
     </message>
     <message id="dashboard.cpTimeHint">
         <source></source>
-        <oldsource>{scope} predicted finish for {dist}</oldsource>
-        <translation>Temps final prédit {scope} pour {dist}</translation>
+        <oldsource>%1 predicted finish for %2</oldsource>
+        <translation>Temps final prédit %1 pour %2</translation>
     </message>
     <message id="dashboard.cpPreset6">
         <source></source>
@@ -2938,18 +2950,21 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="workoutList.windowed">
         <source></source>
-        <oldsource>{n} workouts · virtualized for performance</oldsource>
-        <translation>{n} séances · virtualisées pour les performances</translation>
+        <oldsource>%1 workouts · virtualized for performance</oldsource>
+        <translation>%1 séances · virtualisées pour les performances</translation>
     </message>
     <message id="workoutList.filtersTitle">
         <source></source>
         <oldsource>Find workouts</oldsource>
         <translation>Trouver des séances</translation>
     </message>
-    <message id="workoutList.matching">
+    <message id="workoutList.matching" numerus="yes">
         <source></source>
-        <oldsource>{n} matching</oldsource>
-        <translation>{n} correspondance(s)</translation>
+        <oldsource>%n matching</oldsource>
+        <translation>
+            <numerusform>%n correspondance</numerusform>
+            <numerusform>%n correspondances</numerusform>
+        </translation>
     </message>
     <message id="workoutList.clearFilters">
         <source></source>
@@ -3028,8 +3043,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="workoutList.durationMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} min</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 min</translation>
     </message>
     <message id="workoutList.chipMarathon">
         <source></source>
@@ -3198,8 +3213,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.hrImportPreview">
         <source></source>
-        <oldsource>{count} samples · ~{avg} bpm avg</oldsource>
-        <translation>{count} échantillons · ~{avg} bpm moy.</translation>
+        <oldsource>%1 samples · ~%2 bpm avg</oldsource>
+        <translation>%1 échantillons · ~%2 bpm moy.</translation>
     </message>
     <message id="replay.hrImportApply">
         <source></source>
@@ -3298,13 +3313,13 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.moments.reasonBestSustained">
         <source></source>
-        <oldsource>{delta}% quicker than today's baseline.</oldsource>
-        <translation>{delta}% plus rapide que la référence du jour.</translation>
+        <oldsource>%1% quicker than today's baseline.</oldsource>
+        <translation>%1% plus rapide que la référence du jour.</translation>
     </message>
     <message id="replay.moments.reasonSlowerPatch">
         <source></source>
-        <oldsource>{delta}% below today's baseline; check rhythm and recovery here.</oldsource>
-        <translation>{delta}% en dessous de la référence du jour ; vérifiez le rythme et la récupération.</translation>
+        <oldsource>%1% below today's baseline; check rhythm and recovery here.</oldsource>
+        <translation>%1% en dessous de la référence du jour ; vérifiez le rythme et la récupération.</translation>
     </message>
     <message id="replay.moments.reasonEfficientRhythm">
         <source></source>
@@ -3313,28 +3328,28 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.moments.reasonFinishStronger">
         <source></source>
-        <oldsource>Final third was {delta}% quicker than the first third.</oldsource>
-        <translation>Le dernier tiers était {delta}% plus rapide que le premier.</translation>
+        <oldsource>Final third was %1% quicker than the first third.</oldsource>
+        <translation>Le dernier tiers était %1% plus rapide que le premier.</translation>
     </message>
     <message id="replay.moments.reasonFinishFade">
         <source></source>
-        <oldsource>Final third faded {delta}% versus the first third.</oldsource>
-        <translation>Le dernier tiers a perdu {delta}% par rapport au premier.</translation>
+        <oldsource>Final third faded %1% versus the first third.</oldsource>
+        <translation>Le dernier tiers a perdu %1% par rapport au premier.</translation>
     </message>
     <message id="replay.moments.reasonFinishSteady">
         <source></source>
-        <oldsource>Final third stayed within {delta}% of the first third.</oldsource>
-        <translation>Le dernier tiers est resté dans {delta}% du premier.</translation>
+        <oldsource>Final third stayed within %1% of the first third.</oldsource>
+        <translation>Le dernier tiers est resté dans %1% du premier.</translation>
     </message>
     <message id="replay.moments.reasonBestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m quicker than the set average.</oldsource>
-        <translation>La répétition {rep} était {delta}s/500m plus rapide que la moyenne du set.</translation>
+        <oldsource>Rep %1 was %2s/500m quicker than the set average.</oldsource>
+        <translation>La répétition %1 était %2s/500m plus rapide que la moyenne du set.</translation>
     </message>
     <message id="replay.moments.reasonSlowestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m below the set average.</oldsource>
-        <translation>La répétition {rep} était {delta}s/500m plus lente que la moyenne du set.</translation>
+        <oldsource>Rep %1 was %2s/500m below the set average.</oldsource>
+        <translation>La répétition %1 était %2s/500m plus lente que la moyenne du set.</translation>
     </message>
     <message id="replay.lowRes">
         <source></source>
@@ -3378,8 +3393,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.chooseSession">
         <source></source>
-        <oldsource>Choose a {sport} session…</oldsource>
-        <translation>Choisir une séance {sport}…</translation>
+        <oldsource>Choose a %1 session…</oldsource>
+        <translation>Choisir une séance %1…</translation>
     </message>
     <message id="replay.setPace">
         <source></source>
@@ -3418,13 +3433,13 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.ahead">
         <source></source>
-        <oldsource>▲ ahead by {m}m</oldsource>
-        <translation>▲ {m} m d’avance</translation>
+        <oldsource>▲ ahead by %1m</oldsource>
+        <translation>▲ %1 m d’avance</translation>
     </message>
     <message id="replay.behind">
         <source></source>
-        <oldsource>▼ behind by {m}m</oldsource>
-        <translation>▼ {m} m de retard</translation>
+        <oldsource>▼ behind by %1m</oldsource>
+        <translation>▼ %1 m de retard</translation>
     </message>
     <message id="replay.searchSessions">
         <source></source>
@@ -3438,33 +3453,33 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.raceVerdictWinSession">
         <source></source>
-        <oldsource>You beat your {date} {distance} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Vous avez battu votre {distance} du {date} de {seconds}s (vous aviez {m} m d’avance à l’arrivée)</translation>
+        <oldsource>You beat your %1 %2 by %3s (you finished %4 m ahead)</oldsource>
+        <translation>Vous avez battu votre %2 du %1 de %3s (vous aviez %4 m d’avance à l’arrivée)</translation>
     </message>
     <message id="replay.raceVerdictLoseSession">
         <source></source>
-        <oldsource>Your {date} {distance} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>Votre {distance} du {date} vous a battu de {seconds}s (vous aviez {m} m de retard à l’arrivée)</translation>
+        <oldsource>Your %1 %2 beat you by %3s (you finished %4 m behind)</oldsource>
+        <translation>Votre %2 du %1 vous a battu de %3s (vous aviez %4 m de retard à l’arrivée)</translation>
     </message>
     <message id="replay.raceVerdictWinPace">
         <source></source>
-        <oldsource>You beat the {pace} pace boat by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Vous avez battu le bateau à {pace} de {seconds}s (vous aviez {m} m d’avance à l’arrivée)</translation>
+        <oldsource>You beat the %1 pace boat by %2s (you finished %3 m ahead)</oldsource>
+        <translation>Vous avez battu le bateau à %1 de %2s (vous aviez %3 m d’avance à l’arrivée)</translation>
     </message>
     <message id="replay.raceVerdictLosePace">
         <source></source>
-        <oldsource>The {pace} pace boat beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>Le bateau à {pace} vous a battu de {seconds}s (vous aviez {m} m de retard à l’arrivée)</translation>
+        <oldsource>The %1 pace boat beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>Le bateau à %1 vous a battu de %2s (vous aviez %3 m de retard à l’arrivée)</translation>
     </message>
     <message id="replay.raceVerdictWinFile">
         <source></source>
-        <oldsource>You beat {name} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Vous avez battu {name} de {seconds}s (vous aviez {m} m d’avance à l’arrivée)</translation>
+        <oldsource>You beat %1 by %2s (you finished %3 m ahead)</oldsource>
+        <translation>Vous avez battu %1 de %2s (vous aviez %3 m d’avance à l’arrivée)</translation>
     </message>
     <message id="replay.raceVerdictLoseFile">
         <source></source>
-        <oldsource>{name} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{name} vous a battu de {seconds}s (vous aviez {m} m de retard à l’arrivée)</translation>
+        <oldsource>%1 beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>%1 vous a battu de %2s (vous aviez %3 m de retard à l’arrivée)</translation>
     </message>
     <message id="replay.raceFinished">
         <source></source>
@@ -3473,9 +3488,9 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.restCountdown">
         <source></source>
-        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <oldsource>Rest %1 of %2: %3 left</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Repos {n} sur {count} : encore {time}</translation>
+        <translation>Repos %1 sur %2 : encore %3</translation>
     </message>
     <message id="replay.play">
         <source></source>
@@ -3704,18 +3719,18 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.repComparisonN">
         <source></source>
-        <oldsource>Rep comparison ({n} reps)</oldsource>
-        <translation>Comparaison des répétitions ({n} rép.)</translation>
+        <oldsource>Rep comparison (%1 reps)</oldsource>
+        <translation>Comparaison des répétitions (%1 rép.)</translation>
     </message>
     <message id="replay.repComparisonRep">
         <source></source>
-        <oldsource>Rep {n}</oldsource>
-        <translation>Rép. {n}</translation>
+        <oldsource>Rep %1</oldsource>
+        <translation>Rép. %1</translation>
     </message>
     <message id="replay.repComparisonAvgPace">
         <source></source>
-        <oldsource>avg {pace}</oldsource>
-        <translation>moy {pace}</translation>
+        <oldsource>avg %1</oldsource>
+        <translation>moy %1</translation>
     </message>
     <message id="replay.repComparisonMetricPace">
         <source></source>
@@ -3939,18 +3954,18 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.racingSession">
         <source></source>
-        <oldsource>Racing your {date} session</oldsource>
-        <translation>Course contre votre séance du {date}</translation>
+        <oldsource>Racing your %1 session</oldsource>
+        <translation>Course contre votre séance du %1</translation>
     </message>
     <message id="replay.racingFile">
         <source></source>
-        <oldsource>Racing {name}</oldsource>
-        <translation>Course contre {name}</translation>
+        <oldsource>Racing %1</oldsource>
+        <translation>Course contre %1</translation>
     </message>
     <message id="replay.ghostYour">
         <source></source>
-        <oldsource>your {date}</oldsource>
-        <translation>votre {date}</translation>
+        <oldsource>your %1</oldsource>
+        <translation>votre %1</translation>
     </message>
     <message id="replay.loadSessionFailed">
         <source></source>
@@ -3964,8 +3979,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.pacingAt">
         <source></source>
-        <oldsource>Pacing at {pace}</oldsource>
-        <translation>Allure cible {pace}</translation>
+        <oldsource>Pacing at %1</oldsource>
+        <translation>Allure cible %1</translation>
     </message>
     <message id="replay.noSamples">
         <source></source>
@@ -4239,8 +4254,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="replay.racingAgainst">
         <source></source>
-        <oldsource>Racing: {name}</oldsource>
-        <translation>Course contre : {name}</translation>
+        <oldsource>Racing: %1</oldsource>
+        <translation>Course contre : %1</translation>
     </message>
     <message id="replay.compareAction">
         <source></source>
@@ -4524,8 +4539,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="settings.factWorkouts">
         <source></source>
-        <oldsource>{n} workouts available to export</oldsource>
-        <translation>{n} séances disponibles à l’export</translation>
+        <oldsource>%1 workouts available to export</oldsource>
+        <translation>%1 séances disponibles à l’export</translation>
     </message>
     <message id="settings.factDemo">
         <source></source>
@@ -4569,8 +4584,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="settings.exportTcx">
         <source></source>
-        <oldsource>Workout #{id} · TCX</oldsource>
-        <translation>Séance #{id} · TCX</translation>
+        <oldsource>Workout #%1 · TCX</oldsource>
+        <translation>Séance #%1 · TCX</translation>
     </message>
     <message id="settings.syncTitle">
         <source></source>
@@ -4602,10 +4617,13 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <oldsource>Sync is unavailable in demo mode — connect your logbook to sync real data.</oldsource>
         <translation>Sync indisponible en mode démo — connectez votre logbook pour synchroniser de vraies données.</translation>
     </message>
-    <message id="settings.lastSync">
+    <message id="settings.lastSync" numerus="yes">
         <source></source>
-        <oldsource>{total} workouts cached · last sync {date}</oldsource>
-        <translation>{total} séances en cache · dernière sync {date}</translation>
+        <oldsource>%n workouts cached · last sync %1</oldsource>
+        <translation>
+            <numerusform>%n séance en cache · dernière sync %1</numerusform>
+            <numerusform>%n séances en cache · dernière sync %1</numerusform>
+        </translation>
     </message>
     <message id="settings.neverSynced">
         <source></source>
@@ -4695,13 +4713,16 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="settings.lastSyncError">
         <source></source>
-        <oldsource>{total} workouts · last sync failed: {message}</oldsource>
-        <translation>{total} séances · dernière sync échouée : {message}</translation>
+        <oldsource>%1 workouts · last sync failed: %2</oldsource>
+        <translation>%1 séances · dernière sync échouée : %2</translation>
     </message>
-    <message id="settings.partialCache">
+    <message id="settings.partialCache" numerus="yes">
         <source></source>
-        <oldsource>{n} workouts cached · history still loading</oldsource>
-        <translation>{n} séances en cache · historique encore en chargement</translation>
+        <oldsource>%n workouts cached · history still loading</oldsource>
+        <translation>
+            <numerusform>%n séance en cache · historique encore en chargement</numerusform>
+            <numerusform>%n séances en cache · historique encore en chargement</numerusform>
+        </translation>
     </message>
     <message id="settings.exportPreviewCsv">
         <source></source>
@@ -4947,8 +4968,8 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="compare.alignedNote">
         <source></source>
-        <oldsource>Aligned over {distance}</oldsource>
-        <translation>Aligné sur {distance}</translation>
+        <oldsource>Aligned over %1</oldsource>
+        <translation>Aligné sur %1</translation>
     </message>
     <message id="compare.noStrokeData">
         <source></source>
@@ -4972,23 +4993,23 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="compare.verdictTimeA">
         <source></source>
-        <oldsource>Workout A was {seconds}s faster</oldsource>
-        <translation>La séance A était {seconds}s plus rapide</translation>
+        <oldsource>Workout A was %1s faster</oldsource>
+        <translation>La séance A était %1s plus rapide</translation>
     </message>
     <message id="compare.verdictTimeB">
         <source></source>
-        <oldsource>Workout B was {seconds}s faster</oldsource>
-        <translation>La séance B était {seconds}s plus rapide</translation>
+        <oldsource>Workout B was %1s faster</oldsource>
+        <translation>La séance B était %1s plus rapide</translation>
     </message>
     <message id="compare.verdictPaceA">
         <source></source>
-        <oldsource>Workout A was {delta} faster</oldsource>
-        <translation>La séance A était {delta} plus rapide</translation>
+        <oldsource>Workout A was %1 faster</oldsource>
+        <translation>La séance A était %1 plus rapide</translation>
     </message>
     <message id="compare.verdictPaceB">
         <source></source>
-        <oldsource>Workout B was {delta} faster</oldsource>
-        <translation>La séance B était {delta} plus rapide</translation>
+        <oldsource>Workout B was %1 faster</oldsource>
+        <translation>La séance B était %1 plus rapide</translation>
     </message>
     <message id="compare.statTime">
         <source></source>
@@ -5081,9 +5102,9 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="settings.appVersion">
         <source></source>
-        <oldsource>Version {version}</oldsource>
+        <oldsource>Version %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Version {version}</translation>
+        <translation>Version %1</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
@@ -5105,9 +5126,9 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
-        <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
+        <oldsource>Rate limit reached — retrying in %1s</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Limite de débit atteinte — nouvel essai dans {seconds} s</translation>
+        <translation>Limite de débit atteinte — nouvel essai dans %1 s</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
@@ -5123,9 +5144,9 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="nav.about">
         <source></source>
-        <oldsource>About {app}</oldsource>
+        <oldsource>About %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>À propos de {app}</translation>
+        <translation>À propos de %1</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
@@ -5159,9 +5180,9 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
-        <oldsource>A&amp;bout {app}</oldsource>
+        <oldsource>A&amp;bout %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>À &amp;propos de {app}</translation>
+        <translation>À &amp;propos de %1</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>

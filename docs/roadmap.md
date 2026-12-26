@@ -198,7 +198,7 @@ Design: [design-system.md](design-system.md).
   has no buddy. Decision: ADR 0019. Tracked in #104.
 - **Access keys, checks.** An agent with computer use must do a native
   check on KDE Plasma (Wayland) in en and in zh or ja. The underlines are
-  missing when the UI language is not the language of the system (#312, a
+  missing after a change of the UI language, until the next start (#312, a
   defect of Qt). The test
   `crates/rowplay-viewmodel/tests/access_keys.rs` checks that no two access
   keys in one menu or dialog have the same letter, in each of the six
