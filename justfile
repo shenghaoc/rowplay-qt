@@ -46,6 +46,10 @@ gate *args:
 quick *args:
     cargo test -p rowplay-app --test quick {{ args }}
 
+# Run qmllint over qml/, with the report of the QML compiler.
+qmllint:
+    cargo test -p rowplay-app --test qmllint -- --nocapture
+
 # Test the app without a display (Xvfb and Mesa), with its captures in artifacts/.
 [env("LIBGL_ALWAYS_SOFTWARE", "1")]
 [env("QSG_RHI_BACKEND", "opengl")]

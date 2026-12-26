@@ -2,71 +2,66 @@
 //! Runs Qt's qmllint over the QML of the application
 //! (docs/design-system.md, "qmllint").
 //!
-//! Build `rowplay-app` first: the replay imports `RowPlay.ReplayAssets`,
-//! which `build.rs` generates in its out directory (`replay-balsam/`).
-//! Without `--generated`, the task takes the newest `replay-balsam/` of
-//! `rowplay-app` below the target directory (`CARGO_TARGET_DIR`, or
-//! `target/`). `QMLLINT` names the qmllint binary. The default is the one
-//! in `QT_INSTALL_BINS` of qmake (`QMAKE`, or `qmake` on `PATH`).
+//! The replay imports `RowPlay.ReplayAssets`, which `build.rs` generates in
+//! its out directory (`replay-balsam/`). `QMLLINT` names the qmllint binary.
+//! The default is the one in `QT_INSTALL_BINS` of qmake (`QMAKE`, or `qmake`
+//! on `PATH`).
 //!
 //! Run 1 fails on a warning (`qml/.qmllint.ini`). Run 2 turns on the
 //! compiler category and lists each function and binding that qmlsc cannot
-//! compile, with the location of each message. Run 2 is a report and does not fail: the build does not compile
-//! QML ahead of time (`rcc --binary` stores the source). With
-//! `GITHUB_STEP_SUMMARY` set, the report also goes to the job summary.
+//! compile, with the location of each message. Run 2 is a report and does
+//! not fail: the build does not compile QML ahead of time (`rcc --binary`
+//! stores the source). The report goes to stdout (`--nocapture`), and with
+//! `GITHUB_STEP_SUMMARY` set also to the job summary.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
-use std::time::SystemTime;
+use std::process::{Command, ExitStatus};
 
 use serde::Deserialize;
 
-use crate::util::{self, Result};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-/// The arguments of `cargo xtask qmllint`.
-#[derive(clap::Args)]
-pub(crate) struct Args {
-    /// The generated RowPlay.ReplayAssets module: replay-balsam/ in the out
-    /// directory of the rowplay-app build. The default is the newest one
-    /// below the target directory.
-    #[arg(long, value_name = "DIR")]
-    generated: Option<PathBuf>,
+/// The generated `RowPlay.ReplayAssets` module of this build of the app.
+const GENERATED: &str = concat!(env!("OUT_DIR"), "/replay-balsam");
+
+/// Returns the last `limit` bytes of `text`, cut on a character boundary.
+fn tail(text: &str, limit: usize) -> &str {
+    let mut start = text.len().saturating_sub(limit);
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    &text[start..]
 }
 
-/// The directory of the generated module in the out directory of `build.rs`.
-const GENERATED: &str = "replay-balsam";
+/// Returns the exit code of `status`, or the reason why there is none.
+fn describe(status: ExitStatus) -> String {
+    status
+        .code()
+        .map_or_else(|| format!("{status}"), |code| code.to_string())
+}
 
-pub(crate) fn run(args: &Args) -> Result<ExitCode> {
-    let root = util::repo_root();
-    let generated = if let Some(dir) = &args.generated {
-        dir.clone()
-    } else {
-        let target = std::env::var_os("CARGO_TARGET_DIR")
-            .filter(|value| !value.is_empty())
-            .map_or_else(|| root.join("target"), PathBuf::from);
-        find_generated(&target).ok_or_else(|| {
-            format!(
-                "no generated RowPlay.ReplayAssets ({GENERATED}/qmldir of rowplay-app \
-                 below {}): build rowplay-app first, or give --generated",
-                target.display()
-            )
-        })?
-    };
-    if !generated.join("qmldir").is_file() {
-        return Err(format!("{} has no qmldir", generated.display()).into());
-    }
+#[test]
+fn the_qml_has_no_warnings() -> Result<()> {
+    // Not `canonicalize`: on Windows it gives a `\\?\` path.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("the repository root is 2 levels up");
     let qmllint = qmllint_binary()?;
 
     // The module directory must be RowPlay/ReplayAssets on an import path.
     // A copy of the QML files is sufficient, and needs no symbolic link.
     let imports = tempfile::tempdir()?;
-    copy_module(&generated, &imports.path().join("RowPlay/ReplayAssets"))?;
+    copy_module(
+        Path::new(GENERATED),
+        &imports.path().join("RowPlay/ReplayAssets"),
+    )?;
 
-    let files = tracked_qml(&root)?;
+    let files = tracked_qml(root)?;
     let mut common: Vec<OsString> = vec![
         "-I".into(),
         root.join("qml").into(),
@@ -78,7 +73,7 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
     common.extend(files.iter().map(OsString::from));
     let command = || {
         let mut command = Command::new(&qmllint);
-        command.current_dir(&root);
+        command.current_dir(root);
         command
     };
     let start = |error: std::io::Error| format!("cannot run {}: {error}", qmllint.display());
@@ -87,7 +82,7 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
     println!("qmllint: {} files", files.len());
     let status = command().args(&common).status().map_err(start)?;
     if !status.success() {
-        return Err(format!("qmllint exited with {}", util::describe(status)).into());
+        return Err(format!("qmllint exited with {}", describe(status)).into());
     }
     println!("qmllint: no warnings");
 
@@ -104,10 +99,10 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
         .args(&common)
         .output()
         .map_err(start)?;
-    let (entries, other) = compiler_entries(&output.stdout, &root).map_err(|error| {
+    let (entries, other) = compiler_entries(&output.stdout, root).map_err(|error| {
         format!(
             "the compiler run gave no JSON report ({error}): {}",
-            util::tail(&String::from_utf8_lossy(&output.stderr), 2000)
+            tail(&String::from_utf8_lossy(&output.stderr), 2000)
         )
     })?;
     let text = report(&entries, other);
@@ -119,7 +114,7 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
             .open(summary)?
             .write_all(text.as_bytes())?;
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
 /// Returns the qmllint binary: `QMLLINT`, or the one in `QT_INSTALL_BINS` of
@@ -153,7 +148,7 @@ fn tracked_qml(root: &Path) -> Result<Vec<String>> {
         .output()
         .map_err(|error| format!("cannot run git: {error}"))?;
     if !output.status.success() {
-        return Err(format!("git ls-files exited with {}", util::describe(output.status)).into());
+        return Err(format!("git ls-files exited with {}", describe(output.status)).into());
     }
     let files: Vec<String> = String::from_utf8(output.stdout)?
         .split('\0')
@@ -164,65 +159,6 @@ fn tracked_qml(root: &Path) -> Result<Vec<String>> {
         return Err("git lists no qml/*.qml file".into());
     }
     Ok(files)
-}
-
-/// Returns the newest `replay-balsam/` of a `rowplay-app` build below
-/// `target`. Cargo puts the out directory of a build script at
-/// `build/rowplay-app-<hash>/out` or at `build/rowplay-app/<hash>/out`, in
-/// `<target>/<profile>` or `<target>/<triple>/<profile>`.
-#[must_use]
-fn find_generated(target: &Path) -> Option<PathBuf> {
-    let mut build_dirs = Vec::new();
-    collect_build_dirs(target, 3, &mut build_dirs);
-    let mut newest: Option<(SystemTime, PathBuf)> = None;
-    for package in build_dirs.iter().flat_map(|dir| subdirs(dir)) {
-        let is_app = package
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with("rowplay-app"));
-        if !is_app {
-            continue;
-        }
-        for base in std::iter::once(package.clone()).chain(subdirs(&package)) {
-            let generated = base.join("out").join(GENERATED);
-            let Ok(modified) = generated
-                .join("qmldir")
-                .metadata()
-                .and_then(|m| m.modified())
-            else {
-                continue;
-            };
-            if newest.as_ref().is_none_or(|(time, _)| modified > *time) {
-                newest = Some((modified, generated));
-            }
-        }
-    }
-    newest.map(|(_, generated)| generated)
-}
-
-/// Collects each directory with the name `build`, at most `depth` levels
-/// below `dir`.
-fn collect_build_dirs(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
-    if depth == 0 {
-        return;
-    }
-    for sub in subdirs(dir) {
-        if sub.file_name().is_some_and(|name| name == "build") {
-            found.push(sub);
-        } else {
-            collect_build_dirs(&sub, depth - 1, found);
-        }
-    }
-}
-
-/// Returns the directories in `dir`. A directory that cannot be read has
-/// none.
-fn subdirs(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| path.is_dir())
-        .collect()
 }
 
 /// Copies the files of a QML module that qmllint reads (`qmldir`, `.qml` and
@@ -420,7 +356,7 @@ fn report(entries: &BTreeSet<Entry>, other: usize) -> String {
 mod tests {
     use std::path::Path;
 
-    use super::{GENERATED, Kind, compiler_entries, copy_module, find_generated, report, subject};
+    use super::{Kind, compiler_entries, copy_module, report, subject};
 
     #[test]
     fn a_message_names_its_function_or_binding() {
@@ -470,31 +406,6 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("1 more compiler messages"), "{text}");
-    }
-
-    /// Both out-directory layouts of Cargo are found, with or without a
-    /// target triple. A package with another name is not.
-    #[test]
-    fn the_generated_module_is_found_in_each_layout() {
-        for layout in [
-            "debug/build/rowplay-app-0123abcd/out",
-            "debug/build/rowplay-app/0123abcd/out",
-            "x86_64-unknown-linux-gnu/release/build/rowplay-app/0123abcd/out",
-        ] {
-            let target = tempfile::tempdir().expect("a temporary directory");
-            let generated = target.path().join(layout).join(GENERATED);
-            std::fs::create_dir_all(&generated).expect("create the layout");
-            let other = target
-                .path()
-                .join("debug/build/rowplay-core-1/out")
-                .join(GENERATED);
-            std::fs::create_dir_all(&other).expect("create the other package");
-            std::fs::write(other.join("qmldir"), "").expect("write");
-            assert_eq!(find_generated(target.path()), None, "{layout}: no qmldir");
-            std::fs::write(generated.join("qmldir"), "module RowPlay.ReplayAssets\n")
-                .expect("write");
-            assert_eq!(find_generated(target.path()), Some(generated), "{layout}");
-        }
     }
 
     #[test]

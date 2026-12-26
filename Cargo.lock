@@ -2024,8 +2024,10 @@ dependencies = [
  "rowplay-platform",
  "rowplay-quicktest",
  "rowplay-viewmodel",
+ "serde",
  "serde_json",
  "strum",
+ "tempfile",
  "url",
 ]
 
@@ -2068,6 +2070,7 @@ name = "rowplay-platform"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "clap",
  "directories",
  "keyring",
  "rowplay-core",

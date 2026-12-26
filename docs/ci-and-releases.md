@@ -46,7 +46,7 @@ job.
 
 | Job | Work | Artifacts |
 | --- | --- | --- |
-| `App walk (debug)` | Builds the application and runs qmllint over `qml/` (`cargo xtask qmllint`). Runs the unit tests (with the QML component tests, on the offscreen platform of Qt) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest` binaries, with the full walk and no phase shots. | `gate-log`, `screenshots` |
+| `App walk (debug)` | Builds the application and runs qmllint over `qml/` (the `qmllint` test binary). Runs the unit tests (with the QML component tests, on the offscreen platform of Qt) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest` binaries, with the full walk and no phase shots. | `gate-log`, `screenshots` |
 | `App captures` | Runs `qml_runtime_gate` with the `captures` profile, the phase shots and the close-ups. | `gate-log-captures`, `screenshots-phase` |
 | `App release gate` | Runs the `smoke_screenshot` test and the quick walk in a release build. | `screenshot-smoke`, `gate-log-release` |
 | `App (ubuntu-24.04)` | Compiles nothing. Passes only if all three workers pass. | None |
@@ -191,7 +191,8 @@ gives the contents of a release and the checks of each platform.
 - On dispatch.
 - On a `v*` tag. It then makes a draft GitHub release.
 - On a pull request that touches `release.yml`, `tools/package/**`,
-  `crates/xtask/**`, `packaging/**`, `assets/icon/**`,
+  `crates/rowplay-platform/examples/launch_check.rs`, `packaging/**`,
+  `assets/icon/**`,
   `crates/rowplay-app/build.rs`, `Cargo.toml` or `Cargo.lock`. Such a pull
   request packages Linux only.
 

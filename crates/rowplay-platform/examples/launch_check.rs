@@ -12,8 +12,8 @@
 //! bundle that uses the Qt install of the build machine fails.
 //!
 //! ```text
-//! cargo xtask launch-check BINARY [--platform NAME] [--frames N]
-//!                          [--timeout SECONDS] [--env KEY=VALUE ...] [--cwd DIR]
+//! cargo run -p rowplay-platform --example launch_check -- BINARY [--platform NAME]
+//!     [--frames N] [--timeout SECONDS] [--env KEY=VALUE ...] [--cwd DIR]
 //! ```
 //!
 //! `--env` adds the variables that a platform must have to draw, for example
@@ -22,10 +22,10 @@
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::PathBuf;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{Child, Command, ExitCode, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::util::{self, Result};
+use clap::Parser;
 
 /// Output text that shows an incomplete bundle or a shell that did not load.
 const FAILURE_SIGNATURES: &[&str] = &[
@@ -80,9 +80,9 @@ fn system_path() -> String {
     }
 }
 
-/// The arguments of `cargo xtask launch-check`.
-#[derive(clap::Args)]
-pub(crate) struct Args {
+/// Launch a packaged binary from a clean environment; require a clean exit.
+#[derive(Parser)]
+struct Args {
     /// The packaged binary to launch.
     binary: PathBuf,
     /// The Qt platform plugin (`QT_QPA_PLATFORM`), such as `offscreen`.
@@ -110,7 +110,40 @@ fn key_value(item: &str) -> std::result::Result<(String, String), String> {
         .ok_or_else(|| format!("expected KEY=VALUE, got {item:?}"))
 }
 
-pub(crate) fn run(args: &Args) -> Result<ExitCode> {
+/// Waits for `child` until `deadline`. Returns `Some(status)` on exit. On a
+/// timeout, kills the child and returns `None`.
+fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Option<ExitStatus>> {
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        if Instant::now() >= deadline {
+            child.kill()?;
+            child.wait()?;
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Returns the last `limit` bytes of `text`, cut on a character boundary.
+fn tail(text: &str, limit: usize) -> &str {
+    let mut start = text.len().saturating_sub(limit);
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    &text[start..]
+}
+
+/// Returns the exit code of `status`, or the reason why there is none.
+fn describe(status: ExitStatus) -> String {
+    status
+        .code()
+        .map_or_else(|| format!("{status}"), |code| code.to_string())
+}
+
+fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let args = Args::parse();
     if !args.binary.exists() {
         eprintln!("launch-check: {} does not exist", args.binary.display());
         return Ok(ExitCode::from(2));
@@ -156,14 +189,14 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
         })
     }
     let (out_reader, err_reader) = (drain(child.stdout.take()), drain(child.stderr.take()));
-    let status = util::wait_until(&mut child, started + Duration::from_secs_f64(args.timeout))?;
+    let status = wait_until(&mut child, started + Duration::from_secs_f64(args.timeout))?;
     let stdout = out_reader.join().expect("a pipe reader never panics");
     let stderr = err_reader.join().expect("a pipe reader never panics");
     let elapsed = started.elapsed().as_secs_f64();
 
     let Some(status) = status else {
         eprintln!("launch-check: FAIL — no exit after {:.0} s", args.timeout);
-        eprintln!("{}", util::tail(&stderr, 4000));
+        eprintln!("{}", tail(&stderr, 4000));
         return Ok(ExitCode::FAILURE);
     };
 
@@ -175,14 +208,14 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
     if !status.success() || !hits.is_empty() {
         eprintln!(
             "launch-check: FAIL — exit {} after {elapsed:.1} s, {} failure signature(s)",
-            util::describe(status),
+            describe(status),
             hits.len()
         );
         for line in hits {
             eprintln!("  {line}");
         }
         eprintln!("--- stderr (tail) ---");
-        eprintln!("{}", util::tail(&stderr, 4000));
+        eprintln!("{}", tail(&stderr, 4000));
         return Ok(ExitCode::FAILURE);
     }
     let name = args
@@ -201,4 +234,15 @@ pub(crate) fn run(args: &Args) -> Result<ExitCode> {
         println!("  | {line}");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Args;
+    use clap::CommandFactory as _;
+
+    #[test]
+    fn the_command_line_is_well_formed() {
+        Args::command().debug_assert();
+    }
 }

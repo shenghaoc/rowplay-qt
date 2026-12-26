@@ -148,7 +148,7 @@ foreach ($name in ($crtNeeded.Keys | Sort-Object)) {
 
 # 5. Launch check. windeployqt stages only the `windows` platform plugin. A
 # window shows for approximately 2 seconds.
-cargo xtask launch-check (Join-Path $stage 'rowplay-qt.exe')
+cargo run --release --quiet -p rowplay-platform --example launch_check -- (Join-Path $stage 'rowplay-qt.exe')
 if ($LASTEXITCODE -ne 0) { throw 'launch check failed' }
 
 # 6. Installer and portable zip from the staged tree

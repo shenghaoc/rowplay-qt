@@ -2,8 +2,8 @@
 #
 # Packaged builds (ADR 0012): the macOS .app and .dmg, the Windows installer
 # and portable zip, and the Linux AppImage. A script in tools/package/ makes
-# each package and does a launch check of it on the same runner (`cargo
-# xtask launch-check`).
+# each package and does a launch check of it on the same runner
+# (crates/rowplay-platform/examples/launch_check.rs).
 #
 # The workflow runs on these events:
 # - a pull request that changes a packaging input, which keeps the scripts
@@ -32,7 +32,7 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - 'tools/package/**'
-      - 'crates/xtask/**'
+      - 'crates/rowplay-platform/examples/launch_check.rs'
       - 'packaging/**'
       - 'assets/icon/**'
       - 'crates/rowplay-app/build.rs'

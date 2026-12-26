@@ -22,8 +22,7 @@ strum = { workspace = true }
 gltf = { workspace = true, features = ["utils"] }
 # The command line: tasks, flags, help and usage errors.
 clap = { workspace = true }
-# The hermetic data directory of launch-check, and the cache files of
-# `assets fetch`.
+# The cache files of `assets fetch`.
 tempfile = { workspace = true }
 # `assets fetch` downloads the pinned CC0 sources and compares their SHA-256.
 # It follows each redirect itself (`url` resolves the location).
@@ -34,7 +33,7 @@ hex = { workspace = true }
 # qmltypes parses the Rust sources of the QML singletons.
 syn = { workspace = true }
 quote = { workspace = true }
-# qmllint reads the JSON report of Qt's qmllint.
+# `assets` reads the pins in assets/cc0-sources.json.
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `assets materials` reads the source archives, decodes their JPEG maps and
