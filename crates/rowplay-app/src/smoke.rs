@@ -7,7 +7,7 @@
 use qtbridge::QmlElement;
 use qtbridge::qobject;
 use rowplay_core::demo::mock_workouts;
-use rowplay_core::formatting::fmt_pace;
+use rowplay_core::formatting::{CLocale, fmt_pace};
 
 /// The singleton that QML sees as `Smoke` in the `RowPlay` module.
 pub(crate) struct SmokeBackend {
@@ -29,7 +29,7 @@ impl Default for SmokeBackend {
                 workouts.len(),
                 latest.sport.display_name(),
                 latest.workout_type.as_deref().unwrap_or("workout"),
-                fmt_pace(latest.pace)
+                fmt_pace(latest.pace, &CLocale)
             ),
             None => "core: no demo workouts".to_owned(),
         };

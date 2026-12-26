@@ -36,8 +36,13 @@ navigation state.
   replay maths. `gltf` reads the replay assets from byte slices, with no file
   import, no URI import and no image decode.
 - Format all numbers and dates that the user sees in this crate or in
-  `rowplay-core`. Do not format data values in QML: no `toFixed`, no
-  `toLocaleString` and no JS `Date`.
+  `rowplay-core`, through the `Locale` trait. The application gives it
+  `QtLocale`, the `QLocale` of the UI language: the decimal sign, the date
+  and the clock. The time zones stay in Rust (`chrono-tz`). Do not format
+  data values in QML: no `toFixed`, no `toLocaleString` and no JS `Date`.
+
+`rowplay-qtcore` is the safe Rust interface to the `QtCore` classes that
+`qtbridge` and `cxx-qt-lib` do not bind (ADR 0001).
 
 `rowplay-app` is the application: a library and a thin binary, whose `main`
 calls `rowplay_app::run`. `rowplay-quicktest` starts Qt Quick Test, for the
@@ -55,11 +60,12 @@ tests only.
 Rules for all layers:
 
 - A crate of any layer can use Qt (ADR 0006).
-- Do not write C++ (ADR 0001). `build.rs` can run the Qt tools `rcc`,
-  `balsam`, `instancer` and `lupdate`.
-- The one exception is the test-only C++ of `crates/rowplay-quicktest`
-  (ADR 0001). It starts Qt Quick Test and writes the type description of
-  the QML singletons. The application does not link it.
+- Use the feature of Qt where Qt has it, through its Rust interface. If it
+  has none, write a small C++ header in `rowplay-qtcore` (ADR 0001).
+  `build.rs` can run the Qt tools `rcc`, `balsam`, `instancer` and `lupdate`.
+- The C++ of `rowplay-quicktest` is for the tests only (ADR 0001). It starts
+  Qt Quick Test and writes the type description of the QML singletons. The
+  application does not link it.
 - qtbridge has an exact version pin. Before you use an API, read the crate
   sources (`qtbridge`, `qtbridge-runtime`, `qtbridge-interfaces`,
   `qtbridge-gen`) and `github.com/qt/qtbridge-rust-examples`.

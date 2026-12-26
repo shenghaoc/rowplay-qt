@@ -9,7 +9,7 @@
 //! loads with one `replace`.
 
 use rowplay_core::analytics::{StrokeSummary, stroke_summary};
-use rowplay_core::formatting::fmt_pace;
+use rowplay_core::formatting::{Locale, fmt_pace};
 use rowplay_core::models::{DistanceUnit, Split, Stroke};
 
 /// The maximum number of chart samples.
@@ -193,14 +193,18 @@ pub struct StrokeOverview {
 
 /// Returns the summary for the panel header and screen readers.
 #[must_use]
-pub fn overview(detail_strokes: &[Stroke], splits: &[Split]) -> StrokeOverview {
+pub fn overview(
+    detail_strokes: &[Stroke],
+    splits: &[Split],
+    locale: &dyn Locale,
+) -> StrokeOverview {
     let summary: StrokeSummary = stroke_summary(detail_strokes);
     StrokeOverview {
         has_strokes: !detail_strokes.is_empty(),
         count: summary.count as i64,
         split_count: splits.len() as i64,
         average_pace: summary.average_pace,
-        average_pace_text: fmt_pace(summary.average_pace),
+        average_pace_text: fmt_pace(summary.average_pace, locale),
         average_watts: summary.average_watts,
         average_watts_text: summary.average_watts.round().to_string(),
         peak_watts: summary.peak_watts,
@@ -211,6 +215,8 @@ pub fn overview(detail_strokes: &[Stroke], splits: &[Split]) -> StrokeOverview {
 #[cfg(test)]
 mod tests {
     use rowplay_core::demo::{demo_details, mock_workout_detail};
+
+    use rowplay_core::formatting::CLocale;
 
     use super::*;
 
@@ -257,18 +263,18 @@ mod tests {
             stroke(20.0, 100.0, 121.0),
         ];
         let domain = pace_chart_domain(&strokes);
-        let ticks = crate::dashboard::pace_axis_labels(domain, 4);
+        let ticks = crate::dashboard::pace_axis_labels(domain, 4, &CLocale);
         assert_eq!(ticks.len(), 4);
         assert_eq!(ticks[0].0, domain.0);
         assert_eq!(ticks[3].0, domain.1);
         for (value, label) in &ticks {
             assert!(*value < 0.0, "axis values stay negated (fast is up)");
-            assert_eq!(*label, fmt_pace(-value));
+            assert_eq!(*label, fmt_pace(-value, &CLocale));
             assert!(!label.starts_with('-'), "{label} reads as a pace");
         }
         assert!(-ticks[0].0 > -ticks[3].0, "the bottom tick is the slowest");
         // The placeholder domain also gives pace labels.
-        let empty = crate::dashboard::pace_axis_labels(pace_chart_domain(&[]), 4);
+        let empty = crate::dashboard::pace_axis_labels(pace_chart_domain(&[]), 4, &CLocale);
         assert_eq!(
             empty.first().map(|(_, label)| label.as_str()),
             Some("3:00.0/500m")
@@ -342,12 +348,12 @@ mod tests {
             .into_iter()
             .find(|d| d.strokes.is_empty())
             .expect("demo piece without strokes");
-        let empty = overview(&strokeless.strokes, &strokeless.splits);
+        let empty = overview(&strokeless.strokes, &strokeless.splits, &CLocale);
         assert!(!empty.has_strokes);
         assert_eq!(empty.count, 0);
 
         let detail = mock_workout_detail(1001).expect("demo 1001");
-        let summary = overview(&detail.strokes, &detail.splits);
+        let summary = overview(&detail.strokes, &detail.splits, &CLocale);
         assert!(summary.has_strokes);
         assert!(summary.count > 0);
         assert!(summary.average_watts > 0.0);

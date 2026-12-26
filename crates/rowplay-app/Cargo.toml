@@ -12,6 +12,7 @@ authors.workspace = true
 [dependencies]
 rowplay-core.workspace = true
 rowplay-platform.workspace = true
+rowplay-qtcore.workspace = true
 rowplay-viewmodel.workspace = true
 # The replay maths' vector and quaternion types (ADR 0007).
 glam.workspace = true

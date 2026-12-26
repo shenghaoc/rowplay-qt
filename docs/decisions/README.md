@@ -18,7 +18,7 @@ An architecture decision record (ADR) gives one decision of the project.
 
 | ADR | Decision |
 | --- | --- |
-| [0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md) | Rust implements all logic. Qt Bridges for Rust exposes it to QML. Qt Quick 3D and Qt Graphs render. No C++, except one test-only function for Qt Quick Test. |
+| [0001](0001-rust-core-with-qt-bridges-and-qt-quick-3d.md) | Rust implements all logic. Qt Bridges for Rust exposes it to QML. Qt Quick 3D and Qt Graphs render. Qt gives each feature that it has: through its Rust interface, or through a small C++ header in `rowplay-qtcore`. |
 | [0002](0002-gpl-3-licence-and-asset-provenance.md) | GPL-3.0-or-later, SPDX headers and recorded asset provenance. Common assets of the RowPlay projects are MIT. |
 | [0003](0003-gltf-runtime-assets-authored-in-blender.md) | glTF 2.0 `.glb` is the only runtime 3D format. Blender is the authoring tool. No USDZ. |
 | [0004](0004-procedural-sky-image-based-lighting.md) | The sky radiance is procedural. The only permitted HDRIs are the CC0 HDRIs of Poly Haven and ambientCG (ADR 0028). |

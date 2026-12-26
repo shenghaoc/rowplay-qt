@@ -5,15 +5,14 @@
 
 use std::collections::BTreeSet;
 
-use rowplay_core::datetime::{parse_logbook_date_time, workout_local_day_key};
-use rowplay_core::formatting::{fmt_distance_in, fmt_pace};
+use rowplay_core::datetime::workout_local_day_key;
+use rowplay_core::formatting::{Locale, fmt_distance_in, fmt_pace};
 use rowplay_core::models::{DistanceUnit, Sport, Workout};
 use rowplay_core::workout_query::{
     SortDir, WorkoutListQuery, WorkoutSortField, filter_and_sort_workouts,
 };
 
-use crate::dates::{fmt_date, fmt_short_date, fmt_time_of_day};
-use crate::settings::Language;
+use crate::dates::{fmt_date, fmt_time_of_day};
 
 /// One sidebar row.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,7 +23,7 @@ pub struct SidebarRow {
     pub title: String,
     /// Locale short date.
     pub date_text: String,
-    /// Monitor-local time of day ("18:30").
+    /// Monitor-local time of day.
     pub time_text: String,
     /// Distance in the preferred unit.
     pub distance_text: String,
@@ -55,7 +54,7 @@ pub fn sidebar_rows(
     query: &WorkoutListQuery,
     pb_ids: &BTreeSet<i64>,
     unit: DistanceUnit,
-    language: Language,
+    locale: &dyn Locale,
     home_timezone: Option<&str>,
 ) -> Vec<SidebarRow> {
     let filtered = filter_and_sort_workouts(workouts, query, Some(pb_ids));
@@ -64,7 +63,7 @@ pub fn sidebar_rows(
         std::collections::HashMap::new();
     let mut rows: Vec<SidebarRow> = filtered
         .iter()
-        .map(|workout| sidebar_row(workout, pb_ids, unit, language, home_timezone))
+        .map(|workout| sidebar_row(workout, pb_ids, unit, locale, home_timezone))
         .collect();
     // Each row has the grouping role, thus QML makes no empty section
     // between workouts of the same day.
@@ -74,7 +73,7 @@ pub fn sidebar_rows(
         row.is_section_start = start;
         let text = section_texts
             .entry(row.section.clone())
-            .or_insert_with_key(|key| fmt_date(key, language, home_timezone));
+            .or_insert_with_key(|key| fmt_date(key, locale, home_timezone));
         row.section_text.clone_from(text);
         previous_key = Some(row.section.as_str());
     }
@@ -85,7 +84,7 @@ fn sidebar_row(
     workout: &Workout,
     pb_ids: &BTreeSet<i64>,
     unit: DistanceUnit,
-    language: Language,
+    locale: &dyn Locale,
     home_timezone: Option<&str>,
 ) -> SidebarRow {
     let section = workout_local_day_key(&workout.date, workout.timezone.as_deref(), home_timezone);
@@ -93,20 +92,10 @@ fn sidebar_row(
         .workout_type
         .clone()
         .unwrap_or_else(|| workout.sport.display_name().to_owned());
-    // A logbook string holds the date and the monitor-local time. Other
-    // strings use the full dispatch.
-    let (date_text, time_text) = match parse_logbook_date_time(&workout.date) {
-        Some(parts) => (
-            fmt_short_date(parts.year, parts.month, parts.day, language),
-            format!("{:02}:{:02}", parts.hour, parts.minute),
-        ),
-        None => (
-            fmt_date(&workout.date, language, home_timezone),
-            fmt_time_of_day(&workout.date),
-        ),
-    };
-    let distance_text = fmt_distance_in(workout.distance, unit);
-    let pace_text = fmt_pace(workout.pace);
+    let date_text = fmt_date(&workout.date, locale, home_timezone);
+    let time_text = fmt_time_of_day(&workout.date, locale);
+    let distance_text = fmt_distance_in(workout.distance, unit, locale);
+    let pace_text = fmt_pace(workout.pace, locale);
     let is_pb = pb_ids.contains(&workout.id);
 
     // The title is first, because it identifies the row. The sport follows
@@ -210,6 +199,8 @@ mod tests {
     use rowplay_core::models::Sport;
     use rowplay_core::workout_query::pb_workout_ids;
 
+    use rowplay_core::formatting::CLocale;
+
     use super::*;
 
     fn demo_rows(unit: DistanceUnit) -> Vec<SidebarRow> {
@@ -220,7 +211,7 @@ mod tests {
             &WorkoutListQuery::default(),
             &pb_ids,
             unit,
-            Language::En,
+            &CLocale,
             None,
         )
     }
@@ -273,7 +264,7 @@ mod tests {
                 &WorkoutListQuery::default(),
                 &BTreeSet::new(),
                 DistanceUnit::Metric,
-                Language::En,
+                &CLocale,
                 None,
             )
             .remove(0)
@@ -319,7 +310,7 @@ mod tests {
             &WorkoutListQuery::default(),
             &BTreeSet::new(),
             DistanceUnit::Metric,
-            Language::En,
+            &CLocale,
             None,
         );
         assert_eq!(rows.len(), 2);
@@ -338,20 +329,13 @@ mod tests {
         let pb = BTreeSet::new();
         let query = WorkoutListQuery::default();
 
-        let utc_rows = sidebar_rows(
-            &workouts,
-            &query,
-            &pb,
-            DistanceUnit::Metric,
-            Language::En,
-            None,
-        );
+        let utc_rows = sidebar_rows(&workouts, &query, &pb, DistanceUnit::Metric, &CLocale, None);
         let tokyo_rows = sidebar_rows(
             &workouts,
             &query,
             &pb,
             DistanceUnit::Metric,
-            Language::En,
+            &CLocale,
             Some("Asia/Tokyo"),
         );
         let utc_row = utc_rows.iter().find(|r| r.id == 9001).unwrap();
@@ -376,7 +360,7 @@ mod tests {
             &query,
             &pb_ids,
             DistanceUnit::Metric,
-            Language::En,
+            &CLocale,
             None,
         );
         assert!(rows.iter().all(|r| r.sport_key == "skierg"));

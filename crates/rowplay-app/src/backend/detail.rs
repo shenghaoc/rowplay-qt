@@ -286,10 +286,9 @@ impl DetailBackend {
         match selected {
             Some(detail) => {
                 let prefs = state.prefs();
-                let language = state.language();
                 let tz = prefs.home_timezone.as_deref();
                 let unit = prefs.preferred_distance_unit;
-                self.fill(detail, language, tz, unit);
+                self.fill(detail, &state.locale(), tz, unit);
             }
             None => self.clear(),
         }
@@ -298,12 +297,12 @@ impl DetailBackend {
     fn fill(
         &mut self,
         detail: &WorkoutDetail,
-        language: rowplay_viewmodel::settings::Language,
+        locale: &dyn rowplay_core::formatting::Locale,
         home_timezone: Option<&str>,
         unit: rowplay_core::models::DistanceUnit,
     ) {
         let workout = &detail.workout;
-        let header = header(detail, language, home_timezone);
+        let header = header(detail, locale, home_timezone);
         self.workout_type = header.title;
         header.sport_name.clone_into(&mut self.sport_name);
         self.date_text = header.date_text;
@@ -316,7 +315,7 @@ impl DetailBackend {
         self.header_accessible = header.accessible_text;
 
         self.strip_json = serde_json::to_value(
-            metric_strip(detail, unit)
+            metric_strip(detail, unit, locale)
                 .into_iter()
                 .map(|metric| {
                     serde_json::json!({
@@ -331,7 +330,7 @@ impl DetailBackend {
         )
         .unwrap_or_default();
         self.splits_json = serde_json::to_value(
-            split_rows(detail, unit)
+            split_rows(detail, unit, locale)
                 .into_iter()
                 .map(|row| {
                     serde_json::json!({
@@ -350,7 +349,7 @@ impl DetailBackend {
         )
         .unwrap_or_default();
         self.targets_json = serde_json::to_value(
-            target_rows(detail)
+            target_rows(detail, locale)
                 .into_iter()
                 .map(|row| {
                     serde_json::json!({
@@ -365,7 +364,7 @@ impl DetailBackend {
 
         // The stroke analysis uses the downsampled sample.
         let sampled = downsample_strokes(&detail.strokes, STROKE_CHART_LIMIT);
-        let summary = overview(&detail.strokes, &detail.splits);
+        let summary = overview(&detail.strokes, &detail.splits, locale);
         self.has_strokes = summary.has_strokes;
         self.stroke_count = summary.count;
         self.split_count = summary.split_count;
@@ -392,7 +391,7 @@ impl DetailBackend {
         let domain = pace_chart_domain(&detail.strokes);
         self.pace_domain_low = domain.0;
         self.pace_domain_high = domain.1;
-        let axis = pace_axis_labels(domain, 4);
+        let axis = pace_axis_labels(domain, 4, locale);
         self.pace_axis_values = axis.iter().map(|(value, _)| *value).collect();
         self.pace_axis_labels = axis.into_iter().map(|(_, label)| label).collect();
         self.split_boundaries = split_boundary_distances(&detail.splits, unit);

@@ -42,7 +42,7 @@ equivalent.
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
 | `crates/rowplay-core/src/models.rs` | `types.ts` | `Models/{Sport,Workout,DistanceUnit}.swift` | Web fields, camelCase JSON. `Workout::new` uses the defaults of `tests/unit/fixtures.ts`. |
-| `crates/rowplay-core/src/formatting.rs`, `crates/rowplay-core/src/num.rs` | `format.ts` | `Support/RowPlayFormatting.swift` | `num.rs` gives `Math.round` and `toFixed`. Imperial is from Studio. |
+| `crates/rowplay-core/src/formatting.rs`, `crates/rowplay-core/src/num.rs` | `format.ts` | `Support/RowPlayFormatting.swift` | `num.rs` gives `Math.round`. `QLocale` writes the decimals (`crates/rowplay-qtcore/src/locale.rs`). Imperial is from Studio. |
 | `crates/rowplay-core/src/datetime.rs` | `datetime.ts` | `Support/RowPlayDateTime.swift` | Parse and day keys. |
 | `crates/rowplay-core/src/privacy.rs` | `privacy.ts`, `server/logger.ts` | `Support/PrivacyRedaction.swift`, `Support/PrivacySafeLogger.swift` | |
 | `crates/rowplay-core/src/analytics.rs` | `analytics.ts` (`distanceBand`, `durationBand`, `summariseBySport`) | `Analytics/WorkoutAnalytics.swift` | Also the dashboard summaries of Studio. |
@@ -103,7 +103,7 @@ equivalent.
 
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
-| `crates/rowplay-viewmodel/src/dates.rs` | `datetime.ts` (`fmtDate`, `fmtTimeFromEpochMillis`) | `Date.FormatStyle` | Tables for six languages. |
+| `crates/rowplay-viewmodel/src/dates.rs` | `datetime.ts` (`fmtDate`, `fmtTimeFromEpochMillis`) | `Date.FormatStyle` | The time zones. `QLocale` gives the form. |
 | `crates/rowplay-viewmodel/src/settings.rs` | `timezoneOptions.ts`, `i18n.ts` (`SUPPORTED_LANGUAGES`, `LANGUAGES`) | — | Exact option list. |
 | `crates/rowplay-viewmodel/src/nav.rs` | — | `DetailNavigationState.swift` | Route stack. |
 | `crates/rowplay-viewmodel/src/library.rs` | `workoutQuery.ts`, `components/WorkoutList.svelte` | `SidebarView.swift` | |
@@ -235,7 +235,7 @@ in the Rust column shows that the port follows Studio.
 | Redaction patterns | 8 patterns | 7 patterns, 16 KiB limit | Union of the two, with the limit | Not weaker than each source. |
 | Input bounds | None | Pace, logbook and day-key limits | Logbook and day-key limits of Studio, plus 40 for instants | Privacy invariant. |
 | Log levels | debug, info, warn, error | info, warn, error | info, warn, error | |
-| Date display | `Intl.DateTimeFormat`, browser zone | `Date.FormatStyle` | Tables in `dates.rs`, home time zone | Not `QLocale`: QML does no format, and tests can read a table. |
+| Date display | `Intl.DateTimeFormat`, browser zone | `Date.FormatStyle` | `QLocale`, home time zone | The medium date is the long date of Qt without the weekday, with the short month. A time of day has no seconds. |
 | Demo live workout | `generateMockWorkout` | — | Not ported. A demo poll gives `LivePollError::NotImplemented`. | The mock must have an injected random source. |
 
 ### Concept2 client, cache and sync

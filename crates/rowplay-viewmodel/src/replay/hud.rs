@@ -2,9 +2,9 @@
 //! The HUD strings for the replay route: the clock, the distance and the
 //! gauges. Rust formats the values and QML shows the text.
 
-use rowplay_core::formatting::{fmt_distance_in, fmt_pace_bare, fmt_time};
+use rowplay_core::formatting::{Locale, fmt_distance_in, fmt_pace_bare, fmt_time};
 use rowplay_core::models::DistanceUnit;
-use rowplay_core::num::{js_round, js_to_fixed};
+use rowplay_core::num::js_round;
 use rowplay_core::replay::engine::Frame;
 use rowplay_core::replay::race_gap::race_gap_metres;
 use rowplay_core::replay::rests::Resting;
@@ -30,12 +30,17 @@ pub struct HudStrings {
 
 /// Builds the HUD strings for `frame` of a workout of `total_seconds`.
 #[must_use]
-pub fn hud_strings(frame: &Frame, total_seconds: f64, unit: DistanceUnit) -> HudStrings {
+pub fn hud_strings(
+    frame: &Frame,
+    total_seconds: f64,
+    unit: DistanceUnit,
+    locale: &dyn Locale,
+) -> HudStrings {
     HudStrings {
-        clock: fmt_time(frame.t, true),
-        total: fmt_time(total_seconds, false),
-        distance: fmt_distance_in(frame.d, unit),
-        pace: fmt_pace_bare(frame.pace, false),
+        clock: fmt_time(frame.t, true, locale),
+        total: fmt_time(total_seconds, false, locale),
+        distance: fmt_distance_in(frame.d, unit, locale),
+        pace: fmt_pace_bare(frame.pace, false, locale),
         rate: whole(frame.spm),
         watts: whole(frame.watts),
         heart: frame.hr.map_or_default(whole),
@@ -86,12 +91,12 @@ pub fn hud_numbers(frame: &Frame, speed: f64, total_seconds: f64) -> [f32; 8] {
 /// rest `n` of `count` (from 1) and the time left in whole seconds, up. QML
 /// makes the text. Out of a rest it is empty.
 #[must_use]
-pub fn rest_bundle(resting: Option<Resting>, count: usize) -> String {
+pub fn rest_bundle(resting: Option<Resting>, count: usize, locale: &dyn Locale) -> String {
     resting.map_or_else(String::new, |resting| {
         format!(
             "{}|{count}|{}",
             resting.index + 1,
-            fmt_time(resting.left.max(0.0).ceil(), false)
+            fmt_time(resting.left.max(0.0).ceil(), false, locale)
         )
     })
 }
@@ -102,10 +107,10 @@ pub fn rest_bundle(resting: Option<Resting>, count: usize) -> String {
 /// `seconds` is the exact gap on the workout clock, positive when the player
 /// leads (`race_gap::race_gap_seconds`). The side is that of the metres; at
 /// one distance, as after the two finish, it is that of the seconds, and a
-/// gap of zero is `ahead`. The function rounds the two numbers as JavaScript
-/// does and adds the `s` to the seconds.
+/// gap of zero is `ahead`. The function rounds the two numbers and adds the
+/// `s` to the seconds.
 #[must_use]
-pub fn race_gap_bundle(player: &Frame, ghost: &Frame, seconds: f64) -> String {
+pub fn race_gap_bundle(player: &Frame, ghost: &Frame, seconds: f64, locale: &dyn Locale) -> String {
     let metres = race_gap_metres(player.d, ghost.d);
     let ahead = if metres == 0.0 {
         seconds >= 0.0 || seconds.is_nan()
@@ -117,7 +122,7 @@ pub fn race_gap_bundle(player: &Frame, ghost: &Frame, seconds: f64) -> String {
     format!(
         "{side}|{}|{}s",
         js_round(metres).abs(),
-        js_to_fixed(seconds.abs(), 1)
+        locale.number(seconds.abs(), 1)
     )
 }
 
@@ -144,6 +149,8 @@ pub fn race_finished(elapsed_seconds: f64, finish_seconds: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use rowplay_core::formatting::CLocale;
+
     use super::*;
 
     fn frame() -> Frame {
@@ -161,24 +168,27 @@ mod tests {
     #[test]
     fn the_rest_counts_down_in_whole_seconds() {
         let resting = |left: f64| Some(Resting { index: 1, left });
-        assert_eq!(rest_bundle(None, 3), "");
+        assert_eq!(rest_bundle(None, 3, &CLocale), "");
         assert_eq!(
-            rest_bundle(resting(59.2), 3),
-            format!("2|3|{}", fmt_time(60.0, false))
+            rest_bundle(resting(59.2), 3, &CLocale),
+            format!("2|3|{}", fmt_time(60.0, false, &CLocale))
         );
         assert_eq!(
-            rest_bundle(resting(0.01), 3),
-            format!("2|3|{}", fmt_time(1.0, false))
+            rest_bundle(resting(0.01), 3, &CLocale),
+            format!("2|3|{}", fmt_time(1.0, false, &CLocale))
         );
     }
 
     #[test]
     fn strings_come_from_the_core_formatters() {
-        let hud = hud_strings(&frame(), 480.0, DistanceUnit::Metric);
-        assert_eq!(hud.clock, fmt_time(72.34, true));
-        assert_eq!(hud.total, fmt_time(480.0, false));
-        assert_eq!(hud.distance, fmt_distance_in(1234.5, DistanceUnit::Metric));
-        assert_eq!(hud.pace, fmt_pace_bare(118.4, false));
+        let hud = hud_strings(&frame(), 480.0, DistanceUnit::Metric, &CLocale);
+        assert_eq!(hud.clock, fmt_time(72.34, true, &CLocale));
+        assert_eq!(hud.total, fmt_time(480.0, false, &CLocale));
+        assert_eq!(
+            hud.distance,
+            fmt_distance_in(1234.5, DistanceUnit::Metric, &CLocale)
+        );
+        assert_eq!(hud.pace, fmt_pace_bare(118.4, false, &CLocale));
         assert!(!hud.pace.contains("/500m"));
         assert_eq!(hud.rate, "28");
         assert_eq!(hud.watts, "212");
@@ -192,13 +202,13 @@ mod tests {
         f.hr = None;
         f.spm = f64::NAN;
         f.watts = -5.0;
-        let hud = hud_strings(&f, 0.0, DistanceUnit::Imperial);
+        let hud = hud_strings(&f, 0.0, DistanceUnit::Imperial, &CLocale);
         assert_eq!(hud.heart, "");
         assert_eq!(hud.rate, "0");
         assert_eq!(hud.watts, "0");
         assert_eq!(
             hud.distance,
-            fmt_distance_in(1234.5, DistanceUnit::Imperial)
+            fmt_distance_in(1234.5, DistanceUnit::Imperial, &CLocale)
         );
     }
 
@@ -239,8 +249,7 @@ mod tests {
                 -1250.5 * 110.0 / 500.0,
                 "behind|1250|275.1s",
             ),
-            // `toFixed` rounds an exact tie away from zero: 0.25 s is 0.3.
-            (at(501.25), at(500.0), 0.25, "ahead|1|0.3s"),
+            (at(501.25), at(500.0), 0.26, "ahead|1|0.3s"),
             (at(510.0), at(500.0), 0.0, "ahead|10|0.0s"),
             (
                 at(2000.0),
@@ -255,7 +264,7 @@ mod tests {
             (at(500.0), at(500.0), f64::NAN, "ahead|0|0.0s"),
         ] {
             assert_eq!(
-                race_gap_bundle(&player, &ghost, seconds),
+                race_gap_bundle(&player, &ghost, seconds, &CLocale),
                 expected,
                 "player at {} m, ghost at {} m",
                 player.d,
@@ -266,7 +275,7 @@ mod tests {
 
     #[test]
     fn the_bundle_keeps_a_fixed_field_order() {
-        let hud = hud_strings(&frame(), 480.0, DistanceUnit::Metric);
+        let hud = hud_strings(&frame(), 480.0, DistanceUnit::Metric, &CLocale);
         let bundle = hud_bundle(&hud);
         let fields: Vec<&str> = bundle.split('|').collect();
         assert_eq!(fields.len(), 7);

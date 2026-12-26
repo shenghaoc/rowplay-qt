@@ -2022,6 +2022,7 @@ dependencies = [
  "rowplay-core",
  "rowplay-fixtures",
  "rowplay-platform",
+ "rowplay-qtcore",
  "rowplay-quicktest",
  "rowplay-viewmodel",
  "serde",
@@ -2098,6 +2099,16 @@ dependencies = [
  "thiserror 2.0.21",
  "ureq",
  "url",
+]
+
+[[package]]
+name = "rowplay-qtcore"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "cxx",
+ "cxx-qt-build",
+ "rowplay-core",
 ]
 
 [[package]]

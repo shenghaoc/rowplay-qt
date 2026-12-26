@@ -99,13 +99,10 @@ are not reasons to write the code.
   own writes and not the file length, splits a line between two files,
   panics when a rolled file exists and has no fallback when Windows refuses
   a rename. `flexi_logger` builds on the MSRV and is not examined yet.
-- **Date names and patterns** (`rowplay-viewmodel::dates`). They give the
-  `Intl.DateTimeFormat` output that the web goldens pin. ICU4X gives
-  different strings for the same dates.
 - **Accessor readers** (`rowplay-viewmodel::replay::glb`). The gltf-rs
   readers do unchecked arithmetic on counts and offsets from the file.
-- **`rowplay_core::num`, `formatting` and the `demo` generator.** Their
-  output is the web output. Their unit tests pin selected web values. No
+- **`rowplay_core::num` and the `demo` generator.** Their output is the web
+  output. Their unit tests pin selected web values. No
   fixture pins all of their output.
 - **The i18n placeholders and `Tr.t`.** `i18n/README.md` fixes the
   catalogue format.
