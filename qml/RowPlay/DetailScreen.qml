@@ -98,7 +98,7 @@ Pane {
                             text: [Detail.dateText, Detail.timeText,
                                    Detail.sourceText,
                                    Detail.isInterval
-                                   ? Tr.t("workout.tag.interval") : ""]
+                                   ? qsTrId("workout.tag.interval") : ""]
                                   .filter(function(part) { return part.length > 0 })
                                   .join("  ")
                             font: Theme.subheadline
@@ -108,7 +108,7 @@ Pane {
                             // translates the interval tag.
                             Accessible.name: Detail.isInterval
                                              ? Detail.headerAccessible + ", "
-                                               + Tr.t("workout.tag.interval")
+                                               + qsTrId("workout.tag.interval")
                                              : Detail.headerAccessible
                         }
                     }
@@ -126,7 +126,7 @@ Pane {
                     Button {
                         id: replayButton
                         Layout.alignment: Qt.AlignRight
-                        text: Tr.t("common.replay")
+                        text: qsTrId("common.replay")
                         highlighted: true
                         enabled: Detail.hasStrokeData && !Sync.isRunning
                         Accessible.name: text
@@ -140,7 +140,7 @@ Pane {
                         id: replayHint
                         Layout.fillWidth: true
                         visible: !Detail.hasStrokeData
-                        text: Tr.t("replay.noStrokeDataHint")
+                        text: qsTrId("replay.noStrokeDataHint")
                         font: Theme.subheadline
                         color: Theme.textSecondary
                         wrapMode: Text.WordWrap
@@ -194,15 +194,15 @@ Pane {
                             Layout.fillWidth: true
                             spacing: Theme.spacingXSmall
                             Accessible.name: modelData.accessibleLabelId
-                                             ? Tr.t(modelData.accessibleLabelId)
-                                             : Tr.t(modelData.labelId)
+                                             ? qsTrId(modelData.accessibleLabelId)
+                                             : qsTrId(modelData.labelId)
                             Accessible.description: modelData.accessibleValue
                                                     ? modelData.accessibleValue
                                                     : modelData.valueText
 
                             Label {
                                 Layout.fillWidth: true
-                                text: Tr.t(stripTile.modelData.labelId)
+                                text: qsTrId(stripTile.modelData.labelId)
                                 font: Theme.metricLabel
                                 color: Theme.textSecondary
                                 elide: Text.ElideRight
@@ -257,7 +257,7 @@ Pane {
                     var rows = Detail.splitsJson
                     var widths = []
                     for (let c = 0; c < cellKeys.length; ++c) {
-                        let w = headerMetrics.advanceWidth(Tr.t(ids[c]))
+                        let w = headerMetrics.advanceWidth(qsTrId(ids[c]))
                         for (let r = 0; r < rows.length; ++r) {
                             w = Math.max(w, valueMetrics.advanceWidth(rows[r][cellKeys[c]]))
                         }
@@ -303,7 +303,7 @@ Pane {
 
                     Label {
                         Layout.bottomMargin: Theme.spacingLarge
-                        text: Tr.t(Detail.splitsSectionId)
+                        text: qsTrId(Detail.splitsSectionId)
                         font: Theme.sectionHeadline
                         color: Theme.textPrimary
                         Accessible.name: text
@@ -342,7 +342,7 @@ Pane {
                                         required property string modelData
                                         required property int index
                                         Layout.preferredWidth: splitsCard.columnWidths[index]
-                                        text: Tr.t(modelData)
+                                        text: qsTrId(modelData)
                                         font: Theme.metricLabel
                                         color: Theme.textSecondary
                                         horizontalAlignment: index > 0 ? Text.AlignRight
@@ -378,7 +378,7 @@ Pane {
                                                      + modelData.distanceText + ", "
                                                      + modelData.timeText + ", "
                                                      + modelData.paceText
-                                    Accessible.description: Tr.t(Detail.splitsSectionId)
+                                    Accessible.description: qsTrId(Detail.splitsSectionId)
 
                                     Rectangle {
                                         Layout.fillWidth: true
@@ -435,7 +435,7 @@ Pane {
                     spacing: Theme.spacingMedium
 
                     Label {
-                        text: Tr.t("replay.targetsTitle")
+                        text: qsTrId("replay.targetsTitle")
                         font: Theme.sectionHeadline
                         color: Theme.textPrimary
                         Accessible.name: text
@@ -452,7 +452,7 @@ Pane {
 
                             Label {
                                 Layout.preferredWidth: Theme.px(180)
-                                text: Tr.t(targetRow.modelData.labelId)
+                                text: qsTrId(targetRow.modelData.labelId)
                                 font: Theme.subheadline
                                 color: Theme.textSecondary
                                 elide: Text.ElideRight
@@ -463,7 +463,7 @@ Pane {
                                 text: targetRow.modelData.valueText
                                 font: Theme.tabularBody
                                 color: Theme.textPrimary
-                                Accessible.name: Tr.t(targetRow.modelData.labelId) + ": "
+                                Accessible.name: qsTrId(targetRow.modelData.labelId) + ": "
                                                  + targetRow.modelData.valueText
                             }
                         }

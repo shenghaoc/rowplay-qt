@@ -192,7 +192,8 @@ defect, thus CI also runs the quick gate walk on a release build.
 - Workaround: `QQmlApplicationEngine` loads `i18n/qml_<lang>.qm` from the
   directory of the main QML file and loads it again when `Qt.uiLanguage`
   changes. QML assigns `Qt.uiLanguage` imperatively, because a `Binding`
-  cannot target it.
+  cannot target it. A new engine loads the catalogue of the default
+  `QLocale`, thus `run` sets that default first (`Locale::set_default`).
 - Qt's own strings: `build.rs` compiles each `qml_<lang>.qm` with a
   dependency on `qtbase_<lang>.qm` and embeds the two files together. Qt
   loads a dependency from the directory of the catalogue. Qt searches the
@@ -692,9 +693,9 @@ The rowing water samples a second `View3D` that imports the same scene.
 - The underline goes away when the text of a control changes after its
   creation. The access key continues to operate. Thus a control must have
   its access text from the start: a dialog declares its buttons and does not
-  change the text of a standard button. The engine first loads the catalogue
-  of the system language. Thus the underlines are missing when the UI
-  language is a different one (#312). A minimal example:
+  change the text of a standard button. A change of the UI language also
+  changes each text. Thus the underlines are then missing until the next
+  start (#312). A minimal example:
 
   ```qml
   Button {
@@ -742,8 +743,6 @@ The rowing water samples a second `View3D` that imports the same scene.
   `availableWidth` for the child.
 - A checkable `AbstractButton` reports the CheckBox role. An explicit
   `Accessible.role: Accessible.Button` hides the toggle state.
-- The QML engine has no `String.prototype.replaceAll`. Use
-  `split(...).join(...)` (`Tr.qml`).
 
 ### Qt Graphs
 

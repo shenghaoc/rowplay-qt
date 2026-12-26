@@ -9,13 +9,13 @@ import RowPlay
 GroupBox {
     id: panel
 
-    title: Tr.t("liveMode.title")
+    title: qsTrId("liveMode.title")
 
     readonly property string statusText: {
         if (Live.statusId === "liveMode.rateLimitRetry") {
-            return Tr.t("liveMode.rateLimitRetry", { seconds: Live.statusRetrySecs })
+            return qsTrId("liveMode.rateLimitRetry").arg(Live.statusRetrySecs)
         }
-        return Live.statusId.length > 0 ? Tr.t(Live.statusId) : ""
+        return Live.statusId.length > 0 ? qsTrId(Live.statusId) : ""
     }
 
     ColumnLayout {
@@ -34,7 +34,7 @@ GroupBox {
 
                 Label {
                     Layout.fillWidth: true
-                    text: Tr.t("liveMode.enabled")
+                    text: qsTrId("liveMode.enabled")
                     font: Theme.body
                     color: Theme.textPrimary
                     wrapMode: Text.WordWrap
@@ -42,7 +42,7 @@ GroupBox {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: Tr.t("liveMode.enabledHint")
+                    text: qsTrId("liveMode.enabledHint")
                     font: Theme.subheadline
                     color: Theme.textSecondary
                     wrapMode: Text.WordWrap
@@ -68,8 +68,8 @@ GroupBox {
                     // later.
                     checked = Qt.binding(function() { return Live.enabled })
                 }
-                Accessible.name: Tr.t("liveMode.enabled")
-                Accessible.description: Tr.t("liveMode.enabledHint")
+                Accessible.name: qsTrId("liveMode.enabled")
+                Accessible.description: qsTrId("liveMode.enabledHint")
             }
         }
 
@@ -81,10 +81,10 @@ GroupBox {
             Label {
                 Layout.fillWidth: true
                 text: Live.polling
-                      ? Tr.t("liveMode.polling")
-                      : Tr.t("liveMode.lastPollLabel") + " "
+                      ? qsTrId("liveMode.polling")
+                      : qsTrId("liveMode.lastPollLabel") + " "
                         + (Live.lastPollText.length > 0 ? Live.lastPollText
-                                                        : Tr.t("liveMode.neverUpdated"))
+                                                        : qsTrId("liveMode.neverUpdated"))
                 font: Theme.body
                 color: Theme.textPrimary
                 wrapMode: Text.WordWrap
@@ -93,10 +93,10 @@ GroupBox {
             AppBusyIndicator {
                 visible: Live.polling
                 running: Live.polling
-                Accessible.name: Tr.t("liveMode.polling")
+                Accessible.name: qsTrId("liveMode.polling")
             }
             Button {
-                text: Tr.t("liveMode.refresh")
+                text: qsTrId("liveMode.refresh")
                 enabled: Live.enabled && !Live.polling
                 Accessible.name: text
                 onClicked: Live.refresh()
@@ -117,7 +117,7 @@ GroupBox {
         Label {
             Layout.fillWidth: true
             visible: Live.hasWarning
-            text: Tr.t("liveMode.warning", { count: Live.failureCount })
+            text: qsTrId("liveMode.warning", Live.failureCount)
             font: Theme.subheadline
             color: Theme.alertRed
             wrapMode: Text.WordWrap

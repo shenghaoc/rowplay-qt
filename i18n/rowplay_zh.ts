@@ -25,13 +25,13 @@
     </message>
     <message id="liveMode.intervalSec">
         <source></source>
-        <oldsource>{n}s</oldsource>
-        <translation>{n} 秒</translation>
+        <oldsource>%1s</oldsource>
+        <translation>%1 秒</translation>
     </message>
     <message id="liveMode.intervalMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} 分钟</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 分钟</translation>
     </message>
     <message id="liveMode.lastPollLabel">
         <source></source>
@@ -60,13 +60,13 @@
     </message>
     <message id="liveMode.newWorkout">
         <source></source>
-        <oldsource>New workout — {distance} · {time} · {sport}</oldsource>
-        <translation>新训练 — {distance} · {time} · {sport}</translation>
+        <oldsource>New workout — %1 · %2 · %3</oldsource>
+        <translation>新训练 — %1 · %2 · %3</translation>
     </message>
     <message id="liveMode.newWorkouts">
         <source></source>
-        <oldsource>{count} new workouts synced</oldsource>
-        <translation>已同步 {count} 条新训练</translation>
+        <oldsource>%1 new workouts synced</oldsource>
+        <translation>已同步 %1 条新训练</translation>
     </message>
     <message id="liveMode.view">
         <source></source>
@@ -98,10 +98,12 @@
         <oldsource>Live sync resumed</oldsource>
         <translation>实时同步已恢复</translation>
     </message>
-    <message id="liveMode.warning">
+    <message id="liveMode.warning" numerus="yes">
         <source></source>
-        <oldsource>Live sync has failed {count} times in a row</oldsource>
-        <translation>实时同步已连续失败 {count} 次</translation>
+        <oldsource>Live sync has failed %n times in a row</oldsource>
+        <translation>
+            <numerusform>实时同步已连续失败 %n 次</numerusform>
+        </translation>
     </message>
     <message id="annotations.title">
         <source></source>
@@ -150,8 +152,8 @@
     </message>
     <message id="annotations.seekTo">
         <source></source>
-        <oldsource>Seek to {time}</oldsource>
-        <translation>跳转到 {time}</translation>
+        <oldsource>Seek to %1</oldsource>
+        <translation>跳转到 %1</translation>
     </message>
     <message id="annotations.timestampLabel">
         <source></source>
@@ -230,8 +232,8 @@
     </message>
     <message id="leaderboard.athletes">
         <source></source>
-        <oldsource>{n} athletes</oldsource>
-        <translation>{n} 名运动员</translation>
+        <oldsource>%1 athletes</oldsource>
+        <translation>%1 名运动员</translation>
     </message>
     <message id="leaderboard.open">
         <source></source>
@@ -265,8 +267,8 @@
     </message>
     <message id="leaderboard.publishOk">
         <source></source>
-        <oldsource>Published — you are rank {rank} on {sport} {distance}.</oldsource>
-        <translation>已发布——你在 {sport} {distance} 排名第 {rank}。</translation>
+        <oldsource>Published — you are rank %1 on %2 %3.</oldsource>
+        <translation>已发布——你在 %2 %3 排名第 %1。</translation>
     </message>
     <message id="leaderboard.publishOffBoard">
         <source></source>
@@ -383,20 +385,32 @@
         <oldsource>Syncing…</oldsource>
         <translation>正在同步…</translation>
     </message>
-    <message id="sync.done">
+    <message id="sync.added" numerus="yes">
         <source></source>
-        <oldsource>{added} new · {total} total workouts cached</oldsource>
-        <translation>新增 {added} · 共 {total} 次训练已缓存</translation>
+        <oldsource>%n new</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>
+            <numerusform>新增 %n</numerusform>
+        </translation>
+    </message>
+    <message id="sync.done" numerus="yes">
+        <source></source>
+        <oldsource>%1 · %n total workouts cached</oldsource>
+        <translation>
+            <numerusform>%1 · 共 %n 次训练已缓存</numerusform>
+        </translation>
     </message>
     <message id="sync.failed">
         <source></source>
         <oldsource>Sync failed</oldsource>
         <translation>同步失败</translation>
     </message>
-    <message id="sync.incrementalDone">
+    <message id="sync.incrementalDone" numerus="yes">
         <source></source>
-        <oldsource>Caught up — {total} workouts cached</oldsource>
-        <translation>已是最新 — {total} 次训练已缓存</translation>
+        <oldsource>Caught up — %n workouts cached</oldsource>
+        <translation>
+            <numerusform>已是最新 — %n 次训练已缓存</numerusform>
+        </translation>
     </message>
     <message id="sync.retry">
         <source></source>
@@ -410,8 +424,8 @@
     </message>
     <message id="sync.errorHint">
         <source></source>
-        <oldsource>{message}</oldsource>
-        <translation>{message}</translation>
+        <oldsource>%1</oldsource>
+        <translation>%1</translation>
     </message>
     <message id="sync.demoUnavailable">
         <source></source>
@@ -430,13 +444,13 @@
     </message>
     <message id="sync.historyWindow">
         <source></source>
-        <oldsource>Showing the last {months} months — loading older history…</oldsource>
-        <translation>显示最近 {months} 个月——正在加载更早的历史…</translation>
+        <oldsource>Showing the last %1 months — loading older history…</oldsource>
+        <translation>显示最近 %1 个月——正在加载更早的历史…</translation>
     </message>
     <message id="sync.historyBackfilling">
         <source></source>
-        <oldsource>{total} workouts · history back to {date}</oldsource>
-        <translation>已缓存 {total} 次训练 · 历史回溯至 {date}</translation>
+        <oldsource>%1 workouts · history back to %2</oldsource>
+        <translation>已缓存 %1 次训练 · 历史回溯至 %2</translation>
     </message>
     <message id="sync.historyComplete">
         <source></source>
@@ -1248,8 +1262,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.syncedNote">
         <source></source>
-        <oldsource>{total} workouts · last synced {date}</oldsource>
-        <translation>{total} 次训练 · 上次同步 {date}</translation>
+        <oldsource>%1 workouts · last synced %2</oldsource>
+        <translation>%1 次训练 · 上次同步 %2</translation>
     </message>
     <message id="dashboard.recentNote">
         <source></source>
@@ -1288,8 +1302,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.vsAvg">
         <source></source>
-        <oldsource>vs your {sport} avg</oldsource>
-        <translation>对比你的 {sport} 平均</translation>
+        <oldsource>vs your %1 avg</oldsource>
+        <translation>对比你的 %1 平均</translation>
     </message>
     <message id="dashboard.sessions">
         <source></source>
@@ -1413,8 +1427,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.tour.dismissHint">
         <source></source>
-        <oldsource>Dismiss {title}</oldsource>
-        <translation>关闭 {title}</translation>
+        <oldsource>Dismiss %1</oldsource>
+        <translation>关闭 %1</translation>
     </message>
     <message id="dashboard.tour.latestReplay.title">
         <source></source>
@@ -1523,8 +1537,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.likeForLike">
         <source></source>
-        <oldsource>{sport}, like-for-like distance</oldsource>
-        <translation>{sport}，同距离对比</translation>
+        <oldsource>%1, like-for-like distance</oldsource>
+        <translation>%1，同距离对比</translation>
     </message>
     <message id="dashboard.mPace">
         <source></source>
@@ -1548,33 +1562,33 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.holdingSteady">
         <source></source>
-        <oldsource>Holding steady — {metric} flat over {days} days</oldsource>
-        <translation>保持稳定——{metric} 在 {days} 天内持平</translation>
+        <oldsource>Holding steady — %1 flat over %2 days</oldsource>
+        <translation>保持稳定——%1 在 %2 天内持平</translation>
     </message>
     <message id="dashboard.improving">
         <source></source>
-        <oldsource>Improving — {change} over {days} days</oldsource>
-        <translation>正在进步——{days} 天内{change}</translation>
+        <oldsource>Improving — %1 over %2 days</oldsource>
+        <translation>正在进步——%2 天内%1</translation>
     </message>
     <message id="dashboard.slipping">
         <source></source>
-        <oldsource>Slipping — {change} over {days} days</oldsource>
-        <translation>有所退步——{days} 天内{change}</translation>
+        <oldsource>Slipping — %1 over %2 days</oldsource>
+        <translation>有所退步——%2 天内%1</translation>
     </message>
     <message id="dashboard.faster">
         <source></source>
-        <oldsource>{delta} faster</oldsource>
-        <translation>快了 {delta}</translation>
+        <oldsource>%1 faster</oldsource>
+        <translation>快了 %1</translation>
     </message>
     <message id="dashboard.slower">
         <source></source>
-        <oldsource>{delta} slower</oldsource>
-        <translation>慢了 {delta}</translation>
+        <oldsource>%1 slower</oldsource>
+        <translation>慢了 %1</translation>
     </message>
     <message id="dashboard.emptyTrend">
         <source></source>
-        <oldsource>Only {n} session in this band — log another {band} to see a trend.</oldsource>
-        <translation>该区间只有 {n} 次训练——再记录一次 {band} 即可看到趋势。</translation>
+        <oldsource>Only %1 session in this band — log another %2 to see a trend.</oldsource>
+        <translation>该区间只有 %1 次训练——再记录一次 %2 即可看到趋势。</translation>
     </message>
     <message id="dashboard.dpsTrend.title">
         <source></source>
@@ -1638,18 +1652,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.calActiveDays">
         <source></source>
-        <oldsource>{n} active days</oldsource>
-        <translation>{n} 个活跃日</translation>
+        <oldsource>%1 active days</oldsource>
+        <translation>%1 个活跃日</translation>
     </message>
     <message id="dashboard.calCurrentStreak">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>连续 {n} 天</translation>
+        <oldsource>%1-day streak</oldsource>
+        <translation>连续 %1 天</translation>
     </message>
     <message id="dashboard.calLongestStreak">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>最长连续：{n} 天</translation>
+        <oldsource>Longest: %1 days</oldsource>
+        <translation>最长连续：%1 天</translation>
     </message>
     <message id="dashboard.calLess">
         <source></source>
@@ -1663,18 +1677,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.calTooltip">
         <source></source>
-        <oldsource>{date} · {sessions} sessions · {volume}</oldsource>
-        <translation>{date} · {sessions} 次训练 · {volume}</translation>
+        <oldsource>%1 · %2 sessions · %3</oldsource>
+        <translation>%1 · %2 次训练 · %3</translation>
     </message>
     <message id="dashboard.calEmpty">
         <source></source>
-        <oldsource>{date} · no training</oldsource>
-        <translation>{date} · 无训练</translation>
+        <oldsource>%1 · no training</oldsource>
+        <translation>%1 · 无训练</translation>
     </message>
     <message id="dashboard.calAria">
         <source></source>
-        <oldsource>Training calendar, {active} active days, {streak}-day current streak</oldsource>
-        <translation>训练日历，{active} 个活跃日，当前连续 {streak} 天</translation>
+        <oldsource>Training calendar, %1 active days, %2-day current streak</oldsource>
+        <translation>训练日历，%1 个活跃日，当前连续 %2 天</translation>
     </message>
     <message id="dashboard.calDowSun">
         <source></source>
@@ -1933,8 +1947,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.goalsYear">
         <source></source>
-        <oldsource>{year} goal</oldsource>
-        <translation>{year} 年目标</translation>
+        <oldsource>%1 goal</oldsource>
+        <translation>%1 年目标</translation>
     </message>
     <message id="dashboard.goalsKindMeters">
         <source></source>
@@ -1978,53 +1992,44 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.goalsProgress">
         <source></source>
-        <oldsource>{current} / {target}</oldsource>
-        <translation>{current} / {target}</translation>
+        <oldsource>%1 / %2</oldsource>
+        <translation>%1 / %2</translation>
     </message>
     <message id="dashboard.goalsPct">
         <source></source>
-        <oldsource>{pct}% complete</oldsource>
-        <translation>已完成 {pct}%</translation>
+        <oldsource>%1% complete</oldsource>
+        <translation>已完成 %1%</translation>
     </message>
     <message id="dashboard.goalsOnPace">
         <source></source>
-        <oldsource>On pace — projected {projected} by year end</oldsource>
-        <translation>进度正常——预计年底 {projected}</translation>
+        <oldsource>On pace — projected %1 by year end</oldsource>
+        <translation>进度正常——预计年底 %1</translation>
     </message>
     <message id="dashboard.goalsBehind">
         <source></source>
-        <oldsource>Behind pace — projected {projected} · need {needed} more</oldsource>
-        <translation>落后计划——预计 {projected} · 还需 {needed}</translation>
+        <oldsource>Behind pace — projected %1 · need %2 more</oldsource>
+        <translation>落后计划——预计 %1 · 还需 %2</translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent">
+    <message id="dashboard.goalsStreakCurrent" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>连续 {n} 天</translation>
+        <oldsource>%n-day streak</oldsource>
+        <translation>
+            <numerusform>连续 %n 天</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent_one">
+    <message id="dashboard.goalsStreakLongest" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>连续 {n} 天</translation>
+        <oldsource>Longest: %n days</oldsource>
+        <translation>
+            <numerusform>最长连续：%n 天</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakLongest">
+    <message id="dashboard.goalsDaysSince" numerus="yes">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>最长连续：{n} 天</translation>
-    </message>
-    <message id="dashboard.goalsStreakLongest_one">
-        <source></source>
-        <oldsource>Longest: {n} day</oldsource>
-        <translation>最长连续：{n} 天</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince">
-        <source></source>
-        <oldsource>{n} days since last session</oldsource>
-        <translation>距上次训练 {n} 天</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince_one">
-        <source></source>
-        <oldsource>{n} day since last session</oldsource>
-        <translation>距上次训练 {n} 天</translation>
+        <oldsource>%n days since last session</oldsource>
+        <translation>
+            <numerusform>距上次训练 %n 天</numerusform>
+        </translation>
     </message>
     <message id="dashboard.goalsDaysSinceToday">
         <source></source>
@@ -2033,8 +2038,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.goalsWeekly">
         <source></source>
-        <oldsource>{active} of {total} active weeks</oldsource>
-        <translation>近 {total} 周中有 {active} 周有训练</translation>
+        <oldsource>%1 of %2 active weeks</oldsource>
+        <translation>近 %2 周中有 %1 周有训练</translation>
     </message>
     <message id="dashboard.badgesTitle">
         <source></source>
@@ -2108,13 +2113,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.pbCelebrate">
         <source></source>
-        <oldsource>New {distance} PB — {time}!</oldsource>
-        <translation>新的 {distance} 个人最佳——{time}！</translation>
+        <oldsource>New %1 PB — %2!</oldsource>
+        <translation>新的 %1 个人最佳——%2！</translation>
     </message>
     <message id="dashboard.pbCelebrateMore">
         <source></source>
-        <oldsource>{count} new personal bests!</oldsource>
-        <translation>{count} 项新的个人最佳！</translation>
+        <oldsource>%1 new personal bests!</oldsource>
+        <translation>%1 项新的个人最佳！</translation>
     </message>
     <message id="dashboard.predictor.title">
         <source></source>
@@ -2208,13 +2213,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpExplainModel">
         <source></source>
-        <oldsource>{scope} model: CP {cp} W and W′ {wPrime} kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
-        <translation>{scope} 模型：CP {cp} W 和 W′ {wPrime} kJ 由你记录中的最佳努力拟合而来。请把它当作训练估计，而不是实验室测量。</translation>
+        <oldsource>%1 model: CP %2 W and W′ %3 kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
+        <translation>%1 模型：CP %2 W 和 W′ %3 kJ 由你记录中的最佳努力拟合而来。请把它当作训练估计，而不是实验室测量。</translation>
     </message>
     <message id="dashboard.cpExplainEstimate">
         <source></source>
-        <oldsource>{scope} estimate: CP is approximated at {cp} W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
-        <translation>{scope} 估计：CP 由你最佳的较长努力近似为 {cp} W。请记录更多短、中、长时长的最大努力，以便拟合 CP/W′。</translation>
+        <oldsource>%1 estimate: CP is approximated at %2 W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
+        <translation>%1 估计：CP 由你最佳的较长努力近似为 %2 W。请记录更多短、中、长时长的最大努力，以便拟合 CP/W′。</translation>
     </message>
     <message id="dashboard.cpScopeLabel">
         <source></source>
@@ -2228,8 +2233,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpEmptyScope">
         <source></source>
-        <oldsource>Not enough usable {scope} efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
-        <translation>可用的 {scope} 努力还不够。请先添加几个不同时长的最大努力，再信任此模型。</translation>
+        <oldsource>Not enough usable %1 efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
+        <translation>可用的 %1 努力还不够。请先添加几个不同时长的最大努力，再信任此模型。</translation>
     </message>
     <message id="dashboard.cpConfidenceLabel">
         <source></source>
@@ -2258,18 +2263,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpSample">
         <source></source>
-        <oldsource>{n} usable efforts · {points} envelope points</oldsource>
-        <translation>{n} 次可用努力 · {points} 个包络点</translation>
+        <oldsource>%1 usable efforts · %2 envelope points</oldsource>
+        <translation>%1 次可用努力 · %2 个包络点</translation>
     </message>
     <message id="dashboard.cpFreshness">
         <source></source>
-        <oldsource>Newest effort {date}</oldsource>
-        <translation>最新努力 {date}</translation>
+        <oldsource>Newest effort %1</oldsource>
+        <translation>最新努力 %1</translation>
     </message>
     <message id="dashboard.cpFit">
         <source></source>
-        <oldsource>Fit R² {r2} · residual {residual}%</oldsource>
-        <translation>拟合 R² {r2} · 残差 {residual}%</translation>
+        <oldsource>Fit R² %1 · residual %2%</oldsource>
+        <translation>拟合 R² %1 · 残差 %2%</translation>
     </message>
     <message id="dashboard.cpWarningsLabel">
         <source></source>
@@ -2353,13 +2358,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="dashboard.cpPaceHint">
         <source></source>
-        <oldsource>{scope} even-split pace for about {min} minutes</oldsource>
-        <translation>{scope} 约 {min} 分钟的均速配速</translation>
+        <oldsource>%1 even-split pace for about %2 minutes</oldsource>
+        <translation>%1 约 %2 分钟的均速配速</translation>
     </message>
     <message id="dashboard.cpTimeHint">
         <source></source>
-        <oldsource>{scope} predicted finish for {dist}</oldsource>
-        <translation>{scope} 完成 {dist} 的预测时间</translation>
+        <oldsource>%1 predicted finish for %2</oldsource>
+        <translation>%1 完成 %2 的预测时间</translation>
     </message>
     <message id="dashboard.cpPreset6">
         <source></source>
@@ -2938,18 +2943,20 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="workoutList.windowed">
         <source></source>
-        <oldsource>{n} workouts · virtualized for performance</oldsource>
-        <translation>{n} 次训练 · 已虚拟化以提升性能</translation>
+        <oldsource>%1 workouts · virtualized for performance</oldsource>
+        <translation>%1 次训练 · 已虚拟化以提升性能</translation>
     </message>
     <message id="workoutList.filtersTitle">
         <source></source>
         <oldsource>Find workouts</oldsource>
         <translation>查找训练</translation>
     </message>
-    <message id="workoutList.matching">
+    <message id="workoutList.matching" numerus="yes">
         <source></source>
-        <oldsource>{n} matching</oldsource>
-        <translation>匹配 {n} 条</translation>
+        <oldsource>%n matching</oldsource>
+        <translation>
+            <numerusform>匹配 %n 条</numerusform>
+        </translation>
     </message>
     <message id="workoutList.clearFilters">
         <source></source>
@@ -3028,8 +3035,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="workoutList.durationMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} 分钟</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 分钟</translation>
     </message>
     <message id="workoutList.chipMarathon">
         <source></source>
@@ -3198,8 +3205,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.hrImportPreview">
         <source></source>
-        <oldsource>{count} samples · ~{avg} bpm avg</oldsource>
-        <translation>{count} 个采样点 · 约 {avg} bpm 平均</translation>
+        <oldsource>%1 samples · ~%2 bpm avg</oldsource>
+        <translation>%1 个采样点 · 约 %2 bpm 平均</translation>
     </message>
     <message id="replay.hrImportApply">
         <source></source>
@@ -3298,13 +3305,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.moments.reasonBestSustained">
         <source></source>
-        <oldsource>{delta}% quicker than today's baseline.</oldsource>
-        <translation>比今天基准快 {delta}%。</translation>
+        <oldsource>%1% quicker than today's baseline.</oldsource>
+        <translation>比今天基准快 %1%。</translation>
     </message>
     <message id="replay.moments.reasonSlowerPatch">
         <source></source>
-        <oldsource>{delta}% below today's baseline; check rhythm and recovery here.</oldsource>
-        <translation>比今天基准慢 {delta}%；可检查节奏和恢复。</translation>
+        <oldsource>%1% below today's baseline; check rhythm and recovery here.</oldsource>
+        <translation>比今天基准慢 %1%；可检查节奏和恢复。</translation>
     </message>
     <message id="replay.moments.reasonEfficientRhythm">
         <source></source>
@@ -3313,28 +3320,28 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.moments.reasonFinishStronger">
         <source></source>
-        <oldsource>Final third was {delta}% quicker than the first third.</oldsource>
-        <translation>最后三分之一比前三分之一快 {delta}%。</translation>
+        <oldsource>Final third was %1% quicker than the first third.</oldsource>
+        <translation>最后三分之一比前三分之一快 %1%。</translation>
     </message>
     <message id="replay.moments.reasonFinishFade">
         <source></source>
-        <oldsource>Final third faded {delta}% versus the first third.</oldsource>
-        <translation>最后三分之一比前三分之一慢 {delta}%。</translation>
+        <oldsource>Final third faded %1% versus the first third.</oldsource>
+        <translation>最后三分之一比前三分之一慢 %1%。</translation>
     </message>
     <message id="replay.moments.reasonFinishSteady">
         <source></source>
-        <oldsource>Final third stayed within {delta}% of the first third.</oldsource>
-        <translation>最后三分之一与前三分之一相差 {delta}% 内。</translation>
+        <oldsource>Final third stayed within %1% of the first third.</oldsource>
+        <translation>最后三分之一与前三分之一相差 %1% 内。</translation>
     </message>
     <message id="replay.moments.reasonBestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m quicker than the set average.</oldsource>
-        <translation>第 {rep} 组比平均快 {delta} 秒/500m。</translation>
+        <oldsource>Rep %1 was %2s/500m quicker than the set average.</oldsource>
+        <translation>第 %1 组比平均快 %2 秒/500m。</translation>
     </message>
     <message id="replay.moments.reasonSlowestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m below the set average.</oldsource>
-        <translation>第 {rep} 组比平均慢 {delta} 秒/500m。</translation>
+        <oldsource>Rep %1 was %2s/500m below the set average.</oldsource>
+        <translation>第 %1 组比平均慢 %2 秒/500m。</translation>
     </message>
     <message id="replay.lowRes">
         <source></source>
@@ -3378,8 +3385,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.chooseSession">
         <source></source>
-        <oldsource>Choose a {sport} session…</oldsource>
-        <translation>选择一次 {sport} 训练…</translation>
+        <oldsource>Choose a %1 session…</oldsource>
+        <translation>选择一次 %1 训练…</translation>
     </message>
     <message id="replay.setPace">
         <source></source>
@@ -3418,13 +3425,13 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.ahead">
         <source></source>
-        <oldsource>▲ ahead by {m}m</oldsource>
-        <translation>▲ 领先 {m} 米</translation>
+        <oldsource>▲ ahead by %1m</oldsource>
+        <translation>▲ 领先 %1 米</translation>
     </message>
     <message id="replay.behind">
         <source></source>
-        <oldsource>▼ behind by {m}m</oldsource>
-        <translation>▼ 落后 {m} 米</translation>
+        <oldsource>▼ behind by %1m</oldsource>
+        <translation>▼ 落后 %1 米</translation>
     </message>
     <message id="replay.searchSessions">
         <source></source>
@@ -3438,33 +3445,33 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.raceVerdictWinSession">
         <source></source>
-        <oldsource>You beat your {date} {distance} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>你战胜了 {date} 的 {distance}，领先 {seconds} 秒（冲线时你领先 {m} 米）</translation>
+        <oldsource>You beat your %1 %2 by %3s (you finished %4 m ahead)</oldsource>
+        <translation>你战胜了 %1 的 %2，领先 %3 秒（冲线时你领先 %4 米）</translation>
     </message>
     <message id="replay.raceVerdictLoseSession">
         <source></source>
-        <oldsource>Your {date} {distance} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{date} 的 {distance} 战胜了你，领先 {seconds} 秒（冲线时你落后 {m} 米）</translation>
+        <oldsource>Your %1 %2 beat you by %3s (you finished %4 m behind)</oldsource>
+        <translation>%1 的 %2 战胜了你，领先 %3 秒（冲线时你落后 %4 米）</translation>
     </message>
     <message id="replay.raceVerdictWinPace">
         <source></source>
-        <oldsource>You beat the {pace} pace boat by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>你战胜了 {pace} 配速艇，领先 {seconds} 秒（冲线时你领先 {m} 米）</translation>
+        <oldsource>You beat the %1 pace boat by %2s (you finished %3 m ahead)</oldsource>
+        <translation>你战胜了 %1 配速艇，领先 %2 秒（冲线时你领先 %3 米）</translation>
     </message>
     <message id="replay.raceVerdictLosePace">
         <source></source>
-        <oldsource>The {pace} pace boat beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{pace} 配速艇战胜了你，领先 {seconds} 秒（冲线时你落后 {m} 米）</translation>
+        <oldsource>The %1 pace boat beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>%1 配速艇战胜了你，领先 %2 秒（冲线时你落后 %3 米）</translation>
     </message>
     <message id="replay.raceVerdictWinFile">
         <source></source>
-        <oldsource>You beat {name} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>你战胜了 {name}，领先 {seconds} 秒（冲线时你领先 {m} 米）</translation>
+        <oldsource>You beat %1 by %2s (you finished %3 m ahead)</oldsource>
+        <translation>你战胜了 %1，领先 %2 秒（冲线时你领先 %3 米）</translation>
     </message>
     <message id="replay.raceVerdictLoseFile">
         <source></source>
-        <oldsource>{name} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{name} 战胜了你，领先 {seconds} 秒（冲线时你落后 {m} 米）</translation>
+        <oldsource>%1 beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>%1 战胜了你，领先 %2 秒（冲线时你落后 %3 米）</translation>
     </message>
     <message id="replay.raceFinished">
         <source></source>
@@ -3473,9 +3480,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.restCountdown">
         <source></source>
-        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <oldsource>Rest %1 of %2: %3 left</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>休息 {n}/{count}：剩余 {time}</translation>
+        <translation>休息 %1/%2：剩余 %3</translation>
     </message>
     <message id="replay.play">
         <source></source>
@@ -3704,18 +3711,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.repComparisonN">
         <source></source>
-        <oldsource>Rep comparison ({n} reps)</oldsource>
-        <translation>组次对比（{n} 组）</translation>
+        <oldsource>Rep comparison (%1 reps)</oldsource>
+        <translation>组次对比（%1 组）</translation>
     </message>
     <message id="replay.repComparisonRep">
         <source></source>
-        <oldsource>Rep {n}</oldsource>
-        <translation>第 {n} 组</translation>
+        <oldsource>Rep %1</oldsource>
+        <translation>第 %1 组</translation>
     </message>
     <message id="replay.repComparisonAvgPace">
         <source></source>
-        <oldsource>avg {pace}</oldsource>
-        <translation>均 {pace}</translation>
+        <oldsource>avg %1</oldsource>
+        <translation>均 %1</translation>
     </message>
     <message id="replay.repComparisonMetricPace">
         <source></source>
@@ -3939,18 +3946,18 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.racingSession">
         <source></source>
-        <oldsource>Racing your {date} session</oldsource>
-        <translation>正在与你 {date} 的训练竞速</translation>
+        <oldsource>Racing your %1 session</oldsource>
+        <translation>正在与你 %1 的训练竞速</translation>
     </message>
     <message id="replay.racingFile">
         <source></source>
-        <oldsource>Racing {name}</oldsource>
-        <translation>正在与 {name} 竞速</translation>
+        <oldsource>Racing %1</oldsource>
+        <translation>正在与 %1 竞速</translation>
     </message>
     <message id="replay.ghostYour">
         <source></source>
-        <oldsource>your {date}</oldsource>
-        <translation>你的 {date}</translation>
+        <oldsource>your %1</oldsource>
+        <translation>你的 %1</translation>
     </message>
     <message id="replay.loadSessionFailed">
         <source></source>
@@ -3964,8 +3971,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.pacingAt">
         <source></source>
-        <oldsource>Pacing at {pace}</oldsource>
-        <translation>以 {pace} 配速</translation>
+        <oldsource>Pacing at %1</oldsource>
+        <translation>以 %1 配速</translation>
     </message>
     <message id="replay.noSamples">
         <source></source>
@@ -4239,8 +4246,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="replay.racingAgainst">
         <source></source>
-        <oldsource>Racing: {name}</oldsource>
-        <translation>正在与 {name} 竞赛</translation>
+        <oldsource>Racing: %1</oldsource>
+        <translation>正在与 %1 竞赛</translation>
     </message>
     <message id="replay.compareAction">
         <source></source>
@@ -4524,8 +4531,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.factWorkouts">
         <source></source>
-        <oldsource>{n} workouts available to export</oldsource>
-        <translation>可导出 {n} 次训练</translation>
+        <oldsource>%1 workouts available to export</oldsource>
+        <translation>可导出 %1 次训练</translation>
     </message>
     <message id="settings.factDemo">
         <source></source>
@@ -4569,8 +4576,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.exportTcx">
         <source></source>
-        <oldsource>Workout #{id} · TCX</oldsource>
-        <translation>训练 #{id} · TCX</translation>
+        <oldsource>Workout #%1 · TCX</oldsource>
+        <translation>训练 #%1 · TCX</translation>
     </message>
     <message id="settings.syncTitle">
         <source></source>
@@ -4602,10 +4609,12 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>Sync is unavailable in demo mode — connect your logbook to sync real data.</oldsource>
         <translation>演示模式下无法同步——连接你的日志以同步真实数据。</translation>
     </message>
-    <message id="settings.lastSync">
+    <message id="settings.lastSync" numerus="yes">
         <source></source>
-        <oldsource>{total} workouts cached · last sync {date}</oldsource>
-        <translation>已缓存 {total} 次训练 · 上次同步 {date}</translation>
+        <oldsource>%n workouts cached · last sync %1</oldsource>
+        <translation>
+            <numerusform>已缓存 %n 次训练 · 上次同步 %1</numerusform>
+        </translation>
     </message>
     <message id="settings.neverSynced">
         <source></source>
@@ -4695,13 +4704,15 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.lastSyncError">
         <source></source>
-        <oldsource>{total} workouts · last sync failed: {message}</oldsource>
-        <translation>{total} 次训练 · 上次同步失败：{message}</translation>
+        <oldsource>%1 workouts · last sync failed: %2</oldsource>
+        <translation>%1 次训练 · 上次同步失败：%2</translation>
     </message>
-    <message id="settings.partialCache">
+    <message id="settings.partialCache" numerus="yes">
         <source></source>
-        <oldsource>{n} workouts cached · history still loading</oldsource>
-        <translation>已缓存 {n} 次训练 · 历史记录仍在加载</translation>
+        <oldsource>%n workouts cached · history still loading</oldsource>
+        <translation>
+            <numerusform>已缓存 %n 次训练 · 历史记录仍在加载</numerusform>
+        </translation>
     </message>
     <message id="settings.exportPreviewCsv">
         <source></source>
@@ -4947,8 +4958,8 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="compare.alignedNote">
         <source></source>
-        <oldsource>Aligned over {distance}</oldsource>
-        <translation>对齐距离：{distance}</translation>
+        <oldsource>Aligned over %1</oldsource>
+        <translation>对齐距离：%1</translation>
     </message>
     <message id="compare.noStrokeData">
         <source></source>
@@ -4972,23 +4983,23 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="compare.verdictTimeA">
         <source></source>
-        <oldsource>Workout A was {seconds}s faster</oldsource>
-        <translation>训练 A 快了 {seconds} 秒</translation>
+        <oldsource>Workout A was %1s faster</oldsource>
+        <translation>训练 A 快了 %1 秒</translation>
     </message>
     <message id="compare.verdictTimeB">
         <source></source>
-        <oldsource>Workout B was {seconds}s faster</oldsource>
-        <translation>训练 B 快了 {seconds} 秒</translation>
+        <oldsource>Workout B was %1s faster</oldsource>
+        <translation>训练 B 快了 %1 秒</translation>
     </message>
     <message id="compare.verdictPaceA">
         <source></source>
-        <oldsource>Workout A was {delta} faster</oldsource>
-        <translation>训练 A 快了 {delta}</translation>
+        <oldsource>Workout A was %1 faster</oldsource>
+        <translation>训练 A 快了 %1</translation>
     </message>
     <message id="compare.verdictPaceB">
         <source></source>
-        <oldsource>Workout B was {delta} faster</oldsource>
-        <translation>训练 B 快了 {delta}</translation>
+        <oldsource>Workout B was %1 faster</oldsource>
+        <translation>训练 B 快了 %1</translation>
     </message>
     <message id="compare.statTime">
         <source></source>
@@ -5081,9 +5092,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="settings.appVersion">
         <source></source>
-        <oldsource>Version {version}</oldsource>
+        <oldsource>Version %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>版本 {version}</translation>
+        <translation>版本 %1</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
@@ -5105,9 +5116,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
-        <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
+        <oldsource>Rate limit reached — retrying in %1s</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>已达到速率限制——{seconds} 秒后重试</translation>
+        <translation>已达到速率限制——%1 秒后重试</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
@@ -5123,9 +5134,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="nav.about">
         <source></source>
-        <oldsource>About {app}</oldsource>
+        <oldsource>About %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>关于 {app}</translation>
+        <translation>关于 %1</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
@@ -5159,9 +5170,9 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
-        <oldsource>A&amp;bout {app}</oldsource>
+        <oldsource>A&amp;bout %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>关于 {app}(&amp;B)</translation>
+        <translation>关于 %1(&amp;B)</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>

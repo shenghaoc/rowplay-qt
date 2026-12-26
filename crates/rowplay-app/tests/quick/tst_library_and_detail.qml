@@ -169,7 +169,7 @@ Item {
             compare(Detail.hasStrokeData, false)
             compare(detail.replayHint.visible, true)
             compare(detail.replayButton.enabled, false)
-            compare(detail.replayHint.text, Tr.t("replay.noStrokeDataHint"))
+            compare(detail.replayHint.text, qsTrId("replay.noStrokeDataHint"))
             compare(detail.replayButton.Accessible.description, detail.replayHint.text)
             Library.selectWorkout(1005)
             compare(Detail.hasStrokeData, true)
