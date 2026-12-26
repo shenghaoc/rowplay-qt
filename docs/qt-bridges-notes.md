@@ -222,10 +222,11 @@ defect, thus CI also runs the quick gate walk on a release build.
 ### No Qt message handler
 
 - Problem: qtbridge and cxx-qt-lib do not bind `qInstallMessageHandler`. A
-  binding must have a C++ trampoline. Qt and QML messages go to stderr, or
-  to `OutputDebugString` on Windows without a console.
-- Workaround: none. The log file contains only the Rust lines. Tracked in
-  #193.
+  binding must have a C++ trampoline. Without it, Qt and QML messages go to
+  stderr only, or to `OutputDebugString` on Windows without a console.
+- Workaround: `rowplay_qtcore::QtMessages` installs a handler. It gives each
+  message to the log and then to the default handler of Qt.
+- Code: `crates/rowplay-qtcore/src/messages.h`.
 
 ### No safe way to set logging rules or the message pattern
 

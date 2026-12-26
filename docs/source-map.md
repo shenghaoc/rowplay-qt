@@ -44,7 +44,7 @@ equivalent.
 | `crates/rowplay-core/src/models.rs` | `types.ts` | `Models/{Sport,Workout,DistanceUnit}.swift` | Web fields, camelCase JSON. `Workout::new` uses the defaults of `tests/unit/fixtures.ts`. |
 | `crates/rowplay-core/src/formatting.rs`, `crates/rowplay-core/src/num.rs` | `format.ts` | `Support/RowPlayFormatting.swift` | `num.rs` gives `Math.round`. `QLocale` writes the decimals (`crates/rowplay-qtcore/src/locale.rs`). Imperial is from Studio. |
 | `crates/rowplay-core/src/datetime.rs` | `datetime.ts` | `Support/RowPlayDateTime.swift` | Parse and day keys. |
-| `crates/rowplay-core/src/privacy.rs` | `privacy.ts`, `server/logger.ts` | `Support/PrivacyRedaction.swift`, `Support/PrivacySafeLogger.swift` | |
+| `crates/rowplay-core/src/privacy.rs` | `privacy.ts`, `server/logger.ts` | `Support/PrivacyRedaction.swift` | |
 | `crates/rowplay-core/src/analytics.rs` | `analytics.ts` (`distanceBand`, `durationBand`, `summariseBySport`) | `Analytics/WorkoutAnalytics.swift` | Also the dashboard summaries of Studio. |
 | `crates/rowplay-core/src/personal_bests.rs` | `analytics.ts` (`pbWorkoutIds`) | `Analytics/PersonalBests.swift` | Seven web distances, ±2 %. |
 | `crates/rowplay-core/src/performance_predictor.rs` | `performancePredictor.ts` | `Analytics/PerformancePredictor.swift` | Paul's Law, with a personal fit. Fixture `performance-predictor-parity.json`, calculated by hand, 0.006 s. |
@@ -95,7 +95,7 @@ equivalent.
 | `crates/rowplay-platform/src/preferences.rs` | `safeStorage.ts`, `i18n.ts`, `replayRenderer.ts` (`safeStorage`) | `Platform/AppPreferences.swift` | No token field. |
 | `crates/rowplay-platform/src/sync.rs` | `server/data.ts` | `Sync/WorkoutSync{Coordinator,Result,Error}.swift` | Synchronous. A flag cancels it. |
 | `crates/rowplay-platform/src/paths.rs` | — | `Concept2SyncController.defaultCachePath` | `QStandardPaths`. |
-| `crates/rowplay-platform/src/logging.rs` | `server/logger.ts` | `PrivacySafeLogger` | |
+| `crates/rowplay-platform/src/logging.rs` | `server/logger.ts` | `Support/PrivacySafeLogger.swift` | `tracing` and `rolling-file`. |
 | `crates/rowplay-platform/src/account.rs` | `routes/settings/+page.svelte` (`deleteData`), `routes/api/account/delete/+server.ts`, `server/data.ts` (`clearUserCachedData`) | `Platform/Concept2SyncController.swift` (`disconnect`) | Read at `3e7443f`. |
 | `crates/rowplay-platform/src/live.rs` | `liveMode.ts`, `routes/api/live/*` | `Live/LiveSource.swift` | Page 1, 25 rows. |
 
@@ -267,7 +267,7 @@ in the Rust column shows that the port follows Studio.
 | Log out outcome | Toast, then dashboard | — | Same strings in the token row. The page stays. | The application has no toasts. The log gets the redacted error. |
 | Demo mode after log out | Signed out is demo mode | Demo mode off | The preference stays | The preference is not account data. |
 | Delete without a token | Delete section on each settings page | — | "Clear cached data" group, only with cached workouts and no token | Log out is not available then. |
-| Log file | Server log | `os_log` | `rowplay-qt.log` in `paths::log_dir`, 1 MiB, five files | A launcher shows no stderr. Qt and QML messages are not in the file (tracked in #193). |
+| Log file | Server log | `os_log` | `rowplay-qt.log` in `paths::log_dir`, 1 MiB, five files | A launcher shows no stderr. The messages of Qt and QML are also in the file. |
 | Keychain failure | — | Token-save failure | `Settings.keychainAvailable`, `token.keychainUnavailable`; `settings.deleteKeychainFailed` after a log out | The user must act. `token.rejected` blames the token. |
 | Live poll visibility | 300 s floor for a hidden tab, poll on show | — | The window does not drive `tab_visible` | Not connected. |
 
