@@ -14,10 +14,10 @@ asset one source:
 | --- | --- | --- |
 | Procedural | The script. No `.blend` file is in the tree. | the water normal, the buoy and its placements, the cards of the far plants |
 | Modelled | A reviewed `.blend` file. The script only validates and exports it. | The rowing environment, the SkiErg environment, the BikeErg velodrome, the course dressing, the athlete, the SkiErg pole and ski, the bicycle |
-| CC0 | A pinned download from Poly Haven or ambientCG in `.cache/cc0/` (ADR 0028). The file is not in the tree. | The material maps of `assets/replay/materials/`, which `cargo xtask assets materials` makes without Blender |
+| CC0 | A pinned download from Poly Haven or ambientCG in `.cache/cc0/` (ADR 0028). The file is not in the tree. | The material maps of `assets/replay/materials/`, which `just assets-materials` makes without Blender |
 
 A script that uses a CC0 model imports it from `.cache/cc0/` and makes all
-changes itself. Run `cargo xtask assets fetch` before such a script.
+changes itself. Run `just assets-fetch` before such a script.
 
 Qt draws the rowing sky from `qml/RowPlay/Replay/rowing-sky.frag` and the
 SkiErg sky from `qml/RowPlay/Replay/ski-sky.frag`. A `ReflectionProbe`
@@ -254,8 +254,8 @@ to that file.
 [ski-environment.md](ski-environment.md) gives the modelling steps.
 `export_ski_environment.py` validates it and writes `ski-environment.glb`,
 the bough image `ski-bough.png` and one instance table for each conifer
-variant, `instances/ski-forest-<variant>.xml`. Run `cargo xtask assets
-fetch` first: the file refers to three Poly Haven maps in `.cache/cc0/`. The docstring of the script gives the
+variant, `instances/ski-forest-<variant>.xml`. Run `just assets-fetch` first:
+the file refers to three Poly Haven maps in `.cache/cc0/`. The docstring of the script gives the
 contract of the file. The collection `ski-<tier>` holds the terrain mesh and
 the snowdrift mesh of that tier. `ski-tree-variants` holds the three conifer
 variants, and `ski-forest-<tier>` holds the trees that the tier adds, as

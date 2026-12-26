@@ -6,7 +6,6 @@
 //! lists the tasks, and the `--help` of each task gives its arguments. A
 //! usage error exits with code 2.
 
-mod assets;
 mod hero_fit;
 mod util;
 
@@ -28,8 +27,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Task {
-    /// Fetch the pinned CC0 sources, or make the material maps from them.
-    Assets(assets::Args),
     /// Measure the athlete against the single scull. Pose it at the phases of
     /// the RowErg and print the hero-fit table (docs/hero-fit.md) from the
     /// committed GLB files.
@@ -40,7 +37,6 @@ impl Task {
     #[must_use]
     fn name(&self) -> &'static str {
         match self {
-            Self::Assets(_) => "assets",
             Self::HeroFit => "hero-fit",
         }
     }
@@ -50,7 +46,6 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let name = cli.task.name();
     let result = match cli.task {
-        Task::Assets(args) => assets::run(&args),
         Task::HeroFit => hero_fit::run(),
     };
     match result {

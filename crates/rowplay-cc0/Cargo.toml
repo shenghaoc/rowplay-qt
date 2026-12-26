@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "rowplay-cc0"
+description = "Development only: downloads the pinned CC0 sources and makes the material maps from them (ADR 0028)."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+clap.workspace = true
+# The pins in assets/cc0-sources.json.
+serde.workspace = true
+serde_json.workspace = true
+# `fetch` downloads the sources and compares their SHA-256. It follows each
+# redirect itself (`url` resolves the location), and writes a file through a
+# temporary one.
+ureq.workspace = true
+url.workspace = true
+sha2.workspace = true
+hex.workspace = true
+tempfile.workspace = true
+# `materials` reads the source archives, decodes their JPEG maps and writes
+# BC1 and BC3 blocks.
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+image = { workspace = true, features = ["jpeg"] }
+texpresso = "2.0.2"
+
+[lints]
+workspace = true

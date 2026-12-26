@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The CC0 sources and the material maps that come from them (ADR 0028).
 //!
+//! `just assets-fetch` and `just assets-materials` run the two parts:
+//!
 //! - `fetch` downloads each source of `assets/cc0-sources.json` into
 //!   `.cache/cc0/`, which Git ignores. A file with a different byte count or
 //!   SHA-256 is an error, and the task does not keep it. The task follows a
@@ -13,13 +15,13 @@ use std::io::{Cursor, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::Subcommand;
+use clap::{Parser, Subcommand};
 use image::{GrayImage, RgbImage};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use texpresso::{Algorithm, Format, Params};
 
-use crate::util::{Result, repo_root};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 /// A site that ADR 0028 permits.
 struct Site {
@@ -53,7 +55,7 @@ const REDIRECT_LIMIT: usize = 5;
 
 /// The name that the task gives to the sites. The API terms of Poly Haven
 /// make a name of the software necessary.
-const USER_AGENT: &str = "rowplay-qt-xtask";
+const USER_AGENT: &str = "rowplay-qt";
 
 /// The largest source that the task downloads (bytes).
 const SOURCE_LIMIT: u64 = 512 * 1024 * 1024;
@@ -62,8 +64,9 @@ const MANIFEST: &str = "assets/cc0-sources.json";
 const CACHE: &str = ".cache/cc0";
 const MATERIALS: &str = "assets/replay/materials";
 
-#[derive(clap::Args)]
-pub(crate) struct Args {
+/// The CC0 sources and the material maps that come from them (ADR 0028).
+#[derive(Parser)]
+struct Args {
     #[command(subcommand)]
     part: Part,
 }
@@ -272,14 +275,33 @@ const SETS: [MaterialSet; 11] = [
     ),
 ];
 
-pub(crate) fn run(args: &Args) -> Result<ExitCode> {
+fn main() -> ExitCode {
+    match run(&Args::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Returns the repository root, 2 levels above this crate.
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("the repository root is 2 levels up")
+        .to_path_buf()
+}
+
+fn run(args: &Args) -> Result<()> {
     let root = repo_root();
     let sources = read_sources(&root)?;
     match args.part {
         Part::Fetch => fetch(&root, &sources)?,
         Part::Materials { ref set } => materials(&root, &sources, set.as_deref())?,
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
 fn read_sources(root: &Path) -> Result<Vec<Source>> {
@@ -459,7 +481,7 @@ fn cached(root: &Path, sources: &[Source], id: &str) -> Result<Vec<u8>> {
         .ok_or_else(|| format!("{MANIFEST} has no source {id}"))?;
     let path: PathBuf = root.join(CACHE).join(&source.file);
     let bytes = std::fs::read(&path)
-        .map_err(|e| format!("{}: {e}; run `cargo xtask assets fetch`", path.display()))?;
+        .map_err(|e| format!("{}: {e}; run `just assets-fetch`", path.display()))?;
     verify(source, &bytes)?;
     Ok(bytes)
 }

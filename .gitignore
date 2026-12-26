@@ -16,7 +16,7 @@ Cargo.lock.bak
 .vscode/
 *.swp
 
-# The pinned CC0 sources that `cargo xtask assets fetch` downloads
+# The pinned CC0 sources that `just assets-fetch` downloads
 /.cache/
 
 # Qt tooling caches

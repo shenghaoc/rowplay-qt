@@ -2,10 +2,7 @@
 
 This directory contains pipeline scripts. The application links none of
 them. The `justfile` in the root gives the commands: `just` lists them. The
-other development tasks are in `crates/xtask`. Run them as
-`cargo xtask <task>`: `assets` and `hero-fit`.
-`cargo xtask --help` gives the list, and the module docs of each task give
-the details.
+other development task is `cargo xtask hero-fit`, in `crates/xtask`.
 
 | Script | Purpose |
 | --- | --- |
@@ -19,10 +16,10 @@ shell and Blender.
 ## CC0 sources
 
 `assets/cc0-sources.json` pins each download from Poly Haven and ambientCG
-(ADR 0028). `cargo xtask assets fetch` downloads them into `.cache/cc0/`
+(ADR 0028). `just assets-fetch` downloads them into `.cache/cc0/`
 and refuses a file with a different SHA-256. It also refuses a redirect to
 a host that is not a host or a file server of the site (`SITES` in
-`crates/xtask/src/assets.rs`). `cargo xtask assets materials` makes
+`crates/rowplay-cc0/src/main.rs`). `just assets-materials` makes
 `assets/replay/materials/` from the cache. It makes only the sets of
 `SETS` in the same file.
 
@@ -31,7 +28,7 @@ To add a source of material maps:
 1. Add the entry of the source to `assets/cc0-sources.json`.
 2. Add its set to `SETS`: the name of the set, the source and the names of
    its maps, the edge of the maps and the label of the files.
-3. Run the two tasks.
+3. Run the two recipes.
 4. Record the outputs in `ASSET_PROVENANCE.md` and
    `crates/rowplay-app/tests/asset_hashes.rs`.
 

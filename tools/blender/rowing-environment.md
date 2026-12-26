@@ -27,7 +27,7 @@ the footprints of the structures from `rowing-dressing.glb`, thus it is after
 the dressing. If no structure changed, do the last three commands only.
 
 `rowing-foliage.png` is an input of the plants. To make it again, run
-`cargo xtask assets fetch` and add `--image` to the fourth command.
+`just assets-fetch` and add `--image` to the fourth command.
 
 ## The ground
 
