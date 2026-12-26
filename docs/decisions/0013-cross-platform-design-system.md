@@ -105,8 +105,10 @@ of principles. They are not sources of a look.
   - Surfaces that get the same colour get 2 px outlines.
 - **Shortcuts.** The application uses `QKeySequence.StandardKey` where one
   exists: Preferences, Quit, Close, Find, Refresh and Back.
-  - Where the platform has no Preferences key, Ctrl+, opens the settings.
-  - The sidebar toggle is F9 on Linux and Windows and Ctrl+Cmd+S on macOS.
+  - Where the platform has no Preferences key, the application adds none.
+    The toolbar and the application menu open the settings.
+  - The sidebar toggle has no standard key in Qt. It is F9 on Linux and
+    Windows and Ctrl+Cmd+S on macOS.
     It is off during the replay.
   - No custom shortcut replaces the Quit key or the Close key of the
     platform.

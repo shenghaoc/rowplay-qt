@@ -687,8 +687,20 @@ The rowing water samples a second `View3D` that imports the same scene.
 ### Access keys and popups
 
 - Qt Quick Controls always underlines an access key. `mnemonicVisible` of
-  the label starts true and nothing sets it. `AccessKeyCues.qml` binds it to
-  the Alt key (ADR 0019).
+  the label starts true and nothing sets it. The application keeps this
+  behaviour of the style (ADR 0019).
+- The underline goes away when the text of a control changes after its
+  creation. The access key continues to operate. Thus a control must have
+  its access text from the start: a dialog declares its buttons and does not
+  change the text of a standard button. After a change of the UI language
+  the underlines come back at the next start (#312). A minimal example:
+
+  ```qml
+  Button {
+      text: "&Old" // underlined
+      Timer { running: true; onTriggered: parent.text = "&New" } // not underlined
+  }
+  ```
 - A popup that opens while a different popup runs its exit transition loses
   focus when the transition ends. FluentWinUI3 dialogs have such a
   transition. The gate opens each menu again before it presses a letter.

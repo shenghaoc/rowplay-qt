@@ -70,9 +70,9 @@ These records contain the decisions:
 | Scroll bars | The `ScrollBar` of the style, through `ScrollView`. | The screens, the sidebar |
 | Keyboard shortcuts | `Shortcut` with `StandardKey.Find`, `.Refresh`, `.Preferences`, `.Back`, `.Quit` and `.Close`. | `Main.qml` |
 | Shortcut text in a tooltip | `Shortcut.nativeText`, read through `Tr.keys`, thus the text obeys a change of the UI language. | `CommandButton` |
-| Access keys (Windows, Linux) | A `&` in the text of a stock control. See [Access keys](#access-keys). | `Tr.m`, `AccessKeyCues` |
+| Access keys (Windows, Linux) | A `&` in the text of a stock control. See [Access keys](#access-keys). | `Tr.m` |
 | Icons | `icon.name` gives SF Symbols on macOS and Segoe glyphs on Windows. On Linux, `icon.name` is a freedesktop standard action name and `icon.source` is the SVG of the glyph. Qt uses the theme icon first. | `Glyphs.qml`, `CommandButton` |
-| Dialog buttons and their sequence | `Dialog.standardButtons`. The dialog gives the buttons their catalogue text when it opens. | The About dialog, the logout dialog |
+| Dialog buttons and their sequence | A `DialogButtonBox` footer whose buttons have a `buttonRole`. The style gives the sequence. Do not change the text of a standard button when the dialog opens: Qt then shows no underline ([Access keys and popups](qt-bridges-notes.md#access-keys-and-popups)). | The About dialog, the logout dialog |
 | macOS menu bar | `Qt.labs.platform` `MenuBar` with `AboutRole`, `PreferencesRole` and `QuitRole`. Windows and Linux have a `ToolButton` with a `Menu`. | `Main.qml` |
 | Desktop entry of a window (Linux) | `QGuiApplication::setDesktopFileName` with the application ID. | `crates/rowplay-app/src/lib.rs` |
 | System palette | `SystemPalette` (active and disabled groups), composited to opaque colours. | `Theme.qml` |
@@ -125,7 +125,6 @@ rules for the letters, the contexts that have access keys and the checks.
 - For a control with an access key, set `text` to `Tr.m("key")` and
   `Accessible.name` to `qsTrId("key")`.
 - Give an access text to a stock control only.
-- Put an `AccessKeyCues` in each dialog that has access keys.
 - Do not give a `Shortcut` an Alt+letter sequence.
 
 ## Writing QML

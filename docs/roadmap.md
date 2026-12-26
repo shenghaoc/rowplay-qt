@@ -200,8 +200,9 @@ Design: [design-system.md](design-system.md).
   no access keys. Each settings row needs a `Shortcut`, because Qt Quick
   has no buddy. Decision: ADR 0019. Tracked in #104.
 - **Access keys, checks.** An agent with computer use must do a native
-  check on KDE Plasma (Wayland) in en and in zh or ja. On Windows, the menu
-  underlines are missing in German and Spanish (#312). The test
+  check on KDE Plasma (Wayland) in en and in zh or ja. The underlines are
+  missing after a change of the UI language, until the next start (#312, a
+  defect of Qt). The test
   `crates/rowplay-viewmodel/tests/access_keys.rs` checks that no two access
   keys in one menu or dialog have the same letter, in each of the six
   catalogues.
