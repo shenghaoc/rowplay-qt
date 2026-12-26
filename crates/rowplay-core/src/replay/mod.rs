@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The replay domain. Sources: `docs/source-map.md`.
 //!
-//! The code has no Qt dependency and no side effects. The caller
-//! supplies the ticks for playback, and the parsers read byte slices.
+//! The code has no side effects. The caller supplies the ticks
+//! for playback, and the parsers read byte slices.
 //! The geometry uses the types of `glam` (`DVec3`, `DQuat`, `DMat4`).
 //! `vector` has the quaternion functions that `glam` does not give.
 

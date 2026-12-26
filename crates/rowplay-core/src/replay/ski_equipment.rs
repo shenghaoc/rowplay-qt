@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SkiErg equipment contract: the pole length and the pole-grip contact
-//! values. Data only, no Qt, no I/O.
+//! values. Data only, no I/O.
 
 use crate::replay::hand_grip::HAND_FIST_REFERENCE_GRIP_RADIUS;
 

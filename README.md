@@ -44,18 +44,16 @@ token is not necessary.
 
 - The Rust toolchain that `rust-toolchain.toml` pins. rustup installs it
   with `rustfmt` and `clippy`.
-- For the application: Qt 6.12 with the Quick 3D, Shader Tools, Quick
-  Timeline and Graphs modules, a C++ toolchain, and `qmake` on `PATH` (or
-  `QMAKE` set).
+- Qt 6.12 with the Quick 3D, Shader Tools, Quick Timeline and Graphs
+  modules, a C++ toolchain, and `qmake` on `PATH` (or `QMAKE` set).
 
-`build.rs` finds the Qt tools through `qmake`. The crates that do not use
-Qt build without Qt.
+`build.rs` finds the Qt tools through `qmake`.
 
 ## Build and run
 
 ```bash
-cargo test                          # core + platform + fixtures, no Qt needed
-cargo build -p rowplay-app          # needs Qt
+cargo build                         # all crates
+cargo test                          # all tests
 cargo run -p rowplay-app            # the app
 ```
 
@@ -239,9 +237,9 @@ application menu.
 ## Layout
 
 ```
-crates/rowplay-core/       domain logic: no Qt, no I/O
+crates/rowplay-core/       domain logic: no I/O
 crates/rowplay-platform/   services with mocks: token store, cache, Concept2 client, preferences, sync, paths
-crates/rowplay-viewmodel/  UI logic without Qt: navigation, date display, settings options, screen view models
+crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options, screen view models
 crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
 crates/rowplay-quicktest/  Qt Quick Test for the QML component tests (development only)

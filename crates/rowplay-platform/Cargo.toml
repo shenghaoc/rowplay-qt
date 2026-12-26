@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [package]
 name = "rowplay-platform"
-description = "Non-UI services for rowplay-qt behind traits with mock implementations: token store, workout cache, Concept2 client, preferences. No Qt."
+description = "Non-UI services for rowplay-qt behind traits with mock implementations: token store, workout cache, Concept2 client, preferences."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

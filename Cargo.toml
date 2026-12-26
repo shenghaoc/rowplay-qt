@@ -10,16 +10,6 @@ members = [
     "crates/rowplay-quicktest",
     "crates/xtask",
 ]
-# rowplay-app must have Qt 6.12 (`qmake` on PATH, or QMAKE set). Thus the
-# default members are the crates without Qt. Add `-p rowplay-app` or
-# `--workspace` to build the app. rowplay-quicktest needs Qt too.
-default-members = [
-    "crates/rowplay-core",
-    "crates/rowplay-platform",
-    "crates/rowplay-viewmodel",
-    "crates/rowplay-fixtures",
-    "crates/xtask",
-]
 
 [workspace.package]
 version = "0.1.0"
