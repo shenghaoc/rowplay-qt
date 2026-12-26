@@ -25,13 +25,13 @@
     </message>
     <message id="liveMode.intervalSec">
         <source></source>
-        <oldsource>{n}s</oldsource>
-        <translation>{n} s</translation>
+        <oldsource>%1s</oldsource>
+        <translation>%1 s</translation>
     </message>
     <message id="liveMode.intervalMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} Min.</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 Min.</translation>
     </message>
     <message id="liveMode.lastPollLabel">
         <source></source>
@@ -60,13 +60,13 @@
     </message>
     <message id="liveMode.newWorkout">
         <source></source>
-        <oldsource>New workout — {distance} · {time} · {sport}</oldsource>
-        <translation>Neues Workout — {distance} · {time} · {sport}</translation>
+        <oldsource>New workout — %1 · %2 · %3</oldsource>
+        <translation>Neues Workout — %1 · %2 · %3</translation>
     </message>
     <message id="liveMode.newWorkouts">
         <source></source>
-        <oldsource>{count} new workouts synced</oldsource>
-        <translation>{count} neue Workouts synchronisiert</translation>
+        <oldsource>%1 new workouts synced</oldsource>
+        <translation>%1 neue Workouts synchronisiert</translation>
     </message>
     <message id="liveMode.view">
         <source></source>
@@ -98,10 +98,13 @@
         <oldsource>Live sync resumed</oldsource>
         <translation>Live-Synchronisierung fortgesetzt</translation>
     </message>
-    <message id="liveMode.warning">
+    <message id="liveMode.warning" numerus="yes">
         <source></source>
-        <oldsource>Live sync has failed {count} times in a row</oldsource>
-        <translation>Live-Synchronisierung ist {count}-mal in Folge fehlgeschlagen</translation>
+        <oldsource>Live sync has failed %n times in a row</oldsource>
+        <translation>
+            <numerusform>Live-Synchronisierung ist %n-mal in Folge fehlgeschlagen</numerusform>
+            <numerusform>Live-Synchronisierung ist %n-mal in Folge fehlgeschlagen</numerusform>
+        </translation>
     </message>
     <message id="annotations.title">
         <source></source>
@@ -150,8 +153,8 @@
     </message>
     <message id="annotations.seekTo">
         <source></source>
-        <oldsource>Seek to {time}</oldsource>
-        <translation>Zu {time} springen</translation>
+        <oldsource>Seek to %1</oldsource>
+        <translation>Zu %1 springen</translation>
     </message>
     <message id="annotations.timestampLabel">
         <source></source>
@@ -230,8 +233,8 @@
     </message>
     <message id="leaderboard.athletes">
         <source></source>
-        <oldsource>{n} athletes</oldsource>
-        <translation>{n} Athleten</translation>
+        <oldsource>%1 athletes</oldsource>
+        <translation>%1 Athleten</translation>
     </message>
     <message id="leaderboard.open">
         <source></source>
@@ -265,8 +268,8 @@
     </message>
     <message id="leaderboard.publishOk">
         <source></source>
-        <oldsource>Published — you are rank {rank} on {sport} {distance}.</oldsource>
-        <translation>Veröffentlicht — du bist Rang {rank} auf {sport} {distance}.</translation>
+        <oldsource>Published — you are rank %1 on %2 %3.</oldsource>
+        <translation>Veröffentlicht — du bist Rang %1 auf %2 %3.</translation>
     </message>
     <message id="leaderboard.publishOffBoard">
         <source></source>
@@ -383,20 +386,35 @@
         <oldsource>Syncing…</oldsource>
         <translation>Synchronisiere…</translation>
     </message>
-    <message id="sync.done">
+    <message id="sync.added" numerus="yes">
         <source></source>
-        <oldsource>{added} new · {total} total workouts cached</oldsource>
-        <translation>{added} neu · {total} Workouts gesamt gecacht</translation>
+        <oldsource>%n new</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>
+            <numerusform>%n neu</numerusform>
+            <numerusform>%n neu</numerusform>
+        </translation>
+    </message>
+    <message id="sync.done" numerus="yes">
+        <source></source>
+        <oldsource>%1 · %n total workouts cached</oldsource>
+        <translation>
+            <numerusform>%1 · %n Workout gesamt gecacht</numerusform>
+            <numerusform>%1 · %n Workouts gesamt gecacht</numerusform>
+        </translation>
     </message>
     <message id="sync.failed">
         <source></source>
         <oldsource>Sync failed</oldsource>
         <translation>Synchronisation fehlgeschlagen</translation>
     </message>
-    <message id="sync.incrementalDone">
+    <message id="sync.incrementalDone" numerus="yes">
         <source></source>
-        <oldsource>Caught up — {total} workouts cached</oldsource>
-        <translation>Auf dem neuesten Stand — {total} Workouts gecacht</translation>
+        <oldsource>Caught up — %n workouts cached</oldsource>
+        <translation>
+            <numerusform>Auf dem neuesten Stand — %n Workout gecacht</numerusform>
+            <numerusform>Auf dem neuesten Stand — %n Workouts gecacht</numerusform>
+        </translation>
     </message>
     <message id="sync.retry">
         <source></source>
@@ -410,8 +428,8 @@
     </message>
     <message id="sync.errorHint">
         <source></source>
-        <oldsource>{message}</oldsource>
-        <translation>{message}</translation>
+        <oldsource>%1</oldsource>
+        <translation>%1</translation>
     </message>
     <message id="sync.demoUnavailable">
         <source></source>
@@ -430,13 +448,13 @@
     </message>
     <message id="sync.historyWindow">
         <source></source>
-        <oldsource>Showing the last {months} months — loading older history…</oldsource>
-        <translation>Zeigt die letzten {months} Monate — ältere Historie wird geladen…</translation>
+        <oldsource>Showing the last %1 months — loading older history…</oldsource>
+        <translation>Zeigt die letzten %1 Monate — ältere Historie wird geladen…</translation>
     </message>
     <message id="sync.historyBackfilling">
         <source></source>
-        <oldsource>{total} workouts · history back to {date}</oldsource>
-        <translation>{total} Workouts · Historie bis {date}</translation>
+        <oldsource>%1 workouts · history back to %2</oldsource>
+        <translation>%1 Workouts · Historie bis %2</translation>
     </message>
     <message id="sync.historyComplete">
         <source></source>
@@ -1254,8 +1272,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.syncedNote">
         <source></source>
-        <oldsource>{total} workouts · last synced {date}</oldsource>
-        <translation>{total} Workouts · zuletzt synchronisiert {date}</translation>
+        <oldsource>%1 workouts · last synced %2</oldsource>
+        <translation>%1 Workouts · zuletzt synchronisiert %2</translation>
     </message>
     <message id="dashboard.recentNote">
         <source></source>
@@ -1294,8 +1312,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.vsAvg">
         <source></source>
-        <oldsource>vs your {sport} avg</oldsource>
-        <translation>vs dein {sport}-Ø</translation>
+        <oldsource>vs your %1 avg</oldsource>
+        <translation>vs dein %1-Ø</translation>
     </message>
     <message id="dashboard.sessions">
         <source></source>
@@ -1419,8 +1437,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.tour.dismissHint">
         <source></source>
-        <oldsource>Dismiss {title}</oldsource>
-        <translation>{title} ausblenden</translation>
+        <oldsource>Dismiss %1</oldsource>
+        <translation>%1 ausblenden</translation>
     </message>
     <message id="dashboard.tour.latestReplay.title">
         <source></source>
@@ -1529,8 +1547,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.likeForLike">
         <source></source>
-        <oldsource>{sport}, like-for-like distance</oldsource>
-        <translation>{sport}, vergleichbare Distanz</translation>
+        <oldsource>%1, like-for-like distance</oldsource>
+        <translation>%1, vergleichbare Distanz</translation>
     </message>
     <message id="dashboard.mPace">
         <source></source>
@@ -1554,33 +1572,33 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.holdingSteady">
         <source></source>
-        <oldsource>Holding steady — {metric} flat over {days} days</oldsource>
-        <translation>Stabil — {metric} flach über {days} Tage</translation>
+        <oldsource>Holding steady — %1 flat over %2 days</oldsource>
+        <translation>Stabil — %1 flach über %2 Tage</translation>
     </message>
     <message id="dashboard.improving">
         <source></source>
-        <oldsource>Improving — {change} over {days} days</oldsource>
-        <translation>Verbesserung — {change} über {days} Tage</translation>
+        <oldsource>Improving — %1 over %2 days</oldsource>
+        <translation>Verbesserung — %1 über %2 Tage</translation>
     </message>
     <message id="dashboard.slipping">
         <source></source>
-        <oldsource>Slipping — {change} over {days} days</oldsource>
-        <translation>Rückgang — {change} über {days} Tage</translation>
+        <oldsource>Slipping — %1 over %2 days</oldsource>
+        <translation>Rückgang — %1 über %2 Tage</translation>
     </message>
     <message id="dashboard.faster">
         <source></source>
-        <oldsource>{delta} faster</oldsource>
-        <translation>{delta} schneller</translation>
+        <oldsource>%1 faster</oldsource>
+        <translation>%1 schneller</translation>
     </message>
     <message id="dashboard.slower">
         <source></source>
-        <oldsource>{delta} slower</oldsource>
-        <translation>{delta} langsamer</translation>
+        <oldsource>%1 slower</oldsource>
+        <translation>%1 langsamer</translation>
     </message>
     <message id="dashboard.emptyTrend">
         <source></source>
-        <oldsource>Only {n} session in this band — log another {band} to see a trend.</oldsource>
-        <translation>Nur {n} Einheit in dieser Kategorie — logge noch eine {band}, um einen Trend zu sehen.</translation>
+        <oldsource>Only %1 session in this band — log another %2 to see a trend.</oldsource>
+        <translation>Nur %1 Einheit in dieser Kategorie — logge noch eine %2, um einen Trend zu sehen.</translation>
     </message>
     <message id="dashboard.dpsTrend.title">
         <source></source>
@@ -1644,18 +1662,18 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.calActiveDays">
         <source></source>
-        <oldsource>{n} active days</oldsource>
-        <translation>{n} aktive Tage</translation>
+        <oldsource>%1 active days</oldsource>
+        <translation>%1 aktive Tage</translation>
     </message>
     <message id="dashboard.calCurrentStreak">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>{n}-Tage-Serie</translation>
+        <oldsource>%1-day streak</oldsource>
+        <translation>%1-Tage-Serie</translation>
     </message>
     <message id="dashboard.calLongestStreak">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>Längste: {n} Tage</translation>
+        <oldsource>Longest: %1 days</oldsource>
+        <translation>Längste: %1 Tage</translation>
     </message>
     <message id="dashboard.calLess">
         <source></source>
@@ -1669,18 +1687,18 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.calTooltip">
         <source></source>
-        <oldsource>{date} · {sessions} sessions · {volume}</oldsource>
-        <translation>{date} · {sessions} Einheiten · {volume}</translation>
+        <oldsource>%1 · %2 sessions · %3</oldsource>
+        <translation>%1 · %2 Einheiten · %3</translation>
     </message>
     <message id="dashboard.calEmpty">
         <source></source>
-        <oldsource>{date} · no training</oldsource>
-        <translation>{date} · kein Training</translation>
+        <oldsource>%1 · no training</oldsource>
+        <translation>%1 · kein Training</translation>
     </message>
     <message id="dashboard.calAria">
         <source></source>
-        <oldsource>Training calendar, {active} active days, {streak}-day current streak</oldsource>
-        <translation>Trainingskalender, {active} aktive Tage, aktuelle Serie {streak} Tage</translation>
+        <oldsource>Training calendar, %1 active days, %2-day current streak</oldsource>
+        <translation>Trainingskalender, %1 aktive Tage, aktuelle Serie %2 Tage</translation>
     </message>
     <message id="dashboard.calDowSun">
         <source></source>
@@ -1939,8 +1957,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.goalsYear">
         <source></source>
-        <oldsource>{year} goal</oldsource>
-        <translation>Ziel {year}</translation>
+        <oldsource>%1 goal</oldsource>
+        <translation>Ziel %1</translation>
     </message>
     <message id="dashboard.goalsKindMeters">
         <source></source>
@@ -1984,53 +2002,47 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.goalsProgress">
         <source></source>
-        <oldsource>{current} / {target}</oldsource>
-        <translation>{current} / {target}</translation>
+        <oldsource>%1 / %2</oldsource>
+        <translation>%1 / %2</translation>
     </message>
     <message id="dashboard.goalsPct">
         <source></source>
-        <oldsource>{pct}% complete</oldsource>
-        <translation>{pct}% erreicht</translation>
+        <oldsource>%1% complete</oldsource>
+        <translation>%1% erreicht</translation>
     </message>
     <message id="dashboard.goalsOnPace">
         <source></source>
-        <oldsource>On pace — projected {projected} by year end</oldsource>
-        <translation>Im Plan — prognostiziert {projected} bis Jahresende</translation>
+        <oldsource>On pace — projected %1 by year end</oldsource>
+        <translation>Im Plan — prognostiziert %1 bis Jahresende</translation>
     </message>
     <message id="dashboard.goalsBehind">
         <source></source>
-        <oldsource>Behind pace — projected {projected} · need {needed} more</oldsource>
-        <translation>Hinter dem Plan — prognostiziert {projected} · noch {needed} nötig</translation>
+        <oldsource>Behind pace — projected %1 · need %2 more</oldsource>
+        <translation>Hinter dem Plan — prognostiziert %1 · noch %2 nötig</translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent">
+    <message id="dashboard.goalsStreakCurrent" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>{n}-Tage-Serie</translation>
+        <oldsource>%n-day streak</oldsource>
+        <translation>
+            <numerusform>%n-Tag-Serie</numerusform>
+            <numerusform>%n-Tage-Serie</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakCurrent_one">
+    <message id="dashboard.goalsStreakLongest" numerus="yes">
         <source></source>
-        <oldsource>{n}-day streak</oldsource>
-        <translation>{n}-Tag-Serie</translation>
+        <oldsource>Longest: %n days</oldsource>
+        <translation>
+            <numerusform>Längste: %n Tag</numerusform>
+            <numerusform>Längste: %n Tage</numerusform>
+        </translation>
     </message>
-    <message id="dashboard.goalsStreakLongest">
+    <message id="dashboard.goalsDaysSince" numerus="yes">
         <source></source>
-        <oldsource>Longest: {n} days</oldsource>
-        <translation>Längste: {n} Tage</translation>
-    </message>
-    <message id="dashboard.goalsStreakLongest_one">
-        <source></source>
-        <oldsource>Longest: {n} day</oldsource>
-        <translation>Längste: {n} Tag</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince">
-        <source></source>
-        <oldsource>{n} days since last session</oldsource>
-        <translation>{n} Tage seit letzter Einheit</translation>
-    </message>
-    <message id="dashboard.goalsDaysSince_one">
-        <source></source>
-        <oldsource>{n} day since last session</oldsource>
-        <translation>{n} Tag seit letzter Einheit</translation>
+        <oldsource>%n days since last session</oldsource>
+        <translation>
+            <numerusform>%n Tag seit letzter Einheit</numerusform>
+            <numerusform>%n Tage seit letzter Einheit</numerusform>
+        </translation>
     </message>
     <message id="dashboard.goalsDaysSinceToday">
         <source></source>
@@ -2039,8 +2051,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.goalsWeekly">
         <source></source>
-        <oldsource>{active} of {total} active weeks</oldsource>
-        <translation>{active} von {total} aktiven Wochen</translation>
+        <oldsource>%1 of %2 active weeks</oldsource>
+        <translation>%1 von %2 aktiven Wochen</translation>
     </message>
     <message id="dashboard.badgesTitle">
         <source></source>
@@ -2114,13 +2126,13 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.pbCelebrate">
         <source></source>
-        <oldsource>New {distance} PB — {time}!</oldsource>
-        <translation>Neues {distance}-PB — {time}!</translation>
+        <oldsource>New %1 PB — %2!</oldsource>
+        <translation>Neues %1-PB — %2!</translation>
     </message>
     <message id="dashboard.pbCelebrateMore">
         <source></source>
-        <oldsource>{count} new personal bests!</oldsource>
-        <translation>{count} neue persönliche Bestzeiten!</translation>
+        <oldsource>%1 new personal bests!</oldsource>
+        <translation>%1 neue persönliche Bestzeiten!</translation>
     </message>
     <message id="dashboard.predictor.title">
         <source></source>
@@ -2214,13 +2226,13 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.cpExplainModel">
         <source></source>
-        <oldsource>{scope} model: CP {cp} W and W′ {wPrime} kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
-        <translation>{scope}-Modell: CP {cp} W und W′ {wPrime} kJ werden aus deinen besten geloggten Belastungen angepasst. Betrachte dies als Trainingsschätzung, nicht als Labormessung.</translation>
+        <oldsource>%1 model: CP %2 W and W′ %3 kJ are fitted from your best logged efforts. Treat this as a training estimate, not a lab measurement.</oldsource>
+        <translation>%1-Modell: CP %2 W und W′ %3 kJ werden aus deinen besten geloggten Belastungen angepasst. Betrachte dies als Trainingsschätzung, nicht als Labormessung.</translation>
     </message>
     <message id="dashboard.cpExplainEstimate">
         <source></source>
-        <oldsource>{scope} estimate: CP is approximated at {cp} W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
-        <translation>{scope}-Schätzung: CP wird aus deiner besten längeren Belastung auf {cp} W geschätzt. Logge mehr maximale Belastungen über kurze, mittlere und lange Dauern, um CP/W′ anzupassen.</translation>
+        <oldsource>%1 estimate: CP is approximated at %2 W from your best longer effort. Log more maximal efforts across short, medium and long durations to fit CP/W′.</oldsource>
+        <translation>%1-Schätzung: CP wird aus deiner besten längeren Belastung auf %2 W geschätzt. Logge mehr maximale Belastungen über kurze, mittlere und lange Dauern, um CP/W′ anzupassen.</translation>
     </message>
     <message id="dashboard.cpScopeLabel">
         <source></source>
@@ -2234,8 +2246,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.cpEmptyScope">
         <source></source>
-        <oldsource>Not enough usable {scope} efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
-        <translation>Noch nicht genug nutzbare {scope}-Belastungen. Logge einige maximale Stücke über verschiedene Dauern, bevor du diesem Modell vertraust.</translation>
+        <oldsource>Not enough usable %1 efforts yet. Add a few maximal pieces across different durations before trusting this model.</oldsource>
+        <translation>Noch nicht genug nutzbare %1-Belastungen. Logge einige maximale Stücke über verschiedene Dauern, bevor du diesem Modell vertraust.</translation>
     </message>
     <message id="dashboard.cpConfidenceLabel">
         <source></source>
@@ -2264,18 +2276,18 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.cpSample">
         <source></source>
-        <oldsource>{n} usable efforts · {points} envelope points</oldsource>
-        <translation>{n} nutzbare Belastungen · {points} Hüllkurvenpunkte</translation>
+        <oldsource>%1 usable efforts · %2 envelope points</oldsource>
+        <translation>%1 nutzbare Belastungen · %2 Hüllkurvenpunkte</translation>
     </message>
     <message id="dashboard.cpFreshness">
         <source></source>
-        <oldsource>Newest effort {date}</oldsource>
-        <translation>Neueste Belastung {date}</translation>
+        <oldsource>Newest effort %1</oldsource>
+        <translation>Neueste Belastung %1</translation>
     </message>
     <message id="dashboard.cpFit">
         <source></source>
-        <oldsource>Fit R² {r2} · residual {residual}%</oldsource>
-        <translation>Fit R² {r2} · Residuum {residual}%</translation>
+        <oldsource>Fit R² %1 · residual %2%</oldsource>
+        <translation>Fit R² %1 · Residuum %2%</translation>
     </message>
     <message id="dashboard.cpWarningsLabel">
         <source></source>
@@ -2359,13 +2371,13 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="dashboard.cpPaceHint">
         <source></source>
-        <oldsource>{scope} even-split pace for about {min} minutes</oldsource>
-        <translation>{scope}-Even-Split-Pace für etwa {min} Minuten</translation>
+        <oldsource>%1 even-split pace for about %2 minutes</oldsource>
+        <translation>%1-Even-Split-Pace für etwa %2 Minuten</translation>
     </message>
     <message id="dashboard.cpTimeHint">
         <source></source>
-        <oldsource>{scope} predicted finish for {dist}</oldsource>
-        <translation>{scope}-Zielzeitprognose für {dist}</translation>
+        <oldsource>%1 predicted finish for %2</oldsource>
+        <translation>%1-Zielzeitprognose für %2</translation>
     </message>
     <message id="dashboard.cpPreset6">
         <source></source>
@@ -2944,18 +2956,21 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="workoutList.windowed">
         <source></source>
-        <oldsource>{n} workouts · virtualized for performance</oldsource>
-        <translation>{n} Workouts · für bessere Leistung virtualisiert</translation>
+        <oldsource>%1 workouts · virtualized for performance</oldsource>
+        <translation>%1 Workouts · für bessere Leistung virtualisiert</translation>
     </message>
     <message id="workoutList.filtersTitle">
         <source></source>
         <oldsource>Find workouts</oldsource>
         <translation>Workouts finden</translation>
     </message>
-    <message id="workoutList.matching">
+    <message id="workoutList.matching" numerus="yes">
         <source></source>
-        <oldsource>{n} matching</oldsource>
-        <translation>{n} Treffer</translation>
+        <oldsource>%n matching</oldsource>
+        <translation>
+            <numerusform>%n Treffer</numerusform>
+            <numerusform>%n Treffer</numerusform>
+        </translation>
     </message>
     <message id="workoutList.clearFilters">
         <source></source>
@@ -3034,8 +3049,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="workoutList.durationMin">
         <source></source>
-        <oldsource>{n} min</oldsource>
-        <translation>{n} Min</translation>
+        <oldsource>%1 min</oldsource>
+        <translation>%1 Min</translation>
     </message>
     <message id="workoutList.chipMarathon">
         <source></source>
@@ -3204,8 +3219,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.hrImportPreview">
         <source></source>
-        <oldsource>{count} samples · ~{avg} bpm avg</oldsource>
-        <translation>{count} Messpunkte · ~{avg} bpm Ø</translation>
+        <oldsource>%1 samples · ~%2 bpm avg</oldsource>
+        <translation>%1 Messpunkte · ~%2 bpm Ø</translation>
     </message>
     <message id="replay.hrImportApply">
         <source></source>
@@ -3304,13 +3319,13 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.moments.reasonBestSustained">
         <source></source>
-        <oldsource>{delta}% quicker than today's baseline.</oldsource>
-        <translation>{delta}% schneller als die heutige Basis.</translation>
+        <oldsource>%1% quicker than today's baseline.</oldsource>
+        <translation>%1% schneller als die heutige Basis.</translation>
     </message>
     <message id="replay.moments.reasonSlowerPatch">
         <source></source>
-        <oldsource>{delta}% below today's baseline; check rhythm and recovery here.</oldsource>
-        <translation>{delta}% unter der heutigen Basis; Rhythmus und Erholung prüfen.</translation>
+        <oldsource>%1% below today's baseline; check rhythm and recovery here.</oldsource>
+        <translation>%1% unter der heutigen Basis; Rhythmus und Erholung prüfen.</translation>
     </message>
     <message id="replay.moments.reasonEfficientRhythm">
         <source></source>
@@ -3319,28 +3334,28 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.moments.reasonFinishStronger">
         <source></source>
-        <oldsource>Final third was {delta}% quicker than the first third.</oldsource>
-        <translation>Letztes Drittel {delta}% schneller als das erste.</translation>
+        <oldsource>Final third was %1% quicker than the first third.</oldsource>
+        <translation>Letztes Drittel %1% schneller als das erste.</translation>
     </message>
     <message id="replay.moments.reasonFinishFade">
         <source></source>
-        <oldsource>Final third faded {delta}% versus the first third.</oldsource>
-        <translation>Letztes Drittel {delta}% langsamer als das erste.</translation>
+        <oldsource>Final third faded %1% versus the first third.</oldsource>
+        <translation>Letztes Drittel %1% langsamer als das erste.</translation>
     </message>
     <message id="replay.moments.reasonFinishSteady">
         <source></source>
-        <oldsource>Final third stayed within {delta}% of the first third.</oldsource>
-        <translation>Letztes Drittel innerhalb von {delta}% des ersten.</translation>
+        <oldsource>Final third stayed within %1% of the first third.</oldsource>
+        <translation>Letztes Drittel innerhalb von %1% des ersten.</translation>
     </message>
     <message id="replay.moments.reasonBestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m quicker than the set average.</oldsource>
-        <translation>Wiederholung {rep} war {delta}s/500m schneller als der Satzdurchschnitt.</translation>
+        <oldsource>Rep %1 was %2s/500m quicker than the set average.</oldsource>
+        <translation>Wiederholung %1 war %2s/500m schneller als der Satzdurchschnitt.</translation>
     </message>
     <message id="replay.moments.reasonSlowestRep">
         <source></source>
-        <oldsource>Rep {rep} was {delta}s/500m below the set average.</oldsource>
-        <translation>Wiederholung {rep} war {delta}s/500m langsamer als der Satzdurchschnitt.</translation>
+        <oldsource>Rep %1 was %2s/500m below the set average.</oldsource>
+        <translation>Wiederholung %1 war %2s/500m langsamer als der Satzdurchschnitt.</translation>
     </message>
     <message id="replay.lowRes">
         <source></source>
@@ -3384,8 +3399,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.chooseSession">
         <source></source>
-        <oldsource>Choose a {sport} session…</oldsource>
-        <translation>Wähle eine {sport}-Einheit…</translation>
+        <oldsource>Choose a %1 session…</oldsource>
+        <translation>Wähle eine %1-Einheit…</translation>
     </message>
     <message id="replay.setPace">
         <source></source>
@@ -3424,13 +3439,13 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.ahead">
         <source></source>
-        <oldsource>▲ ahead by {m}m</oldsource>
-        <translation>▲ {m} m voraus</translation>
+        <oldsource>▲ ahead by %1m</oldsource>
+        <translation>▲ %1 m voraus</translation>
     </message>
     <message id="replay.behind">
         <source></source>
-        <oldsource>▼ behind by {m}m</oldsource>
-        <translation>▼ {m} m zurück</translation>
+        <oldsource>▼ behind by %1m</oldsource>
+        <translation>▼ %1 m zurück</translation>
     </message>
     <message id="replay.searchSessions">
         <source></source>
@@ -3444,33 +3459,33 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.raceVerdictWinSession">
         <source></source>
-        <oldsource>You beat your {date} {distance} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Du hast deine {date} {distance} um {seconds}s geschlagen (du warst am Ziel {m} m voraus)</translation>
+        <oldsource>You beat your %1 %2 by %3s (you finished %4 m ahead)</oldsource>
+        <translation>Du hast deine %1 %2 um %3s geschlagen (du warst am Ziel %4 m voraus)</translation>
     </message>
     <message id="replay.raceVerdictLoseSession">
         <source></source>
-        <oldsource>Your {date} {distance} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>Deine {date} {distance} hat dich um {seconds}s geschlagen (du warst am Ziel {m} m zurück)</translation>
+        <oldsource>Your %1 %2 beat you by %3s (you finished %4 m behind)</oldsource>
+        <translation>Deine %1 %2 hat dich um %3s geschlagen (du warst am Ziel %4 m zurück)</translation>
     </message>
     <message id="replay.raceVerdictWinPace">
         <source></source>
-        <oldsource>You beat the {pace} pace boat by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Du hast das {pace}-Pace-Boot um {seconds}s geschlagen (du warst am Ziel {m} m voraus)</translation>
+        <oldsource>You beat the %1 pace boat by %2s (you finished %3 m ahead)</oldsource>
+        <translation>Du hast das %1-Pace-Boot um %2s geschlagen (du warst am Ziel %3 m voraus)</translation>
     </message>
     <message id="replay.raceVerdictLosePace">
         <source></source>
-        <oldsource>The {pace} pace boat beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>Das {pace}-Pace-Boot hat dich um {seconds}s geschlagen (du warst am Ziel {m} m zurück)</translation>
+        <oldsource>The %1 pace boat beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>Das %1-Pace-Boot hat dich um %2s geschlagen (du warst am Ziel %3 m zurück)</translation>
     </message>
     <message id="replay.raceVerdictWinFile">
         <source></source>
-        <oldsource>You beat {name} by {seconds}s (you finished {m} m ahead)</oldsource>
-        <translation>Du hast {name} um {seconds}s geschlagen (du warst am Ziel {m} m voraus)</translation>
+        <oldsource>You beat %1 by %2s (you finished %3 m ahead)</oldsource>
+        <translation>Du hast %1 um %2s geschlagen (du warst am Ziel %3 m voraus)</translation>
     </message>
     <message id="replay.raceVerdictLoseFile">
         <source></source>
-        <oldsource>{name} beat you by {seconds}s (you finished {m} m behind)</oldsource>
-        <translation>{name} hat dich um {seconds}s geschlagen (du warst am Ziel {m} m zurück)</translation>
+        <oldsource>%1 beat you by %2s (you finished %3 m behind)</oldsource>
+        <translation>%1 hat dich um %2s geschlagen (du warst am Ziel %3 m zurück)</translation>
     </message>
     <message id="replay.raceFinished">
         <source></source>
@@ -3479,9 +3494,9 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.restCountdown">
         <source></source>
-        <oldsource>Rest {n} of {count}: {time} left</oldsource>
+        <oldsource>Rest %1 of %2: %3 left</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Pause {n} von {count}: noch {time}</translation>
+        <translation>Pause %1 von %2: noch %3</translation>
     </message>
     <message id="replay.play">
         <source></source>
@@ -3710,18 +3725,18 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.repComparisonN">
         <source></source>
-        <oldsource>Rep comparison ({n} reps)</oldsource>
-        <translation>Wiederholungsvergleich ({n} Wdh.)</translation>
+        <oldsource>Rep comparison (%1 reps)</oldsource>
+        <translation>Wiederholungsvergleich (%1 Wdh.)</translation>
     </message>
     <message id="replay.repComparisonRep">
         <source></source>
-        <oldsource>Rep {n}</oldsource>
-        <translation>Wdh. {n}</translation>
+        <oldsource>Rep %1</oldsource>
+        <translation>Wdh. %1</translation>
     </message>
     <message id="replay.repComparisonAvgPace">
         <source></source>
-        <oldsource>avg {pace}</oldsource>
-        <translation>Ø {pace}</translation>
+        <oldsource>avg %1</oldsource>
+        <translation>Ø %1</translation>
     </message>
     <message id="replay.repComparisonMetricPace">
         <source></source>
@@ -3945,18 +3960,18 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.racingSession">
         <source></source>
-        <oldsource>Racing your {date} session</oldsource>
-        <translation>Rennen gegen deine Einheit vom {date}</translation>
+        <oldsource>Racing your %1 session</oldsource>
+        <translation>Rennen gegen deine Einheit vom %1</translation>
     </message>
     <message id="replay.racingFile">
         <source></source>
-        <oldsource>Racing {name}</oldsource>
-        <translation>Rennen gegen {name}</translation>
+        <oldsource>Racing %1</oldsource>
+        <translation>Rennen gegen %1</translation>
     </message>
     <message id="replay.ghostYour">
         <source></source>
-        <oldsource>your {date}</oldsource>
-        <translation>deine {date}</translation>
+        <oldsource>your %1</oldsource>
+        <translation>deine %1</translation>
     </message>
     <message id="replay.loadSessionFailed">
         <source></source>
@@ -3970,8 +3985,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.pacingAt">
         <source></source>
-        <oldsource>Pacing at {pace}</oldsource>
-        <translation>Pace bei {pace}</translation>
+        <oldsource>Pacing at %1</oldsource>
+        <translation>Pace bei %1</translation>
     </message>
     <message id="replay.noSamples">
         <source></source>
@@ -4245,8 +4260,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="replay.racingAgainst">
         <source></source>
-        <oldsource>Racing: {name}</oldsource>
-        <translation>Rennen gegen: {name}</translation>
+        <oldsource>Racing: %1</oldsource>
+        <translation>Rennen gegen: %1</translation>
     </message>
     <message id="replay.compareAction">
         <source></source>
@@ -4530,8 +4545,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="settings.factWorkouts">
         <source></source>
-        <oldsource>{n} workouts available to export</oldsource>
-        <translation>{n} Workouts zum Export verfügbar</translation>
+        <oldsource>%1 workouts available to export</oldsource>
+        <translation>%1 Workouts zum Export verfügbar</translation>
     </message>
     <message id="settings.factDemo">
         <source></source>
@@ -4575,8 +4590,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="settings.exportTcx">
         <source></source>
-        <oldsource>Workout #{id} · TCX</oldsource>
-        <translation>Workout #{id} · TCX</translation>
+        <oldsource>Workout #%1 · TCX</oldsource>
+        <translation>Workout #%1 · TCX</translation>
     </message>
     <message id="settings.syncTitle">
         <source></source>
@@ -4608,10 +4623,13 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
         <oldsource>Sync is unavailable in demo mode — connect your logbook to sync real data.</oldsource>
         <translation>Sync ist im Demo-Modus nicht verfügbar — verbinde dein Logbuch, um echte Daten zu synchronisieren.</translation>
     </message>
-    <message id="settings.lastSync">
+    <message id="settings.lastSync" numerus="yes">
         <source></source>
-        <oldsource>{total} workouts cached · last sync {date}</oldsource>
-        <translation>{total} Workouts gecacht · letzter Sync {date}</translation>
+        <oldsource>%n workouts cached · last sync %1</oldsource>
+        <translation>
+            <numerusform>%n Workout gecacht · letzter Sync %1</numerusform>
+            <numerusform>%n Workouts gecacht · letzter Sync %1</numerusform>
+        </translation>
     </message>
     <message id="settings.neverSynced">
         <source></source>
@@ -4701,13 +4719,16 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="settings.lastSyncError">
         <source></source>
-        <oldsource>{total} workouts · last sync failed: {message}</oldsource>
-        <translation>{total} Workouts · letzter Sync fehlgeschlagen: {message}</translation>
+        <oldsource>%1 workouts · last sync failed: %2</oldsource>
+        <translation>%1 Workouts · letzter Sync fehlgeschlagen: %2</translation>
     </message>
-    <message id="settings.partialCache">
+    <message id="settings.partialCache" numerus="yes">
         <source></source>
-        <oldsource>{n} workouts cached · history still loading</oldsource>
-        <translation>{n} Workouts gecacht · Verlauf wird noch geladen</translation>
+        <oldsource>%n workouts cached · history still loading</oldsource>
+        <translation>
+            <numerusform>%n Workout gecacht · Verlauf wird noch geladen</numerusform>
+            <numerusform>%n Workouts gecacht · Verlauf wird noch geladen</numerusform>
+        </translation>
     </message>
     <message id="settings.exportPreviewCsv">
         <source></source>
@@ -4953,8 +4974,8 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="compare.alignedNote">
         <source></source>
-        <oldsource>Aligned over {distance}</oldsource>
-        <translation>Ausgerichtet über {distance}</translation>
+        <oldsource>Aligned over %1</oldsource>
+        <translation>Ausgerichtet über %1</translation>
     </message>
     <message id="compare.noStrokeData">
         <source></source>
@@ -4978,23 +4999,23 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="compare.verdictTimeA">
         <source></source>
-        <oldsource>Workout A was {seconds}s faster</oldsource>
-        <translation>Workout A war {seconds}s schneller</translation>
+        <oldsource>Workout A was %1s faster</oldsource>
+        <translation>Workout A war %1s schneller</translation>
     </message>
     <message id="compare.verdictTimeB">
         <source></source>
-        <oldsource>Workout B was {seconds}s faster</oldsource>
-        <translation>Workout B war {seconds}s schneller</translation>
+        <oldsource>Workout B was %1s faster</oldsource>
+        <translation>Workout B war %1s schneller</translation>
     </message>
     <message id="compare.verdictPaceA">
         <source></source>
-        <oldsource>Workout A was {delta} faster</oldsource>
-        <translation>Workout A war {delta} schneller</translation>
+        <oldsource>Workout A was %1 faster</oldsource>
+        <translation>Workout A war %1 schneller</translation>
     </message>
     <message id="compare.verdictPaceB">
         <source></source>
-        <oldsource>Workout B was {delta} faster</oldsource>
-        <translation>Workout B war {delta} schneller</translation>
+        <oldsource>Workout B was %1 faster</oldsource>
+        <translation>Workout B war %1 schneller</translation>
     </message>
     <message id="compare.statTime">
         <source></source>
@@ -5087,9 +5108,9 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="settings.appVersion">
         <source></source>
-        <oldsource>Version {version}</oldsource>
+        <oldsource>Version %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Version {version}</translation>
+        <translation>Version %1</translation>
     </message>
     <message id="liveMode.refresh">
         <source></source>
@@ -5111,9 +5132,9 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="liveMode.rateLimitRetry">
         <source></source>
-        <oldsource>Rate limit reached — retrying in {seconds}s</oldsource>
+        <oldsource>Rate limit reached — retrying in %1s</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Ratenlimit erreicht — neuer Versuch in {seconds} s</translation>
+        <translation>Ratenlimit erreicht — neuer Versuch in %1 s</translation>
     </message>
     <message id="about.openLogFolder">
         <source></source>
@@ -5129,9 +5150,9 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="nav.about">
         <source></source>
-        <oldsource>About {app}</oldsource>
+        <oldsource>About %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Über {app}</translation>
+        <translation>Über %1</translation>
     </message>
     <message id="token.keychainUnavailable">
         <source></source>
@@ -5165,9 +5186,9 @@ Hängst du noch fest? Die [FAQ](/docs/faq) deckt mehr ab, und jede Seite dieses 
     </message>
     <message id="desktop.mnemonic.nav.about">
         <source></source>
-        <oldsource>A&amp;bout {app}</oldsource>
+        <oldsource>A&amp;bout %1</oldsource>
         <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
-        <translation>Ü&amp;ber {app}</translation>
+        <translation>Ü&amp;ber %1</translation>
     </message>
     <message id="desktop.mnemonic.workoutList.sortDate">
         <source></source>

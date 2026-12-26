@@ -6,7 +6,7 @@
 //! v6.11.2, `qcocoamenuitem.mm`). `build.rs` compiles this table into each
 //! `qml_<lang>.qm`.
 //!
-//! The title is not a `Tr.t` id: `i18n/` holds only the generated web
+//! The title is not a `qsTrId` id: `i18n/` holds only the generated web
 //! catalogues. `build.rs`, the unit tests and the QML runtime gate use this
 //! file through `#[path]`.
 

@@ -52,8 +52,8 @@ It does not make the underline conditional on Alt.
    - zh and ja add the uppercase Latin letter in brackets at the end
      (`重放(&R)`), as Windows does.
    - A `&` that is part of the text becomes `&&` (`&Account && data`).
-   - The letter is at its first occurrence that is not in a `{name}`
-     placeholder (`A&bout {app}`). Thus the marker is never in text that
+   - The letter is at its first occurrence that is not in a
+     placeholder (`A&bout %1`). Thus the marker is never in text that
      the application replaces.
    - The letter must be an ASCII letter or digit, and it must occur in
      its string.
@@ -61,7 +61,7 @@ It does not make the underline conditional on Alt.
    - The plain id of the key does not change.
 2. **QML uses `Tr.m(id)`.** `Tr.m` returns the access text on Windows and
    Linux, and the plain text on macOS (`Tr.accessKeys`). Thus macOS never
-   gets a `&`. `Accessible.name` uses `Tr.t(id)`, thus a screen reader
+   gets a `&`. `Accessible.name` uses `qsTrId(id)`, thus a screen reader
    says the word and not the marker.
 3. **The style does the other work.** Only stock controls get an
    access text. No component draws its own underline or binds its own
@@ -119,7 +119,7 @@ It does not make the underline conditional on Alt.
 ## Consequences
 
 - Windows and Linux have Alt+letter on the two menus and the two dialogs.
-  On macOS, `Tr.m` is the same as `Tr.t`.
+  On macOS, `Tr.m` is the same as `qsTrId`.
 - The application menu of Windows and Linux contains About. Its letter is
   B in en, zh, ja and de, because Account & data has A.
 - en, zh and ja use the English letter.

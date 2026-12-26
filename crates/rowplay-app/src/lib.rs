@@ -120,6 +120,8 @@ pub fn run() -> ExitCode {
     // The paths of the log, the cache and the preferences have these names.
     rowplay_qtcore::standard_paths::set_application("rowplay-qt", ORGANIZATION_DOMAIN);
     start_logging();
+    // Before the engine, thus no text shows without its catalogue.
+    backend::AppState::get().locale().set_default();
     let mut app = QApp::new();
     set_desktop_identity();
     // The registered data must outlive the application, thus it is `static`.

@@ -31,7 +31,7 @@ ColumnLayout {
 
             Label {
                 Layout.fillWidth: true
-                text: Tr.t("workoutList.strokeNo")
+                text: qsTrId("workoutList.strokeNo")
                 font: Theme.sectionHeadline
                 color: Theme.textPrimary
                 wrapMode: Text.WordWrap
@@ -39,7 +39,7 @@ ColumnLayout {
             }
             Label {
                 Layout.fillWidth: true
-                text: Tr.t("inspector.noStrokeData")
+                text: qsTrId("inspector.noStrokeData")
                 font: Theme.body
                 color: Theme.textSecondary
                 wrapMode: Text.WordWrap
@@ -71,7 +71,7 @@ ColumnLayout {
                 spacing: Theme.spacingXSmall
 
                 Label {
-                    text: Tr.t("inspector.sectionPerStroke")
+                    text: qsTrId("inspector.sectionPerStroke")
                     font: Theme.sectionHeadline
                     color: Theme.textPrimary
                     Accessible.name: text
@@ -82,19 +82,19 @@ ColumnLayout {
                     spacing: Theme.spacingXLarge
 
                     Label {
-                        text: Tr.t("replay.mStrokeCount") + ": " + Detail.strokeCount
+                        text: qsTrId("replay.mStrokeCount") + ": " + Detail.strokeCount
                         font: Theme.subheadline
                         color: Theme.textSecondary
                         Accessible.name: text
                     }
                     Label {
-                        text: Tr.t("replay.mAvgPace") + ": " + Detail.averagePaceText
+                        text: qsTrId("replay.mAvgPace") + ": " + Detail.averagePaceText
                         font: Theme.subheadline
                         color: Theme.textSecondary
                         Accessible.name: text
                     }
                     Label {
-                        text: Tr.t("replay.mAvgPower") + ": "
+                        text: qsTrId("replay.mAvgPower") + ": "
                               + Detail.averageWattsText + " W"
                         font: Theme.subheadline
                         color: Theme.textSecondary
@@ -108,7 +108,7 @@ ColumnLayout {
                 id: paceChart
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.chartStrokeHeight
-                titleText: Tr.t("replay.cPace")
+                titleText: qsTrId("replay.cPace")
                 yMin: Detail.paceDomainLow
                 yMax: Detail.paceDomainHigh
                 // The plotted values are negated seconds per 500 m.
@@ -118,13 +118,13 @@ ColumnLayout {
                 flatSeries: Detail.paceSeries
                 ruleY: Detail.averagePaceRuleY
                 boundaryLines: Detail.splitBoundaries
-                accessibleText: Tr.t("replay.cPace") + ", " + Detail.averagePaceText
+                accessibleText: qsTrId("replay.cPace") + ", " + Detail.averagePaceText
             }
 
             StrokeChart {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.chartStrokeHeight
-                titleText: Tr.t("replay.cPower") + " (W)"
+                titleText: qsTrId("replay.cPower") + " (W)"
                 minimumLabelOverflow: paceChart.labelOverflow
                 yMin: 0
                 yMax: Math.max(Detail.peakWatts, Detail.averageWatts, 1.0) * 1.1
@@ -132,7 +132,7 @@ ColumnLayout {
                 flatSeries: Detail.powerSeries
                 ruleY: Detail.averageWatts > 0 ? Detail.averageWatts : NaN
                 boundaryLines: Detail.splitBoundaries
-                accessibleText: Tr.t("replay.cPower") + ", "
+                accessibleText: qsTrId("replay.cPower") + ", "
                                 + Detail.averageWattsText + " W"
             }
 
@@ -148,7 +148,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: Theme.chartStrokeHeight
-                    titleText: Tr.t("replay.cRate")
+                    titleText: qsTrId("replay.cRate")
                     minimumLabelOverflow: paceChart.labelOverflow
                     yMin: 0
                     yMax: Detail.rateMax > 0 ? Detail.rateMax * 1.15 : 40
@@ -156,14 +156,14 @@ ColumnLayout {
                     flatSeries: Detail.rateSeries
                     ruleY: NaN
                     boundaryLines: Detail.splitBoundaries
-                    accessibleText: Tr.t("replay.cRate")
+                    accessibleText: qsTrId("replay.cRate")
                 }
 
                 StrokeChart {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: Theme.chartStrokeHeight
-                    titleText: Tr.t("replay.cHeart")
+                    titleText: qsTrId("replay.cHeart")
                     minimumLabelOverflow: paceChart.labelOverflow
                     yMin: 0
                     yMax: Detail.hrMax > 0 ? Detail.hrMax * 1.15 : 180
@@ -172,13 +172,13 @@ ColumnLayout {
                                 ? Detail.hrSegmentsJson[0] : []
                     ruleY: NaN
                     boundaryLines: Detail.splitBoundaries
-                    accessibleText: Tr.t("replay.cHeart")
+                    accessibleText: qsTrId("replay.cHeart")
                 }
             }
 
             Label {
                 Layout.alignment: Qt.AlignRight
-                text: Tr.t("dashboard.distance") + " (" + Detail.distanceAxis + ")"
+                text: qsTrId("dashboard.distance") + " (" + Detail.distanceAxis + ")"
                 font: Theme.metricLabel
                 color: Theme.textSecondary
                 Accessible.name: text

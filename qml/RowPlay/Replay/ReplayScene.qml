@@ -982,9 +982,9 @@ Item {
             if (parts.length !== 3)
                 return ""
             if (parts[0] === "ahead")
-                return Tr.t("replay.ahead", { m: parts[1] }) + " (" + parts[2] + ")"
+                return qsTrId("replay.ahead").arg(parts[1]) + " (" + parts[2] + ")"
             if (parts[0] === "behind")
-                return Tr.t("replay.behind", { m: parts[1] }) + " (" + parts[2] + ")"
+                return qsTrId("replay.behind").arg(parts[1]) + " (" + parts[2] + ")"
             return ""
         }
 
@@ -1003,7 +1003,7 @@ Item {
                 CommandButton {
                     id: playButton
                     glyph: Replay.playing ? "pause" : "play"
-                    text: Replay.playing ? Tr.t("replay.pause") : Tr.t("replay.play")
+                    text: Replay.playing ? qsTrId("replay.pause") : qsTrId("replay.play")
                     shortcutText: Tr.keys(playShortcut)
                     icon.width: Theme.px(18)
                     icon.height: Theme.px(18)
@@ -1044,7 +1044,7 @@ Item {
                         minimum: replayRoot.minimumTarget
                     }
                     onMoved: Replay.seek(value)
-                    Accessible.name: Tr.t("replay.seekSlider")
+                    Accessible.name: qsTrId("replay.seekSlider")
                 }
 
                 Label {
@@ -1154,7 +1154,7 @@ Item {
                     Layout.minimumHeight: replayRoot.minimumTarget
                     spacing: Theme.spacingXxSmall
                     Accessible.role: Accessible.Grouping
-                    Accessible.name: Tr.t("replay.playbackSpeed")
+                    Accessible.name: qsTrId("replay.playbackSpeed")
 
                     ButtonGroup {
                         id: speedGroup
@@ -1255,10 +1255,10 @@ Item {
 
                             visible: value.length > 0
                             spacing: 0
-                            Accessible.name: Tr.t(modelData.id) + " " + value
+                            Accessible.name: qsTrId(modelData.id) + " " + value
 
                             Label {
-                                text: Tr.t(chip.modelData.id)
+                                text: qsTrId(chip.modelData.id)
                                 font: Theme.compactLabel
                                 color: Theme.textSecondary
                                 Accessible.ignored: true
@@ -1308,8 +1308,8 @@ Item {
                 Layout.fillWidth: true
                 readonly property var parts: Replay.restText.split("|")
                 visible: parts.length === 3
-                text: visible ? Tr.t("replay.restCountdown",
-                    { n: parts[0], count: parts[1], time: parts[2] }) : ""
+                text: visible ? qsTrId("replay.restCountdown")
+                    .arg(parts[0]).arg(parts[1]).arg(parts[2]) : ""
                 font: Theme.tabularBody
                 color: Theme.textPrimary
                 wrapMode: Text.WordWrap
@@ -1327,16 +1327,14 @@ Item {
                 text: {
                     var parts = hud.verdictParts
                     if (parts[0] === "win")
-                        return Tr.t("replay.raceVerdictWinSession",
-                            { seconds: parts[1], m: parts[2],
-                              date: Replay.ghostDateText,
-                              distance: Replay.ghostDistanceText })
+                        return qsTrId("replay.raceVerdictWinSession")
+                            .arg(Replay.ghostDateText).arg(Replay.ghostDistanceText)
+                            .arg(parts[1]).arg(parts[2])
                     if (parts[0] === "lose")
-                        return Tr.t("replay.raceVerdictLoseSession",
-                            { seconds: parts[1], m: parts[2],
-                              date: Replay.ghostDateText,
-                              distance: Replay.ghostDistanceText })
-                    return Tr.t("replay.raceFinished")
+                        return qsTrId("replay.raceVerdictLoseSession")
+                            .arg(Replay.ghostDateText).arg(Replay.ghostDistanceText)
+                            .arg(parts[1]).arg(parts[2])
+                    return qsTrId("replay.raceFinished")
                 }
                 font: Theme.bodyEmphasized
                 color: hud.verdictParts[0] === "win" ? Theme.energeticGreen
@@ -1441,9 +1439,9 @@ Item {
                 Layout.fillWidth: true
                 visible: Replay.loadState !== "ready"
                 text: Replay.loadState === "error"
-                      ? Tr.t("replay.view3dError")
+                      ? qsTrId("replay.view3dError")
                         + (Replay.errorText.length > 0 ? " — " + Replay.errorText : "")
-                      : Tr.t("replay.view3dLoading")
+                      : qsTrId("replay.view3dLoading")
                 font: Theme.body
                 color: Replay.loadState === "error" ? Theme.alertRed : Theme.textSecondary
                 wrapMode: Text.WordWrap
@@ -1453,7 +1451,7 @@ Item {
             // The same action and name as the toolbar's Back button.
             Button {
                 Layout.alignment: Qt.AlignHCenter
-                text: Tr.t("common.back")
+                text: qsTrId("common.back")
                 Accessible.name: text
                 onClicked: Library.closeReplay()
             }

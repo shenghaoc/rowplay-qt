@@ -2,7 +2,7 @@
 //! The view model of the Settings screen: the language picker, the
 //! home-timezone picker and the unit mapping.
 //!
-//! QML resolves the group headers through `Tr.t`. The option labels have no
+//! QML resolves the group headers through `qsTrId`. The option labels have no
 //! translation.
 
 use rowplay_core::models::DistanceUnit;

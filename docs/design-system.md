@@ -123,7 +123,7 @@ key. macOS has no access keys.
 rules for the letters, the contexts that have access keys and the checks.
 
 - For a control with an access key, set `text` to `Tr.m("key")` and
-  `Accessible.name` to `Tr.t("key")`.
+  `Accessible.name` to `qsTrId("key")`.
 - Give an access text to a stock control only.
 - Put an `AccessKeyCues` in each dialog that has access keys.
 - Do not give a `Shortcut` an Alt+letter sequence.
@@ -131,8 +131,8 @@ rules for the letters, the contexts that have access keys and the checks.
 ## Writing QML
 
 - Make one module for each directory, with a `qmldir`.
-- Get each string from `Tr.t("dotted.key", { vars })`. Do not use `qsTr`
-  with English text. Do not write user-visible text in QML. See
+- Get each string from `qsTrId("dotted.key")`. Do not use `qsTr` with
+  English text. Do not write user-visible text in QML. See
   [i18n/README.md](../i18n/README.md).
 - Write text in sentence case. Do not use `toUpperCase()` on text.
 - Use the standard controls with no changes. Do not replace the

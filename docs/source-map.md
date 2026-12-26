@@ -147,7 +147,7 @@ equivalent.
 
 | Rust, QML or tool | Web | Studio | Note |
 | --- | --- | --- | --- |
-| `i18n/rowplay_en.ts` and the five other catalogues, `qml/RowPlay/Tr.qml` | `i18n.ts`, `locales/*.ts` | — | Message id = web key. `Tr.t` has the web `interpolate` semantics. |
+| `i18n/rowplay_en.ts` and the five other catalogues, `qml/RowPlay/Tr.qml` | `i18n.ts`, `locales/*.ts` | — | Message id = web key. `qsTrId` and `.arg()` replace the web `interpolate`. |
 | `qml/RowPlay/Theme.qml` | — | `DesignTokens.swift`, `DESIGN.md` | ADR 0013, ADR 0015. |
 | `qml/RowPlay/Main.qml`, `crates/rowplay-app/src/backend/library.rs`, `crates/rowplay-app/src/backend/detail.rs` | — | `ContentView.swift`, `App/RowPlayStudioApp.swift` | Split view and routes. |
 | `qml/RowPlay/SettingsScreen.qml`, `crates/rowplay-app/src/backend/settings.rs` | `routes/settings/+page.svelte`, `routes/auth/token/+page.svelte` | `SettingsView.swift` | QML sees `hasToken` only. |
@@ -205,6 +205,7 @@ translations.
 | `token.introAfterNoKeychain` | `SettingsScreen.qml` | The web has no keychain. |
 | `token.keychainUnavailable` | `SettingsScreen.qml` | The web has no keychain. |
 | `settings.deleteKeychainFailed` | `backend/settings.rs` | The web has no keychain. |
+| `sync.added` | `SettingsScreen.qml` | The web has one message with two counts. A Qt message has one count. |
 | `replay.restCountdown` | `ReplayScene.qml` | The web replay has no rest on its clock. |
 | `desktop.mnemonic.<key>` | `Tr.m` | Access keys (ADR 0019). |
 
@@ -381,7 +382,7 @@ in the Rust column shows that the port follows Studio.
 
 | Area | Web | Studio | Rust and QML | Reason |
 | --- | --- | --- | --- | --- |
-| Catalogues | `locales/*.ts` | Not localised | Qt `.ts` with web ids, no numerus forms | The web has no plural rules. |
+| Catalogues | `locales/*.ts` | Not localised | Qt `.ts` with web ids, `%1` placeholders and numerus forms | The web has no plural rules. Its pairs `<id>` and `<id>_one` are one message with two forms. |
 | Settings text | Web ids | English labels | Nearest web key for each Studio label | The catalogue has web keys and the supplement only. |
 | Connected state | Log out button | Text rows | Web | No web key for "Connected". |
 | Unit picker | Metric only | "Metric", "Imperial" | `km`, `mi` | No web key for the words. |

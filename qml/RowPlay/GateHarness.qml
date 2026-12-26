@@ -252,9 +252,9 @@ Item {
             return
         }
         harness.gateKey("the gate window is the active window", true, "")
-        const search = Tr.t("workoutList.searchComments")
-        const from = Tr.t("workoutList.dateFrom")
-        const to = Tr.t("workoutList.dateTo")
+        const search = qsTrId("workoutList.searchComments")
+        const from = qsTrId("workoutList.dateFrom")
+        const to = qsTrId("workoutList.dateTo")
         harness.gateKeyState = { focus: harness.shell.activeFocusItem, screen: harness.shell.screenIndex, sidebar: harness.shell.sidebarShown }
 
         // qmllint disable missing-property
@@ -1236,10 +1236,11 @@ Item {
                     console.log("replay bench shadows:", Settings.benchShadowsText || "of the tier")
                 }
                 harness.shell.screenIndex = 0
-                console.log("gate i18n en:", Tr.t("nav.dashboard"), "|",
-                            Tr.t("workoutList.matching",
-                                 { n: Library.filteredCount }),
+                console.log("gate i18n en:", qsTrId("nav.dashboard"), "|",
+                            qsTrId("workoutList.matching", Library.filteredCount),
                             "| uiLanguage:", Qt.uiLanguage)
+                console.log("gate i18n plural:", qsTrId("liveMode.warning", 1), "|",
+                            qsTrId("liveMode.warning", 2))
                 harness.logGateAppMenu()
                 harness.checkGateMembers()
                 harness.logGateAccent()
@@ -1255,7 +1256,7 @@ Item {
                 // keychain.
                 console.log("gate keychain: available", Settings.keychainAvailable,
                             "notice", harness.ui.settingsScreen.keychainNoticeShown,
-                            "note", harness.ui.settingsScreen.tokenNoteText.endsWith(Tr.t(
+                            "note", harness.ui.settingsScreen.tokenNoteText.endsWith(qsTrId(
                                 Settings.keychainAvailable ? "token.introAfterKeychain"
                                                            : "token.introAfterNoKeychain")))
                 harness.grabScreen("settings")
@@ -1269,7 +1270,7 @@ Item {
                 Settings.setLanguageIndex(1)   // zh
                 break
             case 6:
-                console.log("gate i18n zh:", Tr.t("nav.dashboard"))
+                console.log("gate i18n zh:", qsTrId("nav.dashboard"))
                 harness.logGateAppMenu()
                 harness.gateKeyContractShell()
                 break

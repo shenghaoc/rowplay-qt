@@ -85,8 +85,7 @@ are not reasons to write the code.
    - No acceptable library builds on the MSRV. If the owner agrees, raise
      the MSRV in a separate pull request.
    - The output is a contract that a library changes, and the owner did not
-     accept the change. Examples: pinned values, byte-pinned assets and the
-     placeholder form of the catalogues.
+     accept the change. Examples: pinned values and byte-pinned assets.
    - The code is a boundary for input that is not trusted, and the library
      accepts more than the boundary permits. A check around the library
      cannot close the gap.
@@ -111,8 +110,6 @@ are not reasons to write the code.
 - **`rowplay_core::num` and the `demo` generator.** Their output is the web
   output. Their unit tests pin selected web values. No
   fixture pins all of their output.
-- **The i18n placeholders and `Tr.t`.** `i18n/README.md` fixes the
-  catalogue format.
 - **Periodic stroke solution** (`rowplay-core::replay::surge`). The ODE
   crates (`ode_solvers`) solve an initial-value problem. The stroke is a
   periodic problem, and a fixed-point iteration on one cycle is shorter than

@@ -29,7 +29,7 @@ mod common;
 #[path = "../src/macos_app_menu.rs"]
 mod macos_app_menu;
 
-const FORBIDDEN_PATTERNS: [&str; 12] = [
+const FORBIDDEN_PATTERNS: [&str; 13] = [
     "TypeError",
     // The wake of the rower found no hull Model (`WaterEffects.qml`).
     "replay water: no hull",
@@ -37,6 +37,8 @@ const FORBIDDEN_PATTERNS: [&str; 12] = [
     "Binding loop",
     "Unable to assign",
     "is not defined",
+    // `%1` is not in the text, or the catalogue is not loaded.
+    "QString::arg: Argument missing",
     // `createObject` made a Quick 3D object below a 2D parent.
     "was not placed in the graphics scene",
     // Quick 3D found no file for the `source` of a Model. A url property
@@ -1622,6 +1624,13 @@ fn assert_shell_walk(combined: &str, quick: bool, log_dir: &Path) {
     assert!(
         combined.contains("gate i18n en: Dashboard"),
         "translations did not load (qsTrId fell back to ids)\noutput:\n{combined}"
+    );
+    assert!(
+        combined.contains(
+            "gate i18n plural: Live sync has failed 1 time in a row | \
+             Live sync has failed 2 times in a row"
+        ),
+        "a count did not select its numerus form\noutput:\n{combined}"
     );
     assert!(
         combined.contains("gate i18n zh:") && !combined.contains("gate i18n zh: nav.dashboard"),

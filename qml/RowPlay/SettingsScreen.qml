@@ -21,10 +21,10 @@ Pane {
     // Returns the label of a replay quality tier id (Settings.qualityIds).
     function qualityLabel(id) {
         switch (id) {
-        case "low": return Tr.t("replay.qualityLow")
-        case "medium": return Tr.t("replay.qualityMedium")
-        case "high": return Tr.t("replay.qualityHigh")
-        case "ultra": return Tr.t("replay.qualityUltra")
+        case "low": return qsTrId("replay.qualityLow")
+        case "medium": return qsTrId("replay.qualityMedium")
+        case "high": return qsTrId("replay.qualityHigh")
+        case "ultra": return qsTrId("replay.qualityUltra")
         }
         return id
     }
@@ -36,27 +36,25 @@ Pane {
 
     readonly property string syncStatusText: {
         if (Settings.demoModeEnabled && !Settings.hasToken) {
-            return Tr.t("settings.syncDemo")
+            return qsTrId("settings.syncDemo")
         }
         if (Sync.statusId === "sync.incrementalDone") {
-            return Tr.t("sync.incrementalDone", { total: Sync.statusTotal })
+            return qsTrId("sync.incrementalDone", Sync.statusTotal)
         }
-        // The line does not show `Sync.statusSkipped`, because the i18n parity
-        // check accepts only web keys.
+        // The line does not show `Sync.statusSkipped`, as in the web app.
         if (Sync.statusId === "sync.done") {
-            return Tr.t("sync.done", { added: Sync.statusAdded,
-                                       total: Sync.statusTotal })
+            return qsTrId("sync.done", Sync.statusTotal)
+                   .arg(qsTrId("sync.added", Sync.statusAdded))
         }
         if (Sync.statusId === "sync.failed") {
             return Sync.statusMessage.length > 0
-                   ? Tr.t("sync.errorHint", { message: Sync.statusMessage })
-                   : Tr.t("sync.failed")
+                   ? qsTrId("sync.errorHint").arg(Sync.statusMessage)
+                   : qsTrId("sync.failed")
         }
         if (Sync.statusTotal > 0) {
             return Sync.statusDate.length > 0
-                   ? Tr.t("settings.lastSync", { total: Sync.statusTotal,
-                                                 date: Sync.statusDate })
-                   : Tr.t("settings.partialCache", { n: Sync.statusTotal })
+                   ? qsTrId("settings.lastSync", Sync.statusTotal).arg(Sync.statusDate)
+                   : qsTrId("settings.partialCache", Sync.statusTotal)
         }
         return ""
     }
@@ -67,7 +65,7 @@ Pane {
                                        && Sync.statusId === "sync.failed"
 
     readonly property string tokenStatusText: Settings.statusTextId.length > 0
-                                              ? Tr.t(Settings.statusTextId) : ""
+                                              ? qsTrId(Settings.statusTextId) : ""
 
     // The gate compares it with Settings.keychainAvailable.
     readonly property bool keychainNoticeShown: keychainNotice.visible
@@ -75,8 +73,8 @@ Pane {
     // the token goes, thus it follows `Settings.keychainAvailable`.
     readonly property string tokenNoteText: Settings.hasToken
         ? ""
-        : Tr.t("token.introBefore") + Tr.t("token.introLink")
-          + Tr.t(Settings.keychainAvailable ? "token.introAfterKeychain"
+        : qsTrId("token.introBefore") + qsTrId("token.introLink")
+          + qsTrId(Settings.keychainAvailable ? "token.introAfterKeychain"
                                             : "token.introAfterNoKeychain")
 
     // The delete section shows with cached workouts and no token.
@@ -182,14 +180,14 @@ Pane {
 
                     Label {
                         Layout.fillWidth: true
-                        text: Tr.t("settings.title")
+                        text: qsTrId("settings.title")
                         font: Theme.pageTitle
                         color: Theme.textPrimary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }
                     Label {
-                        text: Tr.t("settings.appVersion", { version: Settings.appVersion })
+                        text: qsTrId("settings.appVersion").arg(Settings.appVersion)
                         font: Theme.subheadline
                         color: Theme.textSecondary
                         Accessible.name: text
@@ -203,13 +201,13 @@ Pane {
 
                     GroupBox {
                         Layout.fillWidth: true
-                        title: Tr.t("settings.eyebrow")
+                        title: qsTrId("settings.eyebrow")
 
                         SwitchRow {
                             width: parent.width
                             // A desktop supplement id: `common.demoMode` of
                             // the web is a lower-case badge.
-                            text: Tr.t("settings.demoMode")
+                            text: qsTrId("settings.demoMode")
                             checked: Settings.demoModeEnabled
                             onToggled: {
                                 Settings.setDemoModeEnabled(checked)
@@ -219,7 +217,7 @@ Pane {
                             }
                         }
                     }
-                    Note { text: Tr.t("settings.factDemo") }
+                    Note { text: qsTrId("settings.factDemo") }
                 }
 
                 // Replay quality + reduce motion -------------------------
@@ -234,7 +232,7 @@ Pane {
                         columnSpacing: Theme.spacingXLarge
                         rowSpacing: Theme.spacingMedium
 
-                        RowLabel { text: Tr.t("replay.quality") }
+                        RowLabel { text: qsTrId("replay.quality") }
                         ComboBox {
                             id: qualityCombo
                             Layout.preferredWidth: Theme.px(220)
@@ -251,12 +249,12 @@ Pane {
                             onActivated: function(index) {
                                 Settings.setQualityIndex(index)
                             }
-                            Accessible.name: Tr.t("replay.quality")
+                            Accessible.name: qsTrId("replay.quality")
                         }
 
                         SwitchRow {
                             Layout.columnSpan: form.columns
-                            text: Tr.t("settings.reduceMotion")
+                            text: qsTrId("settings.reduceMotion")
                             checked: Settings.reduceReplayMotion
                             onToggled: {
                                 Settings.setReduceReplayMotion(checked)
@@ -276,7 +274,7 @@ Pane {
 
                     GroupBox {
                         Layout.fillWidth: true
-                        title: Tr.t("token.title")
+                        title: qsTrId("token.title")
 
                         ColumnLayout {
                             width: parent.width
@@ -286,7 +284,7 @@ Pane {
                             // prominent action of the page.
                             RowLabel {
                                 visible: !Settings.hasToken
-                                text: Tr.t("token.apiToken")
+                                text: qsTrId("token.apiToken")
                                 detail: screen.tokenStatusText
                                 detailColor: Settings.statusIsError ? Theme.alertRed
                                                                     : Theme.textSecondary
@@ -300,13 +298,13 @@ Pane {
                                     id: tokenField
                                     Layout.fillWidth: true
                                     echoMode: TextInput.Password
-                                    placeholderText: Tr.t("token.placeholder")
-                                    Accessible.name: Tr.t("token.apiToken")
+                                    placeholderText: qsTrId("token.placeholder")
+                                    Accessible.name: qsTrId("token.apiToken")
                                     onAccepted: saveTokenButton.clicked()
                                 }
                                 Button {
                                     id: saveTokenButton
-                                    text: Tr.t("token.connect")
+                                    text: qsTrId("token.connect")
                                     highlighted: true
                                     enabled: tokenField.text.trim().length > 0
                                     Accessible.name: text
@@ -335,8 +333,8 @@ Pane {
                                 // A sync does not disable the button, because
                                 // Log out cancels the sync first.
                                 Button {
-                                    text: Settings.signingOut ? Tr.t("common.loading")
-                                                              : Tr.t("auth.logout")
+                                    text: Settings.signingOut ? qsTrId("common.loading")
+                                                              : qsTrId("auth.logout")
                                     enabled: !Settings.signingOut
                                     Accessible.name: text
                                     onClicked: disconnectDialog.open()
@@ -350,7 +348,7 @@ Pane {
                                 id: keychainNotice
                                 Layout.fillWidth: true
                                 visible: !Settings.keychainAvailable
-                                text: Tr.t("token.keychainUnavailable")
+                                text: qsTrId("token.keychainUnavailable")
                                 font: Theme.subheadline
                                 color: Theme.alertRed
                                 wrapMode: Text.WordWrap
@@ -369,18 +367,18 @@ Pane {
                 GroupBox {
                     Layout.fillWidth: true
                     visible: screen.cachedDataDeleteShown
-                    title: Tr.t("settings.deleteTitle")
+                    title: qsTrId("settings.deleteTitle")
 
                     RowLayout {
                         width: parent.width
                         spacing: Theme.spacingMedium
 
                         RowLabel {
-                            detail: Tr.t("settings.deleteNote")
+                            detail: qsTrId("settings.deleteNote")
                         }
                         Button {
-                            text: Settings.signingOut ? Tr.t("common.loading")
-                                                      : Tr.t("settings.deleteAction")
+                            text: Settings.signingOut ? qsTrId("common.loading")
+                                                      : qsTrId("settings.deleteAction")
                             enabled: !Settings.signingOut
                             Accessible.name: text
                             onClicked: disconnectDialog.open()
@@ -398,7 +396,7 @@ Pane {
                     GroupBox {
                         id: syncGroup
                         Layout.fillWidth: true
-                        title: Tr.t("settings.syncTitle")
+                        title: qsTrId("settings.syncTitle")
 
                         ColumnLayout {
                             width: parent.width
@@ -412,14 +410,14 @@ Pane {
 
                                 Button {
                                     id: incremental
-                                    text: Tr.t("settings.syncIncremental")
+                                    text: qsTrId("settings.syncIncremental")
                                     enabled: Sync.canSync
                                     Accessible.name: text
                                     onClicked: Sync.start()
                                 }
                                 Button {
                                     id: full
-                                    text: Tr.t("settings.syncFull")
+                                    text: qsTrId("settings.syncFull")
                                     enabled: Sync.canSync
                                     Accessible.name: text
                                     onClicked: Sync.startFull()
@@ -435,8 +433,8 @@ Pane {
 
                                 RowLabel {
                                     text: Sync.progressTotal > 0
-                                          ? Tr.t("sync.inProgress") + " " + Sync.progressText
-                                          : Tr.t("sync.loading")
+                                          ? qsTrId("sync.inProgress") + " " + Sync.progressText
+                                          : qsTrId("sync.loading")
                                 }
                                 ProgressBar {
                                     Layout.preferredWidth: Theme.px(140)
@@ -444,10 +442,10 @@ Pane {
                                     to: 1
                                     indeterminate: Sync.progressFraction < 0
                                     value: Sync.progressFraction < 0 ? 0 : Sync.progressFraction
-                                    Accessible.name: Tr.t("sync.inProgress")
+                                    Accessible.name: qsTrId("sync.inProgress")
                                 }
                                 Button {
-                                    text: Tr.t("workoutList.compareCancel")
+                                    text: qsTrId("workoutList.compareCancel")
                                     Accessible.name: text
                                     onClicked: Sync.cancel()
                                 }
@@ -461,18 +459,17 @@ Pane {
                                 spacing: Theme.spacingMedium
 
                                 RowLabel {
-                                    text: screen.syncFailed ? Tr.t("sync.failed") : ""
+                                    text: screen.syncFailed ? qsTrId("sync.failed") : ""
                                     detail: !screen.syncFailed ? screen.syncStatusText
                                             : Sync.statusMessage.length > 0
-                                              ? Tr.t("sync.errorHint",
-                                                     { message: Sync.statusMessage })
+                                              ? qsTrId("sync.errorHint").arg(Sync.statusMessage)
                                               : ""
                                     detailColor: screen.syncFailed ? Theme.alertRed
                                                                    : Theme.textSecondary
                                 }
                                 Button {
                                     visible: screen.syncFailed
-                                    text: Tr.t("sync.retry")
+                                    text: qsTrId("sync.retry")
                                     enabled: Sync.canSync
                                     Accessible.name: text
                                     onClicked: Sync.retry()
@@ -480,7 +477,7 @@ Pane {
                             }
                         }
                     }
-                    Note { text: Tr.t("settings.syncNote") }
+                    Note { text: qsTrId("settings.syncNote") }
                 }
 
                 LiveModePanel {
@@ -497,7 +494,7 @@ Pane {
                         columnSpacing: Theme.spacingXLarge
                         rowSpacing: Theme.spacingMedium
 
-                        RowLabel { text: Tr.t("workoutList.sortDistance") }
+                        RowLabel { text: qsTrId("workoutList.sortDistance") }
                         ComboBox {
                             id: unitCombo
                             Layout.preferredWidth: Theme.px(220)
@@ -507,12 +504,12 @@ Pane {
                             onActivated: function(index) {
                                 Settings.setDistanceUnitIndex(index)
                             }
-                            Accessible.name: Tr.t("workoutList.sortDistance")
+                            Accessible.name: qsTrId("workoutList.sortDistance")
                         }
 
                         RowLabel {
-                            text: Tr.t("settings.timezoneLabel")
-                            detail: Tr.t("settings.timezoneNote")
+                            text: qsTrId("settings.timezoneLabel")
+                            detail: qsTrId("settings.timezoneNote")
                         }
                         // The field filters the 48 entries (the view-model
                         // matches them), and the pop-up lists the matches.
@@ -523,17 +520,17 @@ Pane {
                             TextField {
                                 id: timezoneFilter
                                 Layout.fillWidth: true
-                                placeholderText: Tr.t("workoutList.search")
+                                placeholderText: qsTrId("workoutList.search")
                                 // The view-model reads 64 characters of a
                                 // filter at most.
                                 maximumLength: 64
-                                Accessible.name: Tr.t("workoutList.search")
-                                Accessible.description: Tr.t("settings.timezoneLabel")
+                                Accessible.name: qsTrId("workoutList.search")
+                                Accessible.description: qsTrId("settings.timezoneLabel")
                             }
                             ComboBox {
                                 id: timezoneCombo
                                 Layout.fillWidth: true
-                                readonly property string utcLabel: Tr.t("settings.timezoneUtcDefault")
+                                readonly property string utcLabel: qsTrId("settings.timezoneUtcDefault")
                                 readonly property var labels: [utcLabel].concat(Settings.timezoneLabels)
                                 /// The indices that the filter keeps, in order.
                                 readonly property var matches: {
@@ -554,12 +551,12 @@ Pane {
                                     Settings.setHomeTimezoneIndex(matches[index])
                                     timezoneFilter.text = ""
                                 }
-                                Accessible.name: Tr.t("settings.timezoneLabel")
-                                Accessible.description: Tr.t("settings.timezoneNote")
+                                Accessible.name: qsTrId("settings.timezoneLabel")
+                                Accessible.description: qsTrId("settings.timezoneNote")
                             }
                         }
 
-                        RowLabel { text: Tr.t("lang.switch") }
+                        RowLabel { text: qsTrId("lang.switch") }
                         ComboBox {
                             id: languageCombo
                             Layout.preferredWidth: Theme.px(220)
@@ -568,7 +565,7 @@ Pane {
                             onActivated: function(index) {
                                 Settings.setLanguageIndex(index)
                             }
-                            Accessible.name: Tr.t("lang.switch")
+                            Accessible.name: qsTrId("lang.switch")
                         }
                     }
                 }
@@ -595,7 +592,7 @@ Pane {
         // Set an explicit width. With an implicit width, the Dialog and its
         // content make a binding loop.
         width: Math.min(screen.width - 2 * Theme.spacingXLarge, Theme.px(420))
-        title: Settings.hasToken ? Tr.t("auth.logout") : Tr.t("settings.deleteTitle")
+        title: Settings.hasToken ? qsTrId("auth.logout") : qsTrId("settings.deleteTitle")
         modal: true
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAboutToShow: {
@@ -616,7 +613,7 @@ Pane {
 
             Label {
                 Layout.fillWidth: true
-                text: Tr.t("settings.deleteConfirm")
+                text: qsTrId("settings.deleteConfirm")
                 font: Theme.body
                 color: Theme.textPrimary
                 wrapMode: Text.WordWrap

@@ -44,7 +44,7 @@ Item {
 
         function test_quality_picker_shows_the_four_tiers() {
             compare(screen.qualityOptions.length, 4)
-            compare(screen.qualityOptions[0], Tr.t("replay.qualityLow"))
+            compare(screen.qualityOptions[0], qsTrId("replay.qualityLow"))
             compare(screen.qualityShownIndex, Settings.qualityIndex)
         }
 
@@ -58,7 +58,7 @@ Item {
         }
 
         function test_demo_switch_click_reaches_rust() {
-            const demoSwitch = findNamed(screen, Switch, Tr.t("settings.demoMode"))
+            const demoSwitch = findNamed(screen, Switch, qsTrId("settings.demoMode"))
             verify(demoSwitch, "no demo-mode switch")
             const before = Settings.demoModeEnabled
             mouseClick(demoSwitch)
@@ -66,7 +66,7 @@ Item {
             compare(Settings.demoModeEnabled, !before)
             compare(demoSwitch.checked, !before)
             if (Settings.demoModeEnabled)
-                compare(screen.syncStatusText, Tr.t("settings.syncDemo"))
+                compare(screen.syncStatusText, qsTrId("settings.syncDemo"))
             mouseClick(demoSwitch)
             compare(Settings.demoModeEnabled, before)
         }
@@ -86,7 +86,7 @@ Item {
         }
 
         function test_distance_unit_follows_the_backend() {
-            const unitCombo = findNamed(screen, ComboBox, Tr.t("workoutList.sortDistance"))
+            const unitCombo = findNamed(screen, ComboBox, qsTrId("workoutList.sortDistance"))
             verify(unitCombo, "no distance unit picker")
             const stored = Settings.distanceUnitIndex
             Settings.setDistanceUnitIndex(1)
@@ -97,7 +97,7 @@ Item {
         }
 
         function test_home_timezone_follows_the_backend() {
-            const timezoneCombo = findNamed(screen, ComboBox, Tr.t("settings.timezoneLabel"))
+            const timezoneCombo = findNamed(screen, ComboBox, qsTrId("settings.timezoneLabel"))
             verify(timezoneCombo, "no timezone picker")
             const stored = Settings.homeTimezoneIndex
             Settings.setHomeTimezoneIndex(9)
@@ -121,8 +121,8 @@ Item {
             compare(screen.accountDeleteOffered, false)
             compare(screen.keychainNoticeShown, false)
             compare(screen.tokenNoteText,
-                    Tr.t("token.introBefore") + Tr.t("token.introLink")
-                    + Tr.t("token.introAfterKeychain"))
+                    qsTrId("token.introBefore") + qsTrId("token.introLink")
+                    + qsTrId("token.introAfterKeychain"))
             compare(screen.tokenStatusText, "")
         }
     }

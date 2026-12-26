@@ -22,6 +22,11 @@ inline std::unique_ptr<QLocale> locale_new(rust::Str language)
     return locale;
 }
 
+inline void locale_set_default(const QLocale &locale)
+{
+    QLocale::setDefault(locale);
+}
+
 inline rust::String locale_number(const QLocale &locale, double value, std::int32_t decimals)
 {
     return to_rust(locale.toString(value, 'f', decimals));

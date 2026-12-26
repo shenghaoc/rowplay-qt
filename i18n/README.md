@@ -14,9 +14,13 @@ Format:
 - An id with no translation in a language has the English value.
 - An `<extracomment>` identifies an id that only the desktop application
   uses.
-- QML gets a string with `Tr.t(id, vars)`, which uses `qsTrId` and replaces
-  each `{name}` placeholder.
-- There are no plural rules, thus there are no numerus forms.
+- QML gets a string with `qsTrId(id)`. `qsTrId(id).arg(a).arg(b)` replaces
+  the placeholders `%1` and `%2`.
+- A text that depends on a count has `numerus="yes"` and the numerus forms
+  of its language: two in en, de, es and fr, one in zh and ja.
+  `qsTrId(id, n)` selects the form and replaces `%n`. A message has one
+  count. For a second count, use a second message and put it in with `%1`
+  (`sync.done`).
 
 Rules:
 
@@ -25,8 +29,8 @@ Rules:
 - Give a new id a translation in each language where you know it, and the
   English value in the others.
 - Keep the six files in step: the same ids, in the same sequence, with the
-  same `{name}` placeholders. A translation can omit a placeholder but must
-  not add one.
+  same placeholders. A translation can put them in a different sequence and
+  can omit one, but must not add one.
 - A pull request that adds or changes a translation must list it, thus an
   AI agent can review it against the English source: the meaning, the
   register, the terms already in use and the style rules of the repository.
@@ -37,4 +41,4 @@ Rules:
 `crates/rowplay-app/build.rs` runs `lrelease` on these files. It puts each
 `qml_<lang>.qm` into the Qt resources at
 `:/qt/qml/RowPlay/i18n/qml_<lang>.qm`. `QQmlApplicationEngine` loads the
-file when `Qt.uiLanguage` changes.
+file at the start and when `Qt.uiLanguage` changes.
