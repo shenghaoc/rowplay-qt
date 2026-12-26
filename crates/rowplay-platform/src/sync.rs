@@ -15,10 +15,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{DateTime, Utc};
 use rowplay_core::models::Workout;
-use rowplay_core::privacy::{PrivacySafeLogger, redact};
+use rowplay_core::privacy::redact;
 
 use crate::concept2::Concept2Client;
-use crate::logging::logger;
 use crate::workout_cache::WorkoutCache;
 
 /// The results for each API page: the Concept2 maximum.
@@ -83,7 +82,6 @@ pub struct WorkoutSyncCoordinator<'a> {
     client: &'a dyn Concept2Client,
     cache: &'a dyn WorkoutCache,
     per_page: u32,
-    logger: PrivacySafeLogger<'static>,
 }
 
 impl std::fmt::Debug for WorkoutSyncCoordinator<'_> {
@@ -112,7 +110,6 @@ impl<'a> WorkoutSyncCoordinator<'a> {
             client,
             cache,
             per_page: per_page.max(1),
-            logger: logger("sync-coordinator"),
         }
     }
 
@@ -153,8 +150,7 @@ impl<'a> WorkoutSyncCoordinator<'a> {
 
         self.cache.create_schema().map_err(|error| {
             let message = redact(&error.to_string());
-            self.logger
-                .warn("cache schema creation failed", &[&message]);
+            tracing::warn!("cache schema creation failed: {message}");
             WorkoutSyncError::CacheFailed(message)
         })?;
 
@@ -163,13 +159,12 @@ impl<'a> WorkoutSyncCoordinator<'a> {
         } else {
             let stamps = self.cache.summary_stamps().map_err(|error| {
                 let message = redact(&error.to_string());
-                self.logger.warn("could not read cache stamps", &[&message]);
+                tracing::warn!("could not read cache stamps: {message}");
                 WorkoutSyncError::CacheFailed(message)
             })?;
             let fully_synced = self.cache.is_fully_synced().map_err(|error| {
                 let message = redact(&error.to_string());
-                self.logger
-                    .warn("could not read sync checkpoint", &[&message]);
+                tracing::warn!("could not read sync checkpoint: {message}");
                 WorkoutSyncError::CacheFailed(message)
             })?;
             (stamps, fully_synced)
@@ -179,8 +174,7 @@ impl<'a> WorkoutSyncCoordinator<'a> {
         // return, crash or failed write can leave it set.
         self.cache.set_fully_synced(false).map_err(|error| {
             let message = redact(&error.to_string());
-            self.logger
-                .warn("could not clear sync checkpoint", &[&message]);
+            tracing::warn!("could not clear sync checkpoint: {message}");
             WorkoutSyncError::CacheFailed(message)
         })?;
 
@@ -226,13 +220,13 @@ impl<'a> WorkoutSyncCoordinator<'a> {
                         // Do not log the result id. It names a logbook entry
                         // of the athlete.
                         let message = redact(&error.to_string());
-                        self.logger.warn("cache save failed", &[&message]);
+                        tracing::warn!("cache save failed: {message}");
                         failed_count += 1;
                     }
                 },
                 Err(error) => {
                     let message = redact(&error.to_string());
-                    self.logger.warn("detail fetch failed", &[&message]);
+                    tracing::warn!("detail fetch failed: {message}");
                     failed_count += 1;
                     if error.should_abort_sync() {
                         progress(SyncProgress {
@@ -294,7 +288,7 @@ impl<'a> WorkoutSyncCoordinator<'a> {
                 .list_results(page, self.per_page)
                 .map_err(|error| {
                     let message = redact(&error.to_string());
-                    self.logger.error("summary fetch failed", &[&message]);
+                    tracing::error!("summary fetch failed: {message}");
                     WorkoutSyncError::ClientFailed(message)
                 })?;
             let page_fully_cached = !result.workouts.is_empty()
@@ -323,8 +317,7 @@ impl WorkoutSyncCoordinator<'_> {
     fn record_clean_run(&self) {
         if let Err(error) = self.cache.set_fully_synced(true) {
             let message = redact(&error.to_string());
-            self.logger
-                .warn("could not record sync checkpoint", &[&message]);
+            tracing::warn!("could not record sync checkpoint: {message}");
         }
     }
 }

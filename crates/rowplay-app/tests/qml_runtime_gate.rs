@@ -1234,12 +1234,12 @@ fn catalogue_translation(lang: &str, id: &str) -> String {
 }
 
 /// Examines the log file of the app: the start line with a UTC time stamp,
-/// and the exit line at the end.
+/// the messages of QML, and the exit line at the end.
 fn assert_log_file(log: Option<&str>) {
     let log = log.expect("the walk left no logs/rowplay-qt.log under ROWPLAY_DATA_DIR");
     let started = log
         .lines()
-        .find(|line| line.contains("[INFO] [app] rowplay-qt started:"));
+        .find(|line| line.contains("[INFO] [rowplay_app] rowplay-qt started:"));
     let started = started.unwrap_or_else(|| panic!("no start line in the log file:\n{log}"));
     // `2026-12-02T21:45:03.123Z [INFO] …`: UTC, with milliseconds.
     let stamp = started.split(' ').next().unwrap_or_default();
@@ -1247,10 +1247,20 @@ fn assert_log_file(log: Option<&str>) {
         stamp.len() == 24 && stamp.ends_with('Z') && stamp.as_bytes()[10] == b'T',
         "the log line carries no UTC timestamp: {started}"
     );
+    for (level, message) in [
+        ("[WARN] [qt] ", "qml: gate log: a warning"),
+        ("[DEBUG] [qt] ", "qml: gate log: a console.log line"),
+    ] {
+        assert!(
+            log.lines()
+                .any(|line| line.contains(level) && line.ends_with(message)),
+            "the log file has no line {message:?} of level {level}:\n{log}"
+        );
+    }
     assert!(
-        log.lines()
-            .last()
-            .is_some_and(|line| line.ends_with("[INFO] [app] rowplay-qt exited with status 0")),
+        log.lines().last().is_some_and(
+            |line| line.ends_with("[INFO] [rowplay_app] rowplay-qt exited with status 0")
+        ),
         "the log file does not end with the exit line:\n{log}"
     );
 }

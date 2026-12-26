@@ -1217,6 +1217,9 @@ Item {
                 console.log("gate i18n en:", qsTrId("nav.dashboard"), "|",
                             qsTrId("workoutList.matching", Library.filteredCount),
                             "| uiLanguage:", Qt.uiLanguage)
+                // The gate test finds these lines in the log file.
+                console.warn("gate log: a warning")
+                console.log("gate log: a console.log line")
                 console.log("gate i18n plural:", qsTrId("liveMode.warning", 1), "|",
                             qsTrId("liveMode.warning", 2))
                 harness.logGateAppMenu()

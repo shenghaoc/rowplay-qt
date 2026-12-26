@@ -6,10 +6,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use rowplay_core::privacy::PrivacySafeLogger;
-
-use crate::logging::logger;
-
 /// The service name in the OS credential store.
 pub(crate) const KEYCHAIN_SERVICE: &str = "com.rowplay-qt.concept2-token";
 
@@ -186,7 +182,6 @@ impl TokenStore for FallbackTokenStore {
 /// [`SecretToken`] copies it into memory that the drop wipes.
 pub struct KeyringTokenStore {
     entry: keyring::Entry,
-    logger: PrivacySafeLogger<'static>,
 }
 
 impl std::fmt::Debug for KeyringTokenStore {
@@ -205,23 +200,14 @@ impl KeyringTokenStore {
     pub(crate) fn with_service(service: &str, account: &str) -> Result<Self, TokenStoreError> {
         let entry = keyring::Entry::new(service, account)
             .map_err(|error| TokenStoreError::Unavailable(backend_class(&error).to_owned()))?;
-        Ok(KeyringTokenStore {
-            entry,
-            logger: logger("token-store"),
-        })
+        Ok(KeyringTokenStore { entry })
     }
+}
 
-    fn fail(&self, action: &str, error: &keyring::Error) -> TokenStoreError {
-        let class = backend_class(error);
-        self.logger.warn(
-            "Concept2 token store operation failed",
-            &[
-                &action as &dyn std::fmt::Display,
-                &class as &dyn std::fmt::Display,
-            ],
-        );
-        TokenStoreError::Unavailable(class.to_owned())
-    }
+fn failure(action: &str, error: &keyring::Error) -> TokenStoreError {
+    let class = backend_class(error);
+    tracing::warn!("Concept2 token store operation failed: {action} {class}");
+    TokenStoreError::Unavailable(class.to_owned())
 }
 
 impl TokenStore for KeyringTokenStore {
@@ -229,20 +215,20 @@ impl TokenStore for KeyringTokenStore {
         match self.entry.get_password() {
             Ok(password) => SecretToken::new(&password).map(Some),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(error) => Err(self.fail("load", &error)),
+            Err(error) => Err(failure("load", &error)),
         }
     }
 
     fn save(&self, token: &SecretToken) -> Result<(), TokenStoreError> {
         self.entry
             .set_password(token.expose())
-            .map_err(|error| self.fail("save", &error))
+            .map_err(|error| failure("save", &error))
     }
 
     fn clear(&self) -> Result<(), TokenStoreError> {
         match self.entry.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(error) => Err(self.fail("clear", &error)),
+            Err(error) => Err(failure("clear", &error)),
         }
     }
 }

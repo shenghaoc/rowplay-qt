@@ -37,6 +37,18 @@ Other choices:
   the store is `<dir>/preferences.ini`. Qt replaces a file in one step. The
   file has the usual mode of a settings file, `0644`, because it holds no
   logbook data and no token.
+- `tracing` is the log interface, and `tracing-subscriber` writes the lines.
+  One formatter redacts each line, thus no call can omit the redaction. The
+  events of other crates are off, because they can contain user data.
+- `rolling-file` `0.2.0` rolls the log file. It writes each line in one
+  piece. When a rename fails, it continues with the current file. It cannot
+  set the mode of a file, thus the mode `0700` of the folder protects the
+  files.
+  - `file-rotate` `0.9.0` can set the mode, but it panics if a user deletes
+    an older file while the application runs, or if a second instance rolls
+    the same file.
+  - `logroller` `0.2.0` can also set the mode, but it loses each line while
+    the rename fails.
 - `serde_json` is a dependency of `rowplay-core`, because the Concept2
   mapper gets byte slices and gives core models.
 - `rowplay-platform` uses `chrono` for the sync timestamps.
@@ -101,10 +113,6 @@ are not reasons to write the code.
 
 ### Hand-written code that stays
 
-- **Log rotation** (`rowplay-platform::logging`). `file-rotate` counts its
-  own writes and not the file length, splits a line between two files,
-  panics when a rolled file exists and has no fallback when Windows refuses
-  a rename. `flexi_logger` builds on the MSRV and is not examined yet.
 - **Accessor readers** (`rowplay-viewmodel::replay::glb`). The gltf-rs
   readers do unchecked arithmetic on counts and offsets from the file.
 - **`rowplay_core::num` and the `demo` generator.** Their output is the web

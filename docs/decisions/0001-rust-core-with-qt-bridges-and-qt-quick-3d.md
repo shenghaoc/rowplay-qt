@@ -29,6 +29,8 @@ and rowplay-studio show that the domain logic fits a typed core.
     day that the user sees.
   - `src/standard_paths.h`: `QStandardPaths`, for the directories.
   - `src/settings.h`: `QSettings`, for the preferences.
+  - `src/messages.h`: `qInstallMessageHandler`, for the messages of Qt and
+    QML in the log.
   - `src/text.h` converts the text of Rust and Qt for the others.
 - `rowplay-quicktest` is for the tests only: the application does not link
   it, because only the dev-dependencies of `rowplay-app` name the crate.

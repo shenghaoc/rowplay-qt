@@ -21,8 +21,8 @@ mod smoke;
 use std::process::ExitCode;
 
 use qtbridge::{QApp, QmlElement};
-use rowplay_platform::logging::{self, StderrEcho};
-use rowplay_platform::paths;
+use rowplay_platform::logging;
+use rowplay_qtcore::QtMessages;
 
 /// The freedesktop application ID (ADR 0018): the name of the desktop entry,
 /// the AppStream component ID and the macOS bundle identifier
@@ -60,41 +60,29 @@ fn set_desktop_identity() {
     cxx_qt_lib::QGuiApplication::set_desktop_file_name(&cxx_qt_lib::QString::from(APP_ID));
 }
 
-/// Opens the log file and records the start. A debug build also prints each
-/// line to the terminal. If no log folder is available, the lines go to
-/// stderr only.
-fn start_logging() {
-    let log = logging::logger("app");
-    let echo = if cfg!(debug_assertions) {
-        StderrEcho::Always
-    } else {
-        StderrEcho::WhenTerminal
-    };
-    if let Err(error) = paths::log_dir().and_then(|dir| logging::init_file_log(&dir, echo)) {
-        log.warn("log file unavailable; logging to stderr only", &[&error]);
-    }
+/// Starts the log and records the start of the app.
+fn start_logging() -> QtMessages {
+    let messages = logging::start();
     install_panic_hook();
     let profile = if cfg!(debug_assertions) {
         "debug"
     } else {
         "release"
     };
-    log.info(
-        "rowplay-qt started:",
-        &[
-            &env!("CARGO_PKG_VERSION"),
-            &profile,
-            &std::env::consts::OS,
-            &std::env::consts::ARCH,
-        ],
+    tracing::info!(
+        "rowplay-qt started: {} {profile} {} {}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
     );
+    messages
 }
 
 /// Records a panic in the log file before the default hook prints it.
 fn install_panic_hook() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        logging::file_logger("panic").error("rowplay-qt panicked:", &[info]);
+        tracing::error!(target: logging::FILE_ONLY, "rowplay-qt panicked: {info}");
         default_hook(info);
     }));
 }
@@ -119,7 +107,7 @@ pub fn run() -> ExitCode {
     backend::trace::start();
     // The paths of the log, the cache and the preferences have these names.
     rowplay_qtcore::standard_paths::set_application("rowplay-qt", ORGANIZATION_DOMAIN);
-    start_logging();
+    let _messages = start_logging();
     // Before the engine, thus no text shows without its catalogue.
     backend::AppState::get().locale().set_default();
     let mut app = QApp::new();
@@ -154,7 +142,9 @@ pub fn run() -> ExitCode {
     app.add_import_path("qrc:/qt/qml").load_qml_from_file(root);
     backend::trace::mark("app.qml-loaded", "");
     let code = app.run();
-    logging::logger("app").info("rowplay-qt exited with status", &[&code]);
+    // The end of the QML engine can also write messages.
+    drop(app);
+    tracing::info!("rowplay-qt exited with status {code}");
     // A gate walk that refused a 3D capture fails after it runs to its end.
     let refused = backend::capture_check::refused_in_process();
     if code == 0 && refused > 0 {

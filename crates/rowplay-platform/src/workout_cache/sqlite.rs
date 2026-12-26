@@ -15,10 +15,7 @@ use std::sync::{Mutex, MutexGuard};
 use rowplay_core::models::{Workout, WorkoutDetail};
 use rusqlite::{Connection, params_from_iter};
 
-use rowplay_core::privacy::redact;
-
 use super::CacheError;
-use crate::logging::logger;
 use crate::paths;
 
 /// The schema version in `PRAGMA user_version`.
@@ -269,9 +266,9 @@ impl super::WorkoutCache for SqliteWorkoutCache {
             .map_err(|error| query_error(&error))?;
         transaction.commit().map_err(|error| query_error(&error))?;
         if let Err(error) = connection.execute_batch("VACUUM;") {
-            logger("workout-cache").warn(
-                "the cleared cache was not compacted",
-                &[&redact(&query_error(&error).to_string())],
+            tracing::warn!(
+                "the cleared cache was not compacted: {}",
+                query_error(&error)
             );
         }
         Ok(removed)

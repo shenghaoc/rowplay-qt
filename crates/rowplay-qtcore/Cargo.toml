@@ -14,6 +14,7 @@ authors.workspace = true
 # The `Locale` trait that `QtLocale` implements.
 rowplay-core.workspace = true
 chrono.workspace = true
+tracing.workspace = true
 # The exact pin of rowplay-app: one CXX in the build (docs/qt-bridges-notes.md).
 cxx = "=1.0.206"
 

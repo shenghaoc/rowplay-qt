@@ -30,6 +30,7 @@ cxx-qt-lib.workspace = true
 cxx = "=1.0.206"
 serde_json.workspace = true
 chrono.workspace = true
+tracing.workspace = true
 # Decodes the PPM of each gate capture (`capture_check`, tests/common).
 image.workspace = true
 # The variant tables of the material roles and the languages.

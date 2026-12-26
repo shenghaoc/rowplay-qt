@@ -221,20 +221,18 @@ application menu.
 
 - `ROWPLAY_DATA_DIR=<dir>` moves the log to `<dir>/logs/`. It also moves
   the cache and the preferences into `<dir>`.
-- At 1 MiB, the file rolls over to `rowplay-qt.1.log` through
-  `rowplay-qt.4.log`. The maximum is five files. If the rename fails, the
-  application empties the current file.
-- Each line has the form `<UTC time> [LEVEL] [category] message`.
+- At 1 MiB, the file rolls over to `rowplay-qt.log.1` through
+  `rowplay-qt.log.4`. The maximum is five files. If the rename fails, the
+  application continues with the current file.
+- Each line has the form `<UTC time> [LEVEL] [target] message`. The target
+  is the Rust module. It is `qt` for a message of Qt or QML, and `panic` for
+  a panic.
 - The log contains no user data
   ([privacy invariants](docs/architecture.md#privacy-and-security-invariants)).
-- On Unix, the mode of the folder is 0700 and the mode of the files is
-  0600.
+- On Unix, the mode of the folder is 0700, thus no other user can open the
+  files.
 - A debug build also prints each line to the terminal. A release build
   prints the lines only if stderr is a terminal.
-- The file does not contain the messages of Qt and QML, because qtbridge
-  gives no Qt message handler (see
-  [docs/qt-bridges-notes.md](docs/qt-bridges-notes.md)). These messages go
-  to stderr.
 
 ## Layout
 
@@ -244,7 +242,7 @@ crates/rowplay-platform/   services with mocks: token store, cache, Concept2 cli
 crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options, screen view models
 crates/rowplay-app/        the app (a library and its binary): qtbridge backend objects, QML shell, Qt Quick 3D
 crates/rowplay-fixtures/   loader for tests/fixtures (development only)
-crates/rowplay-qtcore/     QtCore classes that the Rust bindings of Qt do not have (QLocale, QSettings, QStandardPaths)
+crates/rowplay-qtcore/     QtCore classes that the Rust bindings of Qt do not have (QLocale, QSettings, QStandardPaths, the message handler)
 crates/rowplay-quicktest/  Qt Quick Test and the qmltypes reader, for the tests of the app (development only)
 crates/rowplay-cc0/        the CC0 downloads and the material maps from them (development only)
 qml/                       QML modules and rowplay.qrc

@@ -22,7 +22,7 @@ production implementation and a mock.
 - The services are `TokenStore` (`KeyringTokenStore`), `WorkoutCache`
   (`SqliteWorkoutCache`), `Concept2Client` (`Concept2HttpClient`) and
   `PreferencesStore` (`SettingsPreferencesStore`, `QSettings`). The crate also
-  contains the sync coordinator, `load_library`, `paths` and the log sinks.
+  contains the sync coordinator, `load_library`, `paths` and the log.
 - ADR 0007 gives its I/O crates.
 
 `rowplay-viewmodel` contains all the UI logic: filters, sorts, tiles,
@@ -140,14 +140,16 @@ not run their code (ADR 0020).
 - Concept2 tokens stay only in the OS keychain (`keyring`). They do not go
   into files, logs, fixtures, preferences or analytics payloads.
   `SecretToken` has no `Display` and is not serialisable.
-- All logs of user data go through `rowplay_core::privacy::redact` or
-  `PrivacySafeLogger`. Use `logging::logger(category)`, not `eprintln!`,
-  thus the line gets to the log file.
-- Each log line also goes to the log file of the user
-  (`rowplay_platform::logging`), which the user attaches to a bug report.
-  Do not log a workout id, a result id or a Concept2 payload. Do not log a
-  file path that the redaction does not catch. The sink writes the home
-  directory as `~`.
+- Log with the macros of `tracing`, not with `eprintln!`, thus the line gets
+  to the log file. The log (`rowplay_platform::logging`) applies
+  `rowplay_core::privacy::redact` to each line and writes the home directory
+  as `~`. This includes the messages of Qt and QML.
+- The user attaches the log file to a bug report. Do not log a workout id, a
+  result id or a Concept2 payload. Do not log a file path that the redaction
+  does not catch.
+- The log accepts the events of the application and of Qt only. An event of a
+  different crate can contain user data, for example a D-Bus message of the
+  keychain.
 - Parsers limit the length of raw input before a scan (day keys, logbook
   timestamps, redaction).
 - Share and export remove the metadata that identifies hardware

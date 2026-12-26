@@ -20,6 +20,9 @@ ureq.workspace = true
 keyring.workspace = true
 rusqlite.workspace = true
 url.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rolling-file.workspace = true
 
 [dev-dependencies]
 # The sport table of the round-trip test (`Sport::VARIANTS`).

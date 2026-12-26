@@ -16,7 +16,6 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use qtbridge::qobject;
 use qtbridge::{QmlElement, QmlObject};
 use rowplay_platform::account::{SignOut, SignOutError, SignedOut};
-use rowplay_platform::logging::logger;
 use rowplay_platform::token_store::{SecretToken, TokenStore, TokenStoreError};
 use rowplay_platform::workout_cache::WorkoutCache;
 use rowplay_viewmodel::settings::{Language, timezone_matches, timezone_options, unit_options};
@@ -161,9 +160,8 @@ impl Default for SettingsBackend {
             .filter(|frames| *frames > 0)
             .unwrap_or(0);
         if exit_after_frames > 0 {
-            logger("settings").warn(
-                "ROWPLAY_EXIT_AFTER_FRAMES is set; the shell will quit after this many rendered frames:",
-                &[&exit_after_frames],
+            tracing::warn!(
+                "ROWPLAY_EXIT_AFTER_FRAMES is set; the shell will quit after this many rendered frames: {exit_after_frames}"
             );
         }
 
@@ -700,19 +698,18 @@ impl SettingsBackend {
             // The local token is removed, but the keychain can still hold
             // the token of an earlier run.
             Some(Err(error @ SignOutError::Token(_))) => {
-                logger("settings").warn("log out: the keychain was not cleared:", &[error]);
+                tracing::warn!("log out: the keychain was not cleared: {error}");
                 self.set_status("settings.deleteKeychainFailed", true);
                 error.cache_cleared()
             }
             // Log out stays, and a second log out completes the work.
             Some(Err(error)) => {
-                logger("settings").warn("log out stopped part-way:", &[error]);
+                tracing::warn!("log out stopped part-way: {error}");
                 self.set_status("settings.deleteFailed", true);
                 error.cache_cleared()
             }
             None => {
-                logger("settings")
-                    .warn("log out: the sign-out worker ended without an outcome", &[]);
+                tracing::warn!("log out: the sign-out worker ended without an outcome");
                 self.set_status("settings.deleteFailed", true);
                 true
             }
@@ -735,7 +732,7 @@ impl SettingsBackend {
 impl SettingsBackend {
     fn apply(&mut self, update: impl FnOnce(&mut rowplay_platform::preferences::Preferences)) {
         if let Err(message) = AppState::get().update_prefs(update) {
-            logger("settings").warn("could not persist preferences:", &[&message]);
+            tracing::warn!("could not persist preferences: {message}");
             self.set_status("settings.deleteFailed", true);
         }
     }
@@ -749,11 +746,7 @@ impl SettingsBackend {
 /// Returns the log folder as a native path and as an encoded `file:` URL
 /// (`QUrl::fromLocalFile`), or two empty strings without a log file.
 fn log_folder() -> (String, String) {
-    let Some(folder) = rowplay_platform::logging::log_file_path()
-        .as_deref()
-        .and_then(std::path::Path::parent)
-        .map(std::path::Path::to_path_buf)
-    else {
+    let Some(folder) = rowplay_platform::logging::folder() else {
         return (String::new(), String::new());
     };
     let path = folder.to_string_lossy().into_owned();

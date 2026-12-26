@@ -20,7 +20,6 @@ use rowplay_core::replay::quality::RenderQuality;
 use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_core::replay::row_equipment::crossover_boat_roll;
 use rowplay_core::replay::stroke_model::{StrokePose, catch_transitions, reduced_motion};
-use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase_on, mirror_view};
@@ -199,7 +198,7 @@ impl Default for ReplayBackend {
             ),
         };
         if load_state == "error" {
-            logger("replay").error("replay assets failed validation:", &[&error_text]);
+            tracing::error!("replay assets failed validation: {error_text}");
         }
 
         let athlete = assets::embedded_athlete();
@@ -264,7 +263,7 @@ impl Default for ReplayBackend {
             match BodySolver::new(athlete, assets::embedded_grip_surfaces().clone()) {
                 Ok(solver) => (Some(solver), load_state, error_text),
                 Err(error) if load_state != "error" => {
-                    logger("replay").error("replay athlete cannot be posed:", &[&error]);
+                    tracing::error!("replay athlete cannot be posed: {error}");
                     (None, "error".to_owned(), error.to_string())
                 }
                 Err(_) => (None, load_state, error_text),
@@ -1245,7 +1244,7 @@ impl ReplayBackend {
             ) {
                 Ok(table) => table,
                 Err(error) => {
-                    logger("replay").error("replay grip cannot be solved:", &[&error]);
+                    tracing::error!("replay grip cannot be solved: {error}");
                     continue;
                 }
             };

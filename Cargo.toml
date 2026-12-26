@@ -50,6 +50,10 @@ argmin = { version = "0.11.0", default-features = false }
 argmin-math = { version = "0.5.1", default-features = false, features = ["primitives"] }
 # The command lines of the development tools (ADR 0007's dependency rule).
 clap = { version = "4.6.6", features = ["derive"] }
+# The log (ADR 0007).
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["chrono", "fmt", "registry", "std"] }
+rolling-file = "0.2.0"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
 # The rival trace readers of rowplay-core (no I/O, the dependency rule of
