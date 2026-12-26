@@ -4,6 +4,8 @@
 fn main() {
     cxx_qt_build::CxxQtBuilder::new()
         .file("src/locale.rs")
+        .file("src/settings.rs")
+        .file("src/standard_paths.rs")
         .build();
     println!("cargo::rerun-if-changed=src");
 }

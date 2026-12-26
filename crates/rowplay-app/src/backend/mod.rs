@@ -34,9 +34,7 @@ use rowplay_core::models::WorkoutDetail;
 use rowplay_core::privacy::redact;
 use rowplay_platform::account::AccountWriters;
 use rowplay_platform::logging::logger;
-use rowplay_platform::preferences::{
-    FilePreferencesStore, InMemoryPreferencesStore, Preferences, PreferencesStore,
-};
+use rowplay_platform::preferences::{Preferences, PreferencesStore, SettingsPreferencesStore};
 use rowplay_platform::token_store::{
     FallbackTokenStore, InMemoryTokenStore, KeyringTokenStore, SecretToken, TokenStore,
     TokenStoreError,
@@ -115,16 +113,7 @@ impl AppState {
     )]
     fn open() -> AppState {
         let log = logger("app-state");
-        let prefs_store: Arc<dyn PreferencesStore> = match FilePreferencesStore::open_default() {
-            Ok(store) => Arc::new(store),
-            Err(error) => {
-                log.warn(
-                    "preferences unavailable; using an in-memory store:",
-                    &[&error],
-                );
-                Arc::new(InMemoryPreferencesStore::default())
-            }
-        };
+        let prefs_store: Arc<dyn PreferencesStore> = Arc::new(SettingsPreferencesStore);
         let prefs = prefs_store.load().unwrap_or_else(|error| {
             log.warn("preferences unreadable; using defaults:", &[&error]);
             Preferences::default()
@@ -312,7 +301,9 @@ impl AppState {
     fn in_memory() -> AppState {
         use rowplay_platform::workout_cache::InMemoryWorkoutCache;
         AppState {
-            prefs_store: Arc::new(InMemoryPreferencesStore::default()),
+            prefs_store: Arc::new(
+                rowplay_platform::preferences::InMemoryPreferencesStore::default(),
+            ),
             token_store: Arc::new(InMemoryTokenStore::default()),
             cache: Arc::new(InMemoryWorkoutCache::default()),
             cache_error: None,
