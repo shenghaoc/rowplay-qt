@@ -582,19 +582,15 @@ const KEYBOARD_CONTRACT: [&str; 19] = [
 ];
 
 /// The access-key contract (ADR 0019, `gateAccessKeys*` in `GateHarness.qml`). Each
-/// access key triggers its control, and a dialog shows its underlines only
-/// while Alt is down. The walk does not press Log out, because that clears
-/// the stored token. macOS has no access keys.
-const ACCESS_KEY_CONTRACT: [&str; 20] = [
+/// access key triggers its control. The walk does not press Log out, because
+/// that clears the stored token. macOS has no access keys.
+const ACCESS_KEY_CONTRACT: [&str; 14] = [
     "the application menu access key nav.dashboard triggers it",
     "the application menu access key workoutList.search triggers it",
     "the application menu access key pwa.reload triggers it",
     "the application menu access key settings.title triggers it",
     "the application menu access key nav.about triggers it",
     "the application menu access keys leave keyboard focus where they found it",
-    "the About dialog's access keys rest hidden",
-    "Alt shows the About dialog's access keys",
-    "releasing Alt hides the About dialog's access keys again",
     "the About dialog access key common.dismiss triggers it",
     "the sort menu access key workoutList.sortDate triggers it",
     "the sort menu access key workoutList.sortDistance triggers it",
@@ -602,9 +598,6 @@ const ACCESS_KEY_CONTRACT: [&str; 20] = [
     "the sort menu access key workoutList.sortPace triggers it",
     "the sort menu access key workoutList.sortPower triggers it",
     "the sort menu access keys leave the sort order and focus as they found them",
-    "the logout dialog's access keys rest hidden",
-    "Alt shows the logout dialog's access keys",
-    "releasing Alt hides the logout dialog's access keys again",
     "the logout dialog access key workoutList.compareCancel triggers it",
 ];
 
@@ -654,12 +647,12 @@ fn assert_keyboard_contract(log: &str) {
         return;
     }
     for name in KEYBOARD_CONTRACT {
-        // On macOS the application menu owns the Preferences chord.
+        // Qt has a Preferences chord on macOS, where the application menu
+        // owns it, and on KDE.
         if name == "the Preferences chord opens the settings"
-            && cfg!(target_os = "macos")
-            && lines.iter().any(|line| {
-                line.ends_with("gate keys: the Preferences chord belongs to the application menu on this platform")
-            })
+            && lines
+                .iter()
+                .any(|line| line.contains("gate keys: no Preferences chord"))
         {
             continue;
         }

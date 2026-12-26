@@ -66,26 +66,12 @@ It does not make the underline conditional on Alt.
 3. **The style does the other work.** Only stock controls get an
    access text. No component draws its own underline or binds its own
    Alt+letter.
-4. **A dialog button shows the underline only while Alt is down.** Each
-   dialog has an `AccessKeyCues` object. This is the behaviour of Windows
-   and KDE.
-   - `AccessKeyCues` binds `mnemonicVisible` of the label of each footer
-     button to the state of Alt. It finds the label by that property. If a
-     style has no such label, nothing occurs.
-   - It reads Alt with `Keys` on the popup item of the dialog. An
-     unhandled `ShortcutOverride` stays not accepted there, thus the
-     Alt+letter shortcut continues to operate.
-   - It sets the Alt state to off when the dialog opens or closes, and
-     when the application becomes inactive (Alt+Tab).
-   - This is the only change to a control of the style (ADR 0015). The
-     application replaces nothing.
-5. **Two cases keep the underline that always shows.**
-   - **Menus.** An open menu accepts its letters without Alt, and Alt
-     closes it. Thus the letter is the key that the user presses there.
-   - **zh and ja.** With the underline off, the label removes the full
-     `(R)`. The width of the button then changes each time the user
-     presses Alt. Windows always shows that bracket.
-6. **A letter is unique in its context.** An access key operates in a
+4. **The underline is the underline of the style.** Fusion and
+   FluentWinUI3 always show it, in menus and in dialogs. Windows and KDE
+   show it only while Alt is down. The application does not copy that
+   behaviour: it must then read the Alt key and set `mnemonicVisible`, an
+   internal property of Qt.
+5. **A letter is unique in its context.** An access key operates in a
    window, a dialog or an open menu. These contexts have access keys:
 
    | Context | Keys |
@@ -97,17 +83,17 @@ It does not make the underline conditional on Alt.
 
    The Open log folder button of the About dialog is content and has no
    access key.
-7. **No shortcut uses Alt+letter.**
+6. **No shortcut uses Alt+letter.**
    - Back is Alt+Left (`StandardKey.Back`), which is not a letter.
    - The replay keys have no Alt: Space, Left and Right with or without
      Shift, `[`, `]`, Home and `0`.
-   - The other shortcuts of the window are Ctrl+1, F9 and Escape.
+   - The other shortcuts of the window are F9 and Escape.
    - The `StandardKey` values in use (Find, Refresh, Preferences, Quit,
      Close) have no Alt+letter binding on Windows or KDE.
-8. **A test examines that a letter is unique.** The test
+7. **A test examines that a letter is unique.** The test
    `crates/rowplay-viewmodel/tests/access_keys.rs` checks that no two access
-   keys in one menu or dialog of rule 6 have the same letter, in each of the
-   six catalogues. The reviewer applies the other parts of rules 1 and 7,
+   keys in one menu or dialog of rule 5 have the same letter, in each of the
+   six catalogues. The reviewer applies the other parts of rules 1 and 6,
    because maintainers edit the catalogues by hand (ADR 0020). These are
    defects:
    - a letter that is not in its string
@@ -128,9 +114,7 @@ It does not make the underline conditional on Alt.
 - The gate walk examines the keys in a real window
   (`ACCESS_KEY_CONTRACT` in `crates/rowplay-app/tests/qml_runtime_gate.rs`).
   - Each menu letter must operate its item.
-  - The underline of each dialog must show with Alt down only. A zh or
-    ja text keeps its `(X)` underlined (`AccessKeyCues.qml`). The
-    contract runs in each language.
+  - The contract runs in each language.
   - Each dialog letter must operate its button. The walk presses Cancel
     in the logout dialog and never Log out, which deletes the cached
     workouts, the replay data and the stored token.

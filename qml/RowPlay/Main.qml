@@ -297,8 +297,7 @@ ApplicationWindow {
                         CommandButton {
                             glyph: "sliders"
                             text: qsTrId("settings.title")
-                            shortcutText: Tr.keys(preferencesShortcut.nativeText.length > 0
-                                                  ? preferencesShortcut : preferencesFallback)
+                            shortcutText: Tr.keys(preferencesShortcut)
                             checkable: true
                             checked: root.screenIndex === 2
                             onClicked: root.toggleSettings()
@@ -559,19 +558,17 @@ ApplicationWindow {
         width: Math.min(root.width - 2 * Theme.spacingXxxLarge, Theme.px(400))
         title: root.title
         modal: true
-        // "Dismiss", with an access key on Windows and Linux (ADR 0019).
-        standardButtons: Dialog.Ok
+        footer: DialogButtonBox {
+            Button {
+                id: dismissButton
+                text: Tr.m("common.dismiss")
+                Accessible.name: qsTrId("common.dismiss")
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+        }
         /// True when no file manager opened the log folder.
         property bool logFolderFailed: false
-        onAboutToShow: {
-            standardButton(Dialog.Ok).text = Tr.m("common.dismiss")
-            logFolderFailed = false
-        }
-
-        AccessKeyCues {
-            id: aboutCues
-            dialog: aboutDialog
-        }
+        onAboutToShow: logFolderFailed = false
 
         ColumnLayout {
             width: parent.width
@@ -784,22 +781,11 @@ ApplicationWindow {
     // replaces the platform's Quit or Close.
 
     Shortcut {
-        id: dashboardShortcut
-        sequences: ["Ctrl+1", "Meta+1"]
-        onActivated: root.showDashboard()
-    }
-    Shortcut {
         id: preferencesShortcut
+        // Qt has this key on macOS and KDE only.
         sequences: [StandardKey.Preferences]
         // On macOS, the application menu's Preferences item owns ⌘,.
         enabled: !root.isMac
-        onActivated: root.showSettings()
-    }
-    // Qt maps Preferences on macOS and KDE only. The other desktops get Ctrl+,.
-    Shortcut {
-        id: preferencesFallback
-        sequence: "Ctrl+,"
-        enabled: !root.isMac && preferencesShortcut.nativeText.length === 0
         onActivated: root.showSettings()
     }
     Shortcut {
@@ -888,10 +874,9 @@ ApplicationWindow {
                     sidebarDrawer: sidebarDrawer,
                     drawerHost: drawerHost,
                     aboutDialog: aboutDialog,
-                    aboutCues: aboutCues,
+                    dismissButton: dismissButton,
                     logFolderButton: logFolderButton,
                     preferencesShortcut: preferencesShortcut,
-                    preferencesFallback: preferencesFallback,
                     quitShortcut: quitShortcut,
                     refreshShortcut: refreshShortcut,
                     backShortcut: backShortcut,
