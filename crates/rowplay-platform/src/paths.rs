@@ -84,7 +84,7 @@ pub(crate) fn create_private_dir(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Sets mode `0600` on `path` on Unix.
+/// Sets `mode` on `path` on Unix.
 #[cfg_attr(
     not(unix),
     expect(
@@ -92,15 +92,15 @@ pub(crate) fn create_private_dir(path: &Path) -> io::Result<()> {
         reason = "only the Unix build sets a mode, which can fail"
     )
 )]
-pub(crate) fn restrict_permissions(path: &Path) -> io::Result<()> {
+pub(crate) fn restrict_permissions(path: &Path, mode: u32) -> io::Result<()> {
     cfg_select! {
         unix => {
             use std::os::unix::fs::PermissionsExt;
 
-            fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+            fs::set_permissions(path, fs::Permissions::from_mode(mode))
         }
         _ => {
-            let _ = path;
+            let _ = (path, mode);
             Ok(())
         }
     }
@@ -128,7 +128,7 @@ pub(crate) fn ensure_private_file(path: &Path) -> io::Result<()> {
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
         Err(error) => return Err(error),
     }
-    restrict_permissions(path)
+    restrict_permissions(path, 0o600)
 }
 
 #[cfg(test)]

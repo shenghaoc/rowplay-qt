@@ -18,10 +18,8 @@ use rowplay_core::concept2::{
     map_workout,
 };
 use rowplay_core::models::{Sport, Stroke, WorkoutDetail};
-use rowplay_core::privacy::PrivacySafeLogger;
 
 use super::{Concept2Client, Concept2Error, ResultsPage};
-use crate::logging::logger;
 use crate::token_store::SecretToken;
 
 /// The production base URL.
@@ -292,7 +290,6 @@ pub struct Concept2HttpClient {
     token: SecretToken,
     options: HttpOptions,
     agent: ureq::Agent,
-    logger: PrivacySafeLogger<'static>,
 }
 
 impl fmt::Debug for Concept2HttpClient {
@@ -343,7 +340,6 @@ impl Concept2HttpClient {
             token,
             options,
             agent: config.into(),
-            logger: logger("concept2-client"),
         })
     }
 
@@ -449,10 +445,7 @@ impl Concept2Client for Concept2HttpClient {
             } else {
                 // Do not log the result id. It names a logbook entry of the
                 // athlete.
-                self.logger.warn(
-                    "Concept2 stroke fetch failed; falling back to synthesised strokes",
-                    &[],
-                );
+                tracing::warn!("Concept2 stroke fetch failed; falling back to synthesised strokes");
                 None
             }
         } else {

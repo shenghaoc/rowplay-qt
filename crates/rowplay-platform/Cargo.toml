@@ -22,6 +22,9 @@ ureq.workspace = true
 keyring.workspace = true
 rusqlite.workspace = true
 url.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rolling-file.workspace = true
 
 [build-dependencies]
 qtbridge-build-utils.workspace = true
