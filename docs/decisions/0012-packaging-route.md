@@ -92,9 +92,10 @@ each package.
 - The bundle id, desktop id and AppStream id are
   `io.github.shenghaoc.rowplay`, a domain that the author controls. The
   display name is `rowplay` and the executable is `rowplay-qt`.
-- The `directories` names in `rowplay_platform::paths` stay `com`,
-  `rowplay`, `rowplay-qt`. A change moves the data directories of the users,
-  and that is a different decision.
+- The application name of Qt is `rowplay-qt`, and the organization domain is
+  the domain of the ids, `shenghaoc.github.io`. `QStandardPaths` and
+  `QSettings` make the names of the directories and of the settings store
+  from them (ADR 0007).
 - The icon sources in `assets/icon/` come from rowplay (MIT). The `.icns`
   and `.ico` files derive from them. `asset_hashes.rs` gives the SHA-256 of
   the four files. The build downloads nothing.
