@@ -3,7 +3,7 @@
 This directory contains pipeline scripts. The application links none of
 them. The `justfile` in the root gives the commands: `just` lists them. The
 other development tasks are in `crates/xtask`. Run them as
-`cargo xtask <task>`: `assets`, `hero-fit` and `qmltypes`.
+`cargo xtask <task>`: `assets` and `hero-fit`.
 `cargo xtask --help` gives the list, and the module docs of each task give
 the details.
 

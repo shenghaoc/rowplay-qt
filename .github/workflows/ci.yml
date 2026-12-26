@@ -127,10 +127,10 @@ jobs:
   # Three worker jobs do the app checks in parallel with the
   # workspace job.
   # One aggregate job has the required check name. Each test of rowplay-app
-  # runs at the debug profile in the walk job (the unit tests, qmllint,
-  # qml_runtime_gate, asset_hashes and viewport_assert_selftest) or in the
-  # release job (smoke_screenshot and the release quick walk). Add a
-  # new test binary to one of those two lists. The captures job runs
+  # runs at the debug profile in the walk job (the unit tests, qmltypes,
+  # qmllint, qml_runtime_gate, asset_hashes and viewport_assert_selftest) or
+  # in the release job (smoke_screenshot and the release quick walk).
+  # Add a new test binary to one of those two lists. The captures job runs
   # qml_runtime_gate with the captures profile. That job and the walk job
   # divide the full walk (backend::gate).
   app-walk:
@@ -163,11 +163,13 @@ jobs:
       - name: Build app
         run: cargo build -p rowplay-app
       # qmllint over qml/ (docs/design-system.md, "qmllint"). A warning
-      # fails the step; the compiler report goes to the job summary.
+      # fails the step; the compiler report goes to the job summary. The
+      # qmltypes test makes sure that qmllint reads the members that the app
+      # registers.
       - name: qmllint
         env:
           LANG: C.UTF-8
-        run: cargo nextest run --profile ci -p rowplay-app --test qmllint --no-capture
+        run: cargo nextest run --profile ci -p rowplay-app --test qmltypes --test qmllint --no-capture
       - name: Headless runtime-error gate, full walk, and unit tests (Xvfb + Mesa)
         env:
           ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts

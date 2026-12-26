@@ -8,7 +8,6 @@
 
 mod assets;
 mod hero_fit;
-mod qmltypes;
 mod util;
 
 use std::process::ExitCode;
@@ -35,9 +34,6 @@ enum Task {
     /// the RowErg and print the hero-fit table (docs/hero-fit.md) from the
     /// committed GLB files.
     HeroFit,
-    /// Write qml/RowPlay/backend.qmltypes, the members of the Rust QML
-    /// singletons, for qmllint.
-    Qmltypes(qmltypes::Args),
 }
 
 impl Task {
@@ -46,7 +42,6 @@ impl Task {
         match self {
             Self::Assets(_) => "assets",
             Self::HeroFit => "hero-fit",
-            Self::Qmltypes(_) => "qmltypes",
         }
     }
 }
@@ -57,7 +52,6 @@ fn main() -> ExitCode {
     let result = match cli.task {
         Task::Assets(args) => assets::run(&args),
         Task::HeroFit => hero_fit::run(),
-        Task::Qmltypes(args) => qmltypes::run(&args),
     };
     match result {
         Ok(code) => code,

@@ -24,7 +24,7 @@ just test-keyring                 # opt-in OS keychain round trip
 just fmt --check
 just clippy
 just qmllint                      # qmllint over qml/
-cargo xtask qmltypes              # after a change to a Rust QML singleton
+just qmltypes                     # after a change to a Rust QML singleton
 just run                          # the app (demo data by default)
 just gate                         # QML runtime-error gate (any QPA)
 just quick                        # QML component tests ("QML component tests")
@@ -129,8 +129,8 @@ against the real `RowPlay` module and the Rust singletons. Use them to test
 one screen or one control in seconds. The gate walk tests the full
 application.
 
-- `crates/rowplay-quicktest` calls Qt's `quick_test_main` from Rust. Its
-  one C++ function is in `src/quick_test.h` (ADR 0001).
+- `crates/rowplay-quicktest` calls Qt's `quick_test_main` from Rust, with
+  the C++ of `src/quick_test.h` (ADR 0001).
 - `crates/rowplay-app/tests/quick.rs` is a test target without the libtest
   harness (`harness = false`). Its `main` is `rowplay_quicktest::main`,
   which makes one test for each file, with the name of the file, and
@@ -141,7 +141,7 @@ application.
   and `cargo nextest run` both work.
 - Before Qt Quick Test starts, `rowplay_app::set_up_quick_test` opens the
   services of `AppState` in memory, thus no test reads or writes the real
-  profile, and registers the singletons with `QmlElement::register()`.
+  profile, and registers the singletons (`rowplay_app::register_singletons`).
   The unit tests of `rowplay-app` also keep the services in memory.
 - `set_up_quick_test` is there only with the `quick-test` feature.
   `rowplay-app`'s dev-dependency on itself turns the feature on for test
@@ -158,9 +158,8 @@ native rendering and the shortcut contract. The walk passes over the step
 numbers in `gate::NO_STEP`, which have no step in `GateHarness.qml`; a step
 removed from the walk adds its numbers there.
 
-To add a test, add `tests/quick/tst_<name>.qml`. Register in
-`set_up_quick_test` each singleton that the tested QML uses. Do not end a
-test function's name with `_data`: Qt Quick Test treats a function named
+To add a test, add `tests/quick/tst_<name>.qml`. Do not end a test
+function's name with `_data`: Qt Quick Test treats a function named
 `*_data` as data for another test and does not run it.
 
 `tests/sqlite_sync.rs` runs `tests/sqlite/tst_*.qml` the same way, but the
@@ -558,7 +557,7 @@ A reviewer must also reject:
 
 - A weaker
   [privacy invariant](docs/architecture.md#privacy-and-security-invariants).
-- New C++, other than the test-only function of ADR 0001.
+- New C++, other than the test-only C++ of ADR 0001.
 - An asset that the application downloads at run time.
 
 ## Pull requests

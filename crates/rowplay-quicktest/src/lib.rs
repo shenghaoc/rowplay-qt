@@ -25,7 +25,21 @@ mod ffi {
 
         /// Calls `quick_test_main` with `args` as its command line.
         fn quick_test_main(args: &[String], name: &str) -> i32;
+
+        include!("rowplay-quicktest/src/qmltypes.h");
+
+        /// Returns the `Module` of a `.qmltypes` file with each registered
+        /// singleton of the QML module `uri`.
+        fn qmltypes(uri: &str) -> String;
     }
+}
+
+/// Returns the `Module { … }` of a `.qmltypes` file: the members of each
+/// singleton that this process registered in the QML module `uri`, from
+/// its `QMetaObject`. It makes no instance of a singleton.
+#[must_use]
+pub fn qmltypes(uri: &str) -> String {
+    ffi::qmltypes(uri)
 }
 
 /// The variable that gives the new process the file it runs.
