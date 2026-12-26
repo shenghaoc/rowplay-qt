@@ -1,36 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Platform directories for on-disk state, from the `directories` crate.
+//! Platform directories for on-disk state, from `QStandardPaths`.
 //!
 //! The directories hold no secret. The Concept2 token is in the OS keychain
 //! ([`crate::token_store`]). On Unix, the directories have mode `0700` and the
 //! files have mode `0600`, because the cache holds the logbook of the athlete.
+//! Qt owns the settings file ([`crate::preferences`]).
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-const QUALIFIER: &str = "com";
-const ORGANISATION: &str = "rowplay";
-const APPLICATION: &str = "rowplay-qt";
+use rowplay_qtcore::standard_paths;
 
 const WORKOUT_CACHE_FILE: &str = "workouts.sqlite";
-const PREFERENCES_FILE: &str = "preferences.json";
 
-/// Returns the platform directories, or `None` if the platform supplies none
-/// (for example no `HOME`).
-#[must_use]
-pub(crate) fn project_dirs() -> Option<directories::ProjectDirs> {
-    directories::ProjectDirs::from(QUALIFIER, ORGANISATION, APPLICATION)
-}
-
-const LOG_DIR_NAME: &str = APPLICATION;
-
-/// The environment variable that overrides [`data_dir`], [`config_dir`] and
-/// [`log_dir`]. Automated runs set it, so that they do not change the real
-/// cache of the developer.
+/// The environment variable that puts all state below one directory: the
+/// data, the log and the preferences. Automated runs set it, so that they do
+/// not change the real cache of the developer.
 pub(crate) const DATA_DIR_ENV: &str = "ROWPLAY_DATA_DIR";
 
-fn override_dir() -> Option<PathBuf> {
+/// Returns the directory of [`DATA_DIR_ENV`], if it is set.
+pub(crate) fn override_dir() -> Option<PathBuf> {
     std::env::var_os(DATA_DIR_ENV)
         .map(PathBuf::from)
         .filter(|path| !path.as_os_str().is_empty())
@@ -38,71 +28,44 @@ fn override_dir() -> Option<PathBuf> {
 
 /// Returns the data directory. Creates it if it is absent.
 pub fn data_dir() -> io::Result<PathBuf> {
-    let dir = match override_dir() {
-        Some(base) => base.join("data"),
-        None => project_dirs()
-            .ok_or_else(no_project_dirs)?
-            .data_dir()
-            .to_path_buf(),
-    };
-    create_private_dir(&dir)?;
-    Ok(dir)
-}
-
-/// Returns the configuration directory. Creates it if it is absent.
-pub(crate) fn config_dir() -> io::Result<PathBuf> {
-    let dir = match override_dir() {
-        Some(base) => base.join("config"),
-        None => project_dirs()
-            .ok_or_else(no_project_dirs)?
-            .config_dir()
-            .to_path_buf(),
-    };
-    create_private_dir(&dir)?;
-    Ok(dir)
+    created(
+        override_dir().map_or_else(standard_paths::app_local_data, |base| {
+            Some(base.join("data"))
+        }),
+    )
 }
 
 /// Returns the log directory. Creates it if it is absent.
 ///
-/// - macOS: `~/Library/Logs/rowplay-qt`
-/// - Windows: `%LOCALAPPDATA%\rowplay-qt\logs`
-/// - other systems: `$XDG_STATE_HOME/rowplay-qt`
+/// - macOS: `~/Library/Logs/rowplay-qt`, which Console.app shows. Qt has no
+///   location for logs.
+/// - Windows and other systems: the state directory of Qt
 /// - with the override: `<ROWPLAY_DATA_DIR>/logs`
 pub fn log_dir() -> io::Result<PathBuf> {
-    let dir = match override_dir() {
-        Some(base) => base.join("logs"),
-        None => platform_log_dir()?,
-    };
+    created(override_dir().map_or_else(platform_log_dir, |base| Some(base.join("logs"))))
+}
+
+fn platform_log_dir() -> Option<PathBuf> {
+    if cfg!(target_os = "macos") {
+        standard_paths::home().map(|home| home.join("Library/Logs/rowplay-qt"))
+    } else {
+        standard_paths::state()
+    }
+}
+
+fn created(dir: Option<PathBuf>) -> io::Result<PathBuf> {
+    let dir = dir.ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            "the platform provides no application data directory",
+        )
+    })?;
     create_private_dir(&dir)?;
     Ok(dir)
 }
 
-fn platform_log_dir() -> io::Result<PathBuf> {
-    let base = directories::BaseDirs::new().ok_or_else(no_project_dirs)?;
-    cfg_select! {
-        // macOS: `~/Library/Logs`, which Console.app shows.
-        target_os = "macos" => {
-            Ok(base.home_dir().join("Library").join("Logs").join(LOG_DIR_NAME))
-        }
-        // Windows: local application data, which does not roam.
-        windows => {
-            Ok(base.data_local_dir().join(LOG_DIR_NAME).join("logs"))
-        }
-        // Other systems: the XDG state directory, which can be absent.
-        _ => {
-            base.state_dir()
-                .map(|dir| dir.join(LOG_DIR_NAME))
-                .ok_or_else(no_project_dirs)
-        }
-    }
-}
-
 pub(crate) fn default_workout_cache_path() -> io::Result<PathBuf> {
     Ok(data_dir()?.join(WORKOUT_CACHE_FILE))
-}
-
-pub(crate) fn default_preferences_path() -> io::Result<PathBuf> {
-    Ok(config_dir()?.join(PREFERENCES_FILE))
 }
 
 /// Creates `path` and its absent parents, with mode `0700` on Unix.
@@ -168,65 +131,37 @@ pub(crate) fn ensure_private_file(path: &Path) -> io::Result<()> {
     restrict_permissions(path)
 }
 
-fn no_project_dirs() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::NotFound,
-        "the platform provides no application data directory",
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// The names go into the paths. No other test of this crate sets them.
     #[test]
-    fn project_dirs_resolve_to_the_app_identifier() {
-        let dirs = project_dirs().expect("platform directories");
-        assert!(
-            dirs.data_dir()
-                .starts_with(dirs.config_dir().parent().unwrap_or(Path::new("/")))
-                || dirs.data_dir() != dirs.config_dir(),
-            "data and config directories should be distinct"
-        );
-        let text = dirs.data_dir().to_string_lossy().to_lowercase();
-        assert!(text.contains("rowplay"), "{text}");
-    }
-
-    #[test]
-    fn default_paths_sit_in_the_project_directories() {
-        let cache = default_workout_cache_path().expect("cache path");
-        assert_eq!(cache.file_name().unwrap(), WORKOUT_CACHE_FILE);
-        assert_eq!(cache.parent().unwrap(), data_dir().unwrap());
-
-        let preferences = default_preferences_path().expect("preferences path");
-        assert_eq!(preferences.file_name().unwrap(), PREFERENCES_FILE);
-        assert_eq!(preferences.parent().unwrap(), config_dir().unwrap());
-    }
-
-    #[test]
-    fn the_log_directory_follows_the_platform_convention() {
-        let base = directories::BaseDirs::new().expect("base directories");
-        let dir = platform_log_dir().expect("a log directory");
-        assert!(dir.ends_with(platform_log_suffix()), "{}", dir.display());
-        #[cfg(target_os = "macos")]
-        assert_eq!(dir, base.home_dir().join("Library/Logs/rowplay-qt"));
-        #[cfg(windows)]
-        assert_eq!(dir, base.data_local_dir().join("rowplay-qt").join("logs"));
-        #[cfg(not(any(target_os = "macos", windows)))]
-        assert_eq!(
-            dir,
-            base.state_dir()
-                .expect("XDG state directory")
-                .join("rowplay-qt")
-        );
-    }
-
-    fn platform_log_suffix() -> PathBuf {
-        if cfg!(windows) {
-            Path::new("rowplay-qt").join("logs")
+    fn the_directories_have_the_name_of_the_application() {
+        standard_paths::set_application("rowplay-qt", "shenghaoc.github.io");
+        let data = standard_paths::app_local_data().expect("a data directory");
+        let logs = platform_log_dir().expect("a log directory");
+        let home = standard_paths::home().expect("a home directory");
+        assert_eq!(home, std::env::home_dir().expect("a home directory"));
+        assert_ne!(data, logs);
+        let base = |name: &str, default: &str| {
+            std::env::var_os(name).map_or_else(|| home.join(default), PathBuf::from)
+        };
+        let expected = if cfg!(target_os = "macos") {
+            [
+                home.join("Library/Application Support/rowplay-qt"),
+                home.join("Library/Logs/rowplay-qt"),
+            ]
+        } else if cfg!(windows) {
+            let local = base("LOCALAPPDATA", "AppData/Local").join("rowplay-qt");
+            [local.clone(), local.join("State")]
         } else {
-            PathBuf::from("rowplay-qt")
-        }
+            [
+                base("XDG_DATA_HOME", ".local/share").join("rowplay-qt"),
+                base("XDG_STATE_HOME", ".local/state").join("rowplay-qt"),
+            ]
+        };
+        assert_eq!([data, logs], expected);
     }
 
     #[test]

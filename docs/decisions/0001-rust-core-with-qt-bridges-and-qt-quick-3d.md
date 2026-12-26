@@ -27,6 +27,9 @@ and rowplay-studio show that the domain logic fits a typed core.
   module has one header and a safe Rust interface:
   - `src/locale.h`: `QLocale`, for the numbers, the dates and the times of
     day that the user sees.
+  - `src/standard_paths.h`: `QStandardPaths`, for the directories.
+  - `src/settings.h`: `QSettings`, for the preferences.
+  - `src/text.h` converts the text of Rust and Qt for the others.
 - `rowplay-quicktest` is for the tests only: the application does not link
   it, because only the dev-dependencies of `rowplay-app` name the crate.
   Each of its two headers gives Rust one function:

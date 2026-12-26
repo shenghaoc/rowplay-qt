@@ -94,7 +94,7 @@ equivalent.
 | `crates/rowplay-platform/src/workout_cache/mod.rs`, `crates/rowplay-platform/src/workout_cache/sqlite.rs`, `crates/rowplay-platform/src/workout_cache/fallback.rs` | — | `Sync/WorkoutCache.swift`, `Storage/SQLiteWorkoutCache.swift` | `rusqlite`. `0700` and `0600` on Unix. |
 | `crates/rowplay-platform/src/preferences.rs` | `safeStorage.ts`, `i18n.ts`, `replayRenderer.ts` (`safeStorage`) | `Platform/AppPreferences.swift` | No token field. |
 | `crates/rowplay-platform/src/sync.rs` | `server/data.ts` | `Sync/WorkoutSync{Coordinator,Result,Error}.swift` | Synchronous. A flag cancels it. |
-| `crates/rowplay-platform/src/paths.rs` | — | `Concept2SyncController.defaultCachePath` | `directories` crate. |
+| `crates/rowplay-platform/src/paths.rs` | — | `Concept2SyncController.defaultCachePath` | `QStandardPaths`. |
 | `crates/rowplay-platform/src/logging.rs` | `server/logger.ts` | `PrivacySafeLogger` | |
 | `crates/rowplay-platform/src/account.rs` | `routes/settings/+page.svelte` (`deleteData`), `routes/api/account/delete/+server.ts`, `server/data.ts` (`clearUserCachedData`) | `Platform/Concept2SyncController.swift` (`disconnect`) | Read at `3e7443f`. |
 | `crates/rowplay-platform/src/live.rs` | `liveMode.ts`, `routes/api/live/*` | `Live/LiveSource.swift` | Page 1, 25 rows. |

@@ -11,6 +11,7 @@ authors.workspace = true
 
 [dependencies]
 rowplay-core.workspace = true
+rowplay-qtcore.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -18,15 +19,18 @@ chrono.workspace = true
 ureq.workspace = true
 keyring.workspace = true
 rusqlite.workspace = true
-directories.workspace = true
-tempfile.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 # The sport table of the round-trip test (`Sport::VARIANTS`).
 strum.workspace = true
+tempfile.workspace = true
 # The command line of examples/launch_check.rs.
 clap.workspace = true
+
+[build-dependencies]
+# build.rs finds the Qt libraries as qtbridge does.
+qtbridge-build-utils = "=0.4.1"
 
 # `cargo test` runs the test in the example.
 [[example]]

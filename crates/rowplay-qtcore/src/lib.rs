@@ -4,5 +4,8 @@
 //! to one class. The C++ is in the header of the module.
 
 mod locale;
+mod settings;
+pub mod standard_paths;
 
 pub use locale::QtLocale;
+pub use settings::{Settings, SettingsError};
