@@ -277,7 +277,6 @@ impl SyncBackend {
                         Ok(finished) => {
                             let state = AppState::get();
                             let prefs = state.prefs();
-                            let language = state.language();
                             self.last_finished = Some(chrono::Utc::now());
                             // An incremental run that added no workout shows "caught up".
                             let status = if !self.full_mode && finished.added == 0 {
@@ -293,7 +292,7 @@ impl SyncBackend {
                                 &rowplay_core::datetime::instant_iso_from_epoch_millis(
                                     self.last_finished.map_or(0, |at| at.timestamp_millis()),
                                 ),
-                                language,
+                                &state.locale(),
                                 prefs.home_timezone.as_deref(),
                             );
                             if finished.cancelled {
@@ -475,7 +474,7 @@ fn progress_text(progress: SyncProgress, elapsed_secs: f64) -> String {
     let remaining = per_item * (progress.total - progress.completed) as f64;
     format!(
         "{counts} · {}",
-        rowplay_core::formatting::fmt_time(remaining, false)
+        rowplay_core::formatting::fmt_time(remaining, false, &AppState::get().locale())
     )
 }
 

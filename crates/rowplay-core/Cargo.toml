@@ -8,11 +8,14 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
+# The rpath of Qt for the tests on macOS.
+build = "../rowplay-qtcore/rpath.rs"
 
 [dependencies]
 # Derives the variant tables and string ids of the enums (ADR 0007).
 strum.workspace = true
 rowplay-geometry.workspace = true
+rowplay-qtcore.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -23,6 +26,9 @@ csv.workspace = true
 quick-xml.workspace = true
 fitparser.workspace = true
 glam.workspace = true
+
+[build-dependencies]
+qtbridge-build-utils.workspace = true
 
 [dev-dependencies]
 base64.workspace = true

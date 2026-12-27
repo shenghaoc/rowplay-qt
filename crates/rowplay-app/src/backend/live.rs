@@ -358,9 +358,11 @@ impl LiveBackend {
     fn update_last_poll_text(&mut self, epoch_ms: i64) {
         let state = AppState::get();
         let prefs = state.prefs();
-        let language = state.language();
-        self.last_poll_text =
-            fmt_time_from_epoch_millis(epoch_ms as f64, language, prefs.home_timezone.as_deref());
+        self.last_poll_text = fmt_time_from_epoch_millis(
+            epoch_ms as f64,
+            &state.locale(),
+            prefs.home_timezone.as_deref(),
+        );
     }
 
     /// Starts the worker. `on_poll_ok` gets `reschedule`.

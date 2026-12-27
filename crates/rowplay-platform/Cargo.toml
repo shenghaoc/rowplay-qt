@@ -8,6 +8,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
+# The rpath of Qt for the tests on macOS.
+build = "../rowplay-qtcore/rpath.rs"
 
 [dependencies]
 rowplay-core.workspace = true
@@ -21,6 +23,9 @@ rusqlite.workspace = true
 directories.workspace = true
 tempfile.workspace = true
 url.workspace = true
+
+[build-dependencies]
+qtbridge-build-utils.workspace = true
 
 [dev-dependencies]
 # The sport table of the round-trip test (`Sport::VARIANTS`).

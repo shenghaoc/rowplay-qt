@@ -8,11 +8,14 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
+# The rpath of Qt for the tests on macOS.
+build = "../rowplay-qtcore/rpath.rs"
 
 [dependencies]
 # Derives the variant tables and string ids of the enums (ADR 0007).
 strum.workspace = true
 rowplay-geometry.workspace = true
+rowplay-qtcore.workspace = true
 rowplay-core.workspace = true
 serde_json.workspace = true
 glam.workspace = true
@@ -20,6 +23,9 @@ thiserror.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 noise.workspace = true
+
+[build-dependencies]
+qtbridge-build-utils.workspace = true
 
 [dev-dependencies]
 # The hero-fit test reads the boat and the athlete. `utils` gives the

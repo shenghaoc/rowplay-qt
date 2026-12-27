@@ -2023,6 +2023,7 @@ dependencies = [
  "rowplay-fixtures",
  "rowplay-geometry",
  "rowplay-platform",
+ "rowplay-qtcore",
  "rowplay-quicktest",
  "rowplay-viewmodel",
  "serde",
@@ -2060,10 +2061,12 @@ dependencies = [
  "fitparser",
  "glam",
  "proptest",
+ "qtbridge-build-utils",
  "quick-xml",
  "regex",
  "rowplay-fixtures",
  "rowplay-geometry",
+ "rowplay-qtcore",
  "serde",
  "serde_json",
  "strum",
@@ -2107,6 +2110,7 @@ dependencies = [
  "clap",
  "directories",
  "keyring",
+ "qtbridge-build-utils",
  "rowplay-core",
  "rusqlite",
  "serde",
@@ -2116,6 +2120,15 @@ dependencies = [
  "thiserror 2.0.24",
  "ureq",
  "url",
+]
+
+[[package]]
+name = "rowplay-qtcore"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "cxx",
+ "cxx-qt-build",
 ]
 
 [[package]]
@@ -2137,9 +2150,11 @@ dependencies = [
  "glam",
  "gltf",
  "noise",
+ "qtbridge-build-utils",
  "quick-xml",
  "rowplay-core",
  "rowplay-geometry",
+ "rowplay-qtcore",
  "serde_json",
  "strum",
  "thiserror 2.0.24",

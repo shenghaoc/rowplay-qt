@@ -19,6 +19,7 @@ below it in this table.
 | `rowplay-viewmodel` | The logic of the user interface: filters, sort orders, chart series, display text and the state of the replay scene. |
 | `rowplay-platform` | Services behind traits, each with a mock: `TokenStore`, `WorkoutCache`, `Concept2Client`, `PreferencesStore`, the library load and the log sinks. |
 | `rowplay-core` | The domain: models, formats, analytics, the replay engine and the demo library. Its only input and output is the parse of byte slices. |
+| `rowplay-qtcore` | The `QtCore` classes that the Rust bindings of Qt do not have (ADR 0001). |
 | `rowplay-geometry` | The 3D replay in numbers: the motion and the pose of the athlete, the equipment, the courses and the contracts of the assets. |
 | `rowplay-fixtures` | The loader for the fixtures in `tests/fixtures/`. For development only. |
 

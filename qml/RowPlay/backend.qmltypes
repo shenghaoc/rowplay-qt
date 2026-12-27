@@ -186,7 +186,7 @@ Module {
         Property { name: "sceneNames"; type: "QStringList"; read: "sceneNames"; isConstant: true; index: 8; isReadonly: true; isFinal: true }
         Property { name: "frameLayout"; type: "QVariant"; read: "frameLayout"; isConstant: true; index: 9; isReadonly: true; isFinal: true }
         Property { name: "equipmentLayout"; type: "QVariant"; read: "equipmentLayout"; isConstant: true; index: 10; isReadonly: true; isFinal: true }
-        Property { name: "speedLabels"; type: "QStringList"; read: "speedLabels"; isConstant: true; index: 11; isReadonly: true; isFinal: true }
+        Property { name: "speedLabels"; type: "QStringList"; read: "speedLabels"; notify: "playbackChanged"; index: 11; isReadonly: true; isFinal: true }
         Property { name: "loadState"; type: "QString"; read: "loadState"; notify: "replayChanged"; index: 12; isReadonly: true; isFinal: true }
         Property { name: "errorText"; type: "QString"; read: "errorText"; notify: "replayChanged"; index: 13; isReadonly: true; isFinal: true }
         Property { name: "tierSettings"; type: "QVariant"; read: "tierSettings"; notify: "replayChanged"; index: 14; isReadonly: true; isFinal: true }

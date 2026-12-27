@@ -18,6 +18,7 @@ use super::rests::{RestClock, Resting};
 use crate::models::Stroke;
 use glam::FloatExt as _;
 use rowplay_geometry::logged_line;
+use rowplay_qtcore::Locale;
 
 /// One interpolated frame of the workout state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -154,16 +155,12 @@ impl ReplaySpeed {
         }
     }
 
-    /// Returns the UI label. It is the same in each locale.
+    /// Returns the UI label, such as `0.5×`.
     #[must_use]
-    pub fn label(self) -> &'static str {
-        match self {
-            ReplaySpeed::Half => "0.5×",
-            ReplaySpeed::One => "1×",
-            ReplaySpeed::OneAndHalf => "1.5×",
-            ReplaySpeed::Two => "2×",
-            ReplaySpeed::Four => "4×",
-        }
+    pub fn label(self, locale: &Locale) -> String {
+        let factor = self.factor();
+        let decimals = u8::from(factor.fract() != 0.0);
+        format!("{}×", locale.number(factor, decimals))
     }
 
     fn from_factor(factor: f64) -> ReplaySpeed {
@@ -963,6 +960,8 @@ mod tests {
     fn replay_speed_presets_round_trip() {
         assert_eq!(ReplaySpeed::from_factor(2.0), ReplaySpeed::Two);
         assert_eq!(ReplaySpeed::from_factor(3.0), ReplaySpeed::One);
-        assert_eq!(ReplaySpeed::Four.label(), "4×");
+        let label = |speed: ReplaySpeed| speed.label(&Locale::c());
+        assert_eq!(label(ReplaySpeed::Four), "4×");
+        assert_eq!(label(ReplaySpeed::OneAndHalf), "1.5×");
     }
 }
