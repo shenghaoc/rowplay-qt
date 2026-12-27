@@ -101,7 +101,7 @@ hex = "0.4.3"
 image = { version = "0.25.10", default-features = false, features = ["pnm"] }
 # xtask qmltypes reads the QML singletons from the Rust sources. qtbridge
 # locks these versions already.
-syn = { version = "2.0.119", default-features = false, features = ["full", "parsing", "printing", "clone-impls"] }
+syn = { version = "3.0.10", default-features = false, features = ["full", "parsing", "printing", "clone-impls"] }
 quote = "1.0"
 # xtask only: the reader of the source archives of the CC0 materials.
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
