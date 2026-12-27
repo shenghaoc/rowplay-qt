@@ -70,9 +70,6 @@ These facts come from the Qt sources:
    - The live-mode spinner. The spinner of the macOS style is a WebP
      animation, and it draws nothing without the WebP plugin of Qt Image
      Formats. No Qt installation of the project has that plugin.
-
-   A dialog with access keys also sets `mnemonicVisible` on the label of
-   each standard button (ADR 0019). It replaces nothing.
 3. **The content is the identity.** The application draws the charts,
    the metric colours, the tiles, the personal-best cards, the splits
    table and the replay with its HUD.

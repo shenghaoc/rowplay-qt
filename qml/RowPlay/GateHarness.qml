@@ -311,8 +311,7 @@ Item {
         // qmllint disable missing-property
         const refresh = keys.chord(harness.ui.refreshShortcut.portableText)
         const back = keys.chord(harness.ui.backShortcut.portableText)
-        const sidebarChord = keys.chord(harness.ui.sidebarShortcut.portableText)
-        console.log("gate keys: chords: refresh", refresh.text, "| back", back.text, "| sidebar", sidebarChord.text)
+        console.log("gate keys: chords: refresh", refresh.text, "| back", back.text)
 
         let reloads = 0
         const counted = function() { ++reloads }
@@ -324,19 +323,17 @@ Item {
 
         keys.press(Qt.Key_Escape)
         harness.gateKey("Esc leaves the settings", harness.shell.screenIndex !== 2, "screen " + harness.shell.screenIndex)
-        // On macOS the application menu owns the Preferences chord and the
-        // shortcut is disabled, thus the walk opens the settings directly.
+        // On macOS the application menu owns the Preferences chord, and some
+        // platforms have none. The walk then opens the settings directly.
         const platformChord = harness.ui.preferencesShortcut.enabled && harness.ui.preferencesShortcut.portableText.length > 0
-        const menuOwned = !platformChord && !harness.ui.preferencesFallback.enabled
-        const chord = menuOwned ? null : keys.chord(platformChord ? harness.ui.preferencesShortcut.portableText
-                                                                  : harness.ui.preferencesFallback.portableText)
+        const chord = platformChord ? keys.chord(harness.ui.preferencesShortcut.portableText) : null
         if (chord) {
             console.log("gate keys: Preferences chord is", chord.text)
             keys.press(chord.key, chord.modifiers)
             harness.gateKey("the Preferences chord opens the settings", harness.shell.screenIndex === 2,
                          chord.text + " left screen " + harness.shell.screenIndex)
         } else {
-            console.log("gate keys: the Preferences chord belongs to the application menu on this platform")
+            console.log("gate keys: no Preferences chord (the application menu owns it, or the platform has none)")
             harness.shell.showSettings()
         }
         keys.press(back.key, back.modifiers)
@@ -349,20 +346,22 @@ Item {
                 harness.shell.showSettings()
         }
 
+        // The sidebar has no shortcut: its toolbar button takes the keyboard.
+        harness.ui.sidebarButton.forceActiveFocus(Qt.TabFocusReason)
         if (harness.shell.sidebarInDrawer) {
-            keys.press(sidebarChord.key, sidebarChord.modifiers)
-            harness.gateKey("the sidebar chord opens the sidebar drawer", harness.ui.sidebarDrawer.shown,
-                         sidebarChord.text + ": the drawer is closed")
+            keys.press(Qt.Key_Space)
+            harness.gateKey("the sidebar button opens the sidebar drawer", harness.ui.sidebarDrawer.shown,
+                         "the drawer is closed")
             keys.press(Qt.Key_Escape)
             harness.gateKey("Esc closes the sidebar drawer again", !harness.ui.sidebarDrawer.shown, "the drawer is still open")
         } else {
-            keys.press(sidebarChord.key, sidebarChord.modifiers)
-            harness.gateKey("the sidebar chord hides the sidebar", harness.shell.sidebarShown !== before.sidebar,
-                         sidebarChord.text + ": sidebarShown " + harness.shell.sidebarShown)
-            keys.press(sidebarChord.key, sidebarChord.modifiers)
+            keys.press(Qt.Key_Space)
+            harness.gateKey("the sidebar button hides the sidebar", harness.shell.sidebarShown !== before.sidebar,
+                         "sidebarShown " + harness.shell.sidebarShown)
+            keys.press(Qt.Key_Space)
             // qmllint enable missing-property
-            harness.gateKey("the sidebar chord shows the sidebar again", harness.shell.sidebarShown === before.sidebar,
-                         sidebarChord.text + ": sidebarShown " + harness.shell.sidebarShown)
+            harness.gateKey("the sidebar button shows the sidebar again", harness.shell.sidebarShown === before.sidebar,
+                         "sidebarShown " + harness.shell.sidebarShown)
         }
 
         harness.gateKey("the shell contract leaves keyboard focus where it found it",
@@ -543,35 +542,15 @@ Item {
                      + Library.sortAscending + " (was " + ascending + "), focus back " + focusBack)
     }
 
-    /// An open dialog: Alt shows the access keys of its buttons, and Alt plus
-    /// the letter of `button` (named `key`) clicks it.
-    function gateAccessKeysDialog(name, dialog, cues, key, button) {
+    /// An open dialog: Alt plus the letter of `button` (named `key`) clicks it.
+    function gateAccessKeysDialog(name, dialog, key, button) {
         if (!harness.gateAccessKeysCanRun(name)) {
             return
         }
-        const buttons = cues.buttons()
-        const labels = buttons.map(function(b) { return cues.label(b) })
-        const state = function() {
-            return labels.map(function(l) { return l ? String(l.mnemonicVisible) : "no label" }).join(",")
-        }
-        const atRest = function() {
-            return labels.every(function(l, i) {
-                return l !== null && l.mnemonicVisible === /\(&[^&]\)/.test(buttons[i].text)
-            })
-        }
-        harness.gateKey("the " + name + "'s access keys rest hidden", buttons.length > 0 && atRest(),
-                     buttons.length + " buttons, underlines " + state())
-        // qmllint disable missing-property
-        gateKeys.item.holdAlt()
-        harness.gateKey("Alt shows the " + name + "'s access keys",
-                     cues.altHeld && labels.every(function(l) { return l !== null && l.mnemonicVisible }),
-                     "Alt held " + cues.altHeld + ", underlines " + state())
-        gateKeys.item.releaseAlt()
-        harness.gateKey("releasing Alt hides the " + name + "'s access keys again", !cues.altHeld && atRest(),
-                     "Alt held " + cues.altHeld + ", underlines " + state())
         let clicked = 0
         const count = function() { ++clicked }
         button.clicked.connect(count)
+        // qmllint disable missing-property
         gateKeys.item.pressAlt(harness.gateAccessKey(button.text))
         // qmllint enable missing-property
         button.clicked.disconnect(count)
@@ -1542,8 +1521,8 @@ Item {
                 // `ROWPLAY_DATA_DIR`.
                 console.log("gate about: log folder", harness.ui.logFolderButton.visible,
                             Settings.logFolderUrl)
-                harness.gateAccessKeysDialog("About dialog", harness.ui.aboutDialog, harness.ui.aboutCues, "common.dismiss",
-                                          harness.ui.aboutDialog.standardButton(Dialog.Ok))
+                harness.gateAccessKeysDialog("About dialog", harness.ui.aboutDialog, "common.dismiss",
+                                          harness.ui.dismissButton)
                 harness.ui.aboutDialog.close()
                 harness.ui.sidebarColumn.showSortMenu(true)
                 break
@@ -1600,8 +1579,8 @@ Item {
                 // Press Cancel, not Log out, which deletes the cache and the
                 // stored token. That can be a developer's real token.
                 harness.gateAccessKeysDialog("logout dialog", harness.ui.settingsScreen.logoutDialog,
-                                          harness.ui.settingsScreen.logoutCues, "workoutList.compareCancel",
-                                          harness.ui.settingsScreen.logoutDialog.standardButton(Dialog.Cancel))
+                                          "workoutList.compareCancel",
+                                          harness.ui.settingsScreen.logoutCancelButton)
                 harness.ui.settingsScreen.showLogoutDialog(false)
                 harness.shell.screenIndex = 0
                 break

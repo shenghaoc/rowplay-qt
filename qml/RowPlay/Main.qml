@@ -31,7 +31,7 @@ ApplicationWindow {
     // The narrowest toolbar that shows all its controls. It is also the content
     // column's minimum, which stops a dragged sidebar.
     readonly property real toolbarMinimumWidth: 4 * Theme.spacingLarge
-                                                + drawerButton.implicitWidth
+                                                + sidebarButton.implicitWidth
                                                 + sportFilter.implicitWidth
                                                 + trailingButtons.implicitWidth
 
@@ -209,16 +209,15 @@ ApplicationWindow {
                     readonly property bool replayShown: root.screenIndex === 3
 
                     CommandButton {
-                        id: drawerButton
-                        visible: root.sidebarInDrawer && !toolbar.replayShown
+                        id: sidebarButton
+                        visible: !toolbar.replayShown
                         anchors.left: parent.left
                         anchors.leftMargin: Theme.spacingMedium
                         anchors.verticalCenter: parent.verticalCenter
                         glyph: "sidebar.left"
                         text: Tr.t("dashboard.sectionWorkoutsEyebrow")
-                        shortcutText: Tr.keys(sidebarShortcut)
                         checkable: true
-                        checked: sidebarDrawer.shown
+                        checked: root.sidebarInDrawer ? sidebarDrawer.shown : root.sidebarShown
                         onClicked: root.toggleSidebar(visualFocus)
                     }
 
@@ -260,8 +259,8 @@ ApplicationWindow {
                     // buttons, and as wide as its widest sport.
                     ComboBox {
                         id: sportFilter
-                        readonly property real leadingEdge: drawerButton.visible
-                                                            ? drawerButton.x + drawerButton.width
+                        readonly property real leadingEdge: sidebarButton.visible
+                                                            ? sidebarButton.x + sidebarButton.width
                                                               + Theme.spacingLarge
                                                             : Theme.spacingLarge
                         visible: !toolbar.replayShown
@@ -297,8 +296,7 @@ ApplicationWindow {
                         CommandButton {
                             glyph: "sliders"
                             text: Tr.t("settings.title")
-                            shortcutText: Tr.keys(preferencesShortcut.nativeText.length > 0
-                                                  ? preferencesShortcut : preferencesFallback)
+                            shortcutText: Tr.keys(preferencesShortcut)
                             checkable: true
                             checked: root.screenIndex === 2
                             onClicked: root.toggleSettings()
@@ -521,13 +519,8 @@ ApplicationWindow {
         contentItem: Item {
             id: drawerHost
 
-            // The modal drawer blocks the shell's shortcuts. Thus the sidebar
-            // toggle and Find are here also.
-            Shortcut {
-                sequence: root.isMac ? "Meta+Ctrl+S" : "F9"
-                enabled: sidebarDrawer.modal && sidebarDrawer.shown
-                onActivated: sidebarDrawer.close()
-            }
+            // The modal drawer blocks the shell's shortcuts. Thus Find is here
+            // also.
             Shortcut {
                 sequences: [StandardKey.Find]
                 enabled: sidebarDrawer.modal && sidebarDrawer.shown
@@ -559,19 +552,17 @@ ApplicationWindow {
         width: Math.min(root.width - 2 * Theme.spacingXxxLarge, Theme.px(400))
         title: root.title
         modal: true
-        // "Dismiss", with an access key on Windows and Linux (ADR 0019).
-        standardButtons: Dialog.Ok
+        footer: DialogButtonBox {
+            Button {
+                id: dismissButton
+                text: Tr.m("common.dismiss")
+                Accessible.name: Tr.t("common.dismiss")
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+        }
         /// True when no file manager opened the log folder.
         property bool logFolderFailed: false
-        onAboutToShow: {
-            standardButton(Dialog.Ok).text = Tr.m("common.dismiss")
-            logFolderFailed = false
-        }
-
-        AccessKeyCues {
-            id: aboutCues
-            dialog: aboutDialog
-        }
+        onAboutToShow: logFolderFailed = false
 
         ColumnLayout {
             width: parent.width
@@ -784,22 +775,11 @@ ApplicationWindow {
     // replaces the platform's Quit or Close.
 
     Shortcut {
-        id: dashboardShortcut
-        sequences: ["Ctrl+1", "Meta+1"]
-        onActivated: root.showDashboard()
-    }
-    Shortcut {
         id: preferencesShortcut
+        // Qt has this key on macOS and KDE only.
         sequences: [StandardKey.Preferences]
         // On macOS, the application menu's Preferences item owns ⌘,.
         enabled: !root.isMac
-        onActivated: root.showSettings()
-    }
-    // Qt maps Preferences on macOS and KDE only. The other desktops get Ctrl+,.
-    Shortcut {
-        id: preferencesFallback
-        sequence: "Ctrl+,"
-        enabled: !root.isMac && preferencesShortcut.nativeText.length === 0
         onActivated: root.showSettings()
     }
     Shortcut {
@@ -834,14 +814,6 @@ ApplicationWindow {
         // fields use.
         sequence: StandardKey.Back
         onActivated: root.goBack()
-    }
-    Shortcut {
-        id: sidebarShortcut
-        // F9 on Windows and Linux, Ctrl+Cmd+S on macOS (Qt's "Ctrl" is Command
-        // and "Meta" is Control there). Off during the replay.
-        sequence: root.isMac ? "Meta+Ctrl+S" : "F9"
-        enabled: root.screenIndex !== 3
-        onActivated: root.toggleSidebar(true)
     }
     Shortcut {
         id: escapeShortcut
@@ -888,14 +860,13 @@ ApplicationWindow {
                     sidebarDrawer: sidebarDrawer,
                     drawerHost: drawerHost,
                     aboutDialog: aboutDialog,
-                    aboutCues: aboutCues,
+                    dismissButton: dismissButton,
                     logFolderButton: logFolderButton,
                     preferencesShortcut: preferencesShortcut,
-                    preferencesFallback: preferencesFallback,
                     quitShortcut: quitShortcut,
                     refreshShortcut: refreshShortcut,
                     backShortcut: backShortcut,
-                    sidebarShortcut: sidebarShortcut,
+                    sidebarButton: sidebarButton,
                     escapeShortcut: escapeShortcut
                 }
             })

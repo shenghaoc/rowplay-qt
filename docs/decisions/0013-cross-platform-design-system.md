@@ -105,9 +105,11 @@ of principles. They are not sources of a look.
   - Surfaces that get the same colour get 2 px outlines.
 - **Shortcuts.** The application uses `QKeySequence.StandardKey` where one
   exists: Preferences, Quit, Close, Find, Refresh and Back.
-  - Where the platform has no Preferences key, Ctrl+, opens the settings.
-  - The sidebar toggle is F9 on Linux and Windows and Ctrl+Cmd+S on macOS.
-    It is off during the replay.
+  - Where the platform has no Preferences key, the application adds none.
+    The toolbar and the application menu open the settings.
+  - Qt has no standard key for the sidebar, and the application adds none.
+    The first button of the toolbar shows and hides the sidebar at each
+    width.
   - No custom shortcut replaces the Quit key or the Close key of the
     platform.
   - The replay has its own keys.
@@ -127,8 +129,12 @@ of principles. They are not sources of a look.
   - After a change of the UI language, the Settings title changes
     immediately. Qt changes the About and Quit titles when the window gets
     focus again. The application does not force this.
-- **Dialog buttons.** `Dialog.standardButtons` supplies the buttons, thus
-  the platform puts them in sequence.
+- **Dialog buttons.** Each dialog declares its buttons in a
+  `DialogButtonBox` footer, and each button has a `buttonRole`. The style
+  puts them in the sequence of the platform. The dialogs do not use
+  `Dialog.standardButtons`: its buttons get the text of the application
+  only when the dialog opens, and Qt then draws no underline for the access
+  key ([qt-bridges-notes.md](../qt-bridges-notes.md#access-keys-and-popups)).
 - **Window frame.** Each platform has its native title bar.
 - **Settings page.** The settings are a page in the window. The
   Preferences key, the menu, Back and Escape open or close it.
