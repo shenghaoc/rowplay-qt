@@ -23,7 +23,7 @@ use rowplay_core::replay::scene::Scene;
 use rowplay_geometry::monotone_curve::CurvePoint;
 use rowplay_geometry::stroke_model::{StrokePose, StrokeTimeline, build_stroke_timeline};
 
-use super::course::{AccentCues, Accents, Course, Lane, accents, roll_noise};
+use rowplay_geometry::course::{AccentCues, Accents, Course, Lane, accents, roll_noise};
 
 /// The playback of one participant: its replay state, the stroke timeline
 /// of its figures and its scene. Only a [`Race`] builds a playback.

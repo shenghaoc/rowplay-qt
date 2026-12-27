@@ -13,10 +13,10 @@ jumps (ADR 0017).
 
 ## Decision
 
-1. **Rust poses the athlete on each step** (`replay::body` in
-   `rowplay-viewmodel`). The pose is a function of the rig pose of the
-   step only (`rig_pose` in `rowplay-geometry`). The same step gives
-   the same pose, bit for bit. Qt does not play a clip.
+1. **Rust poses the athlete on each step** (`body` in
+   `rowplay-geometry`). The pose is a function of the rig pose of the step
+   only (`rig_pose`). The same step gives the same pose, bit for bit. Qt
+   does not play a clip.
 2. **The GLB is the athlete.** Rust reads the joints, the rest transforms
    and the inverse binds from the embedded GLB (ADR 0024).
    - The name of a joint gives its role.
@@ -96,7 +96,7 @@ jumps (ADR 0017).
 ## Consequences
 
 - No web fixture asserts the hand paths or the BikeErg trunk.
-- `crates/rowplay-viewmodel/tests/athlete_body.rs` pins the results on a
+- `crates/rowplay-geometry/tests/athlete_body.rs` pins the results on a
   sweep of 2,000 steps for each sport. The hands close to less than
   0.5 mm. The wrists, grips and shoulders move less than 28 mm a step.
 - `athlete_checks.rs` holds the wrists and forearms to their ranges.

@@ -7,7 +7,7 @@
 Linear blend skinning makes a bent joint thin. Each shape contains the
 offsets that put the skin of one joint back at its rest distance at the key
 pose of the shape. Rust weighs the shape by the distance of the joint from
-that pose (`crates/rowplay-viewmodel/src/replay/body/deformation.rs`).
+that pose (`crates/rowplay-geometry/src/body/deformation.rs`).
 
 A key is the rotation, relative to its parent, of the joint that a shape
 corrects, as a quaternion x, y, z, w. It is the `rowplayCorrectiveKey`

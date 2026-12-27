@@ -6,7 +6,7 @@
 //! The loop of the entry walk (302 → 299) and the work of each bench step
 //! stay in `GateHarness.qml`.
 
-use rowplay_viewmodel::replay::venue_runtime::VenueCasters;
+use rowplay_geometry::venue_runtime::VenueCasters;
 
 /// The walk that the gate runs (`ROWPLAY_GATE_PROFILE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

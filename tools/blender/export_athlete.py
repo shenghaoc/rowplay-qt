@@ -33,7 +33,7 @@ ROLES = tuple('athlete-' + r for r in
               ('skin', 'fabric', 'shorts', 'footwear', 'hair', 'trim', 'eye', 'face-detail'))
 # The outfit regions (ADR 0026): one material slot for each, after the roles,
 # in the order of the `OutfitRegion` variants
-# (`crates/rowplay-viewmodel/src/replay/outfit.rs`). That enum also gives the
+# (`crates/rowplay-geometry/src/outfit.rs`). That enum also gives the
 # role of each region in each sport.
 REGIONS = tuple('athlete-region-' + r for r in
                 ('upper-sleeve', 'lower-sleeve', 'hand', 'thigh-hem', 'thigh', 'lower-leg',

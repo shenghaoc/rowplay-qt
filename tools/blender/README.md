@@ -592,7 +592,7 @@ quaternion. `--output` saves to a different path. This command prints the
 rotation of each joint at its deepest pose:
 
 ```sh
-cargo test --release -p rowplay-viewmodel --test athlete_deformation -- --ignored --nocapture print_the_deepest_poses
+cargo test --release -p rowplay-geometry --test athlete_deformation -- --ignored --nocapture print_the_deepest_poses
 ```
 
 Run `print_the_deformation_table` in the same way to print the measurements

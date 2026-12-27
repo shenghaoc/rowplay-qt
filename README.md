@@ -239,7 +239,7 @@ application menu.
 ## Layout
 
 ```
-crates/rowplay-geometry/   the maths of the 3D replay: motion, grips, equipment
+crates/rowplay-geometry/   the 3D replay in numbers: motion, pose, equipment, courses, asset contracts
 crates/rowplay-core/       domain logic: no I/O
 crates/rowplay-platform/   services with mocks: token store, cache, Concept2 client, preferences, sync, paths
 crates/rowplay-viewmodel/  UI logic: navigation, date display, settings options, screen view models

@@ -431,7 +431,7 @@ QtObject {
 
     // MARK: - Replay materials
     //
-    // `rowplay_viewmodel::replay::materials` maps each replayMaterialRole to one
+    // `rowplay_geometry::materials` maps each replayMaterialRole to one
     // of these tokens, or to the venue palette for lane paint. Do not put
     // material hex values in other QML files. The one exception is the palette of
     // the rowing scene in `Replay/RowingStyle.qml` (ADR 0016).

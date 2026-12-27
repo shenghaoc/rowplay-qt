@@ -97,7 +97,7 @@ run_blender := (if os() == "windows" { "& '" + replace(blender, "'", "''") + "'"
 [arg("part", pattern="[a-z-]+")]
 [env("PYTHONHASHSEED", "0")]
 blender part:
-    {{ run_blender }} tools/blender/build_all.py -- --only {{ part }} --ski-course '{{ `cargo run --quiet --locked -p rowplay-viewmodel --example ski_course` }}'
+    {{ run_blender }} tools/blender/build_all.py -- --only {{ part }} --ski-course '{{ `cargo run --quiet --locked -p rowplay-geometry --example ski_course` }}'
 
 # Export the reviewed athlete two times, then replace the tracked GLB if the replay accepts it.
 [arg("source_sha256", long="source-sha256", pattern="[0-9a-fA-F]{64}", help="The SHA-256 of the reviewed source. It is a review gate: do not compute it from the file.")]
@@ -106,4 +106,4 @@ blender-athlete source_sha256:
     git clean -fdxq -- build/athlete-export build/athlete-repeat
     {{ run_blender }} tools/blender/export_athlete.py -- --source-sha256 {{ source_sha256 }} --output build/athlete-export/rowplay-athlete.glb
     {{ run_blender }} tools/blender/export_athlete.py -- --source-sha256 {{ source_sha256 }} --output build/athlete-repeat/rowplay-athlete.glb
-    cargo run --quiet --locked -p rowplay-viewmodel --example accept_athlete -- build/athlete-export/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb
+    cargo run --quiet --locked -p rowplay-geometry --example accept_athlete -- build/athlete-export/rowplay-athlete.glb build/athlete-repeat/rowplay-athlete.glb

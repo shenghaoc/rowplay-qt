@@ -219,7 +219,7 @@ The command prints these rows and the reason for each.
 ## Contact and joint tests
 
 The command does not measure hand contact. These tests in
-`crates/rowplay-viewmodel/tests/athlete_body.rs` hold it for the three
+`crates/rowplay-geometry/tests/athlete_body.rs` hold it for the three
 sports:
 
 - `the_hands_close_on_every_step`: the solver residual of each hand to its

@@ -4,13 +4,13 @@
 //! of the posed rower.
 
 use rowplay_core::models::Sport;
+use rowplay_geometry::athlete::read_athlete;
+use rowplay_geometry::body::BodySolver;
+use rowplay_geometry::grip::warped_cycle;
+use rowplay_geometry::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_geometry::motion_graph::BLADE_CENTRE_WET;
 use rowplay_geometry::rig_pose::solve_rig_pose;
 use rowplay_geometry::stroke_model::fallback_stroke_pose;
-use rowplay_viewmodel::replay::athlete::read_athlete;
-use rowplay_viewmodel::replay::body::BodySolver;
-use rowplay_viewmodel::replay::grip::warped_cycle;
-use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_viewmodel::replay::water::{
     BLADE_LEVER, ENTRY_OAR_ANGLE, ENTRY_OAR_RATE, blade_entry_speed,
 };

@@ -13,7 +13,7 @@ velodrome, a ski loop) has no place in that calculation.
 ## Decision
 
 - A course is a route, a scale and an offset for each lane
-  (`rowplay-viewmodel::replay::{route, course}`).
+  (`rowplay-geometry::{route, course}`).
 - A venue supplies its route as points with an up direction. `Route` reads
   the line by arc length and gives a position and a frame: the tangent, the
   normal and up. The normal is to the right of the direction in which the

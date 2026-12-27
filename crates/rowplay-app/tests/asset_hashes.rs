@@ -458,7 +458,7 @@ fn table(name: &str) -> Vec<Placed> {
 /// Returns the number of instances that each tier shows. The table is in
 /// tier order, and `instanceCountOverride` of the scene draws a prefix.
 fn tier_counts(name: &str) -> [u64; 4] {
-    rowplay_viewmodel::replay::instance_table::tier_counts(&table_text(name))
+    rowplay_geometry::instance_table::tier_counts(&table_text(name))
         .unwrap_or_else(|error| panic!("{name}: {error}"))
         .map(|count| count as u64)
 }
@@ -469,9 +469,7 @@ fn tier_counts(name: &str) -> [u64; 4] {
 /// tables of the forest.
 #[test]
 fn the_ski_environment_matches_its_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::{
-        SKI_ENVIRONMENT_VARIANTS, validate_ski_environment,
-    };
+    use rowplay_geometry::environment::{SKI_ENVIRONMENT_VARIANTS, validate_ski_environment};
     // (part, the limit at Low, Medium, High and Ultra)
     const BUDGET: [(&str, [u64; 4]); 2] = [
         ("terrain", [1_200, 3_200, 7_000, 12_000]),
@@ -588,9 +586,7 @@ fn the_ski_environment_matches_its_source_and_budgets() {
 /// triangle counts of the GLB, the budgets and the instance tables.
 #[test]
 fn the_environment_matches_its_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::{
-        ENVIRONMENT_VARIANTS as VARIANTS, validate_environment,
-    };
+    use rowplay_geometry::environment::{ENVIRONMENT_VARIANTS as VARIANTS, validate_environment};
     let dir = assets_dir().join("authored");
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
@@ -674,10 +670,7 @@ fn the_environment_matches_its_source_and_budgets() {
             .iter()
             .map(|r| r.as_f64().unwrap())
             .collect();
-        assert_eq!(
-            reach,
-            rowplay_viewmodel::replay::environment::reach(variant)
-        );
+        assert_eq!(reach, rowplay_geometry::environment::reach(variant));
     }
 
     // One table for each variant, in tier order: each tier is a prefix.
@@ -744,7 +737,7 @@ fn the_environment_matches_its_source_and_budgets() {
                 continue;
             }
             total += 8;
-            let reach = rowplay_viewmodel::replay::environment::reach(variant)[i];
+            let reach = rowplay_geometry::environment::reach(variant)[i];
             let across = pz - lane;
             if across.abs() > reach {
                 continue;
@@ -803,7 +796,7 @@ fn footprints() -> Vec<(String, [f64; 4])> {
 /// image sizes, the cards and the budgets.
 #[test]
 fn the_plant_cards_match_their_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::{ENVIRONMENT_VARIANTS, validate_cards};
+    use rowplay_geometry::environment::{ENVIRONMENT_VARIANTS, validate_cards};
     let dir = assets_dir().join("authored");
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();
@@ -853,7 +846,7 @@ fn the_plant_cards_match_their_source_and_budgets() {
 /// one rectangle and one instance table for each variant.
 #[test]
 fn the_ski_ridge_cards_match_their_source_and_budgets() {
-    use rowplay_viewmodel::replay::environment::{SKI_ENVIRONMENT_CARDS, validate_ski_cards};
+    use rowplay_geometry::environment::{SKI_ENVIRONMENT_CARDS, validate_ski_cards};
     check_cards(&CardSet {
         section: "skiImpostors",
         source: "ski-environment.blend",
@@ -885,10 +878,8 @@ struct CardSet<'a> {
     /// The contract of the GLB.
     validate: fn(
         &[u8],
-    ) -> Result<
-        rowplay_viewmodel::replay::environment::Cards,
-        rowplay_viewmodel::replay::glb::AssetError,
-    >,
+    )
+        -> Result<rowplay_geometry::environment::Cards, rowplay_geometry::glb::AssetError>,
     variants: &'a [&'a str],
     /// The radii of the ring of the cards, in metres.
     ring: [f64; 2],
@@ -1042,7 +1033,7 @@ fn check_cards(contract: &CardSet<'_>) {
 /// triangle counts of the GLB, the budgets and the instance tables.
 #[test]
 fn the_dressing_matches_its_source_and_budgets() {
-    use rowplay_viewmodel::replay::dressing::{
+    use rowplay_geometry::dressing::{
         DRESSING_CLASSES, DRESSING_PREFIX, STRUCTURE_BUDGET, STRUCTURES_BUDGET, VARIANT_BUDGET,
         validate_dressing,
     };
@@ -1335,8 +1326,8 @@ fn the_rowing_course_follows_the_rules_of_the_sport() {
 /// (docs/assets.md) and the instance table.
 #[test]
 fn the_ski_dressing_matches_its_source_and_budgets() {
-    use rowplay_viewmodel::replay::dressing::{SKI_DRESSING_PREFIX, validate_dressing};
-    use rowplay_viewmodel::replay::piste::{APRON_EDGE, INSIDE_EDGE};
+    use rowplay_geometry::dressing::{SKI_DRESSING_PREFIX, validate_dressing};
+    use rowplay_geometry::piste::{APRON_EDGE, INSIDE_EDGE};
     let dir = assets_dir().join("authored");
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("MANIFEST.json")).unwrap()).unwrap();

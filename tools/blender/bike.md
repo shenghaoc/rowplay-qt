@@ -64,7 +64,7 @@ derailleur.
 
 The saddle height, the head tube, the stem and the saddle marker were
 changed until the posed athlete had these values
-(`cargo test -p rowplay-viewmodel --test athlete_checks -- --ignored
+(`cargo test -p rowplay-geometry --test athlete_checks -- --ignored
 print_the_measurements`):
 
 - Knee flexion at the bottom of the stroke: 26.6 degrees.

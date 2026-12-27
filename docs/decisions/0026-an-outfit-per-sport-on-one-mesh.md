@@ -26,7 +26,7 @@ sports.
    sleeve (to the wrist), the hand, the thigh (the leg hem of the rowing
    suit to above the knee), the band of that hem, the lower leg (to the
    shoe), and the headband on the brow and on the hair. The variants of
-   `OutfitRegion` (`crates/rowplay-viewmodel/src/replay/outfit.rs`) name
+   `OutfitRegion` (`crates/rowplay-geometry/src/outfit.rs`) name
    them.
 2. **A region is one more GLB material and primitive of the mesh.** Its
    material is `athlete-region-<part>`. It comes after the eight roles in
