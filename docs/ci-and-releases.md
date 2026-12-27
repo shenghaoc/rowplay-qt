@@ -70,6 +70,10 @@ job.
 
 ### Rules
 
+- **A red `main` stops all merges.** `main` is red if its last CI run or
+  its last nightly run failed. Correct `main` or revert the commit before
+  you merge a different pull request. GitHub does not enforce this rule:
+  the ruleset does not examine the runs of `main`.
 - A newer push to a pull request cancels the older run. Runs on `main` are
   not cancelled. A re-run of an older run waits for the run in progress.
 - If you rename a required job or its matrix, update the ruleset.
@@ -176,7 +180,7 @@ does nothing if the commit already passed a nightly run.
 
 - These jobs do not run for each pull request, because the macOS arm64
   runners have long queues and the Windows job takes 6 to 13 minutes.
-- Correct a failed nightly run on `main` as you correct a failed check.
+- A failed nightly run on `main` [stops all merges](#rules).
 - Dispatch the nightly on the branch of a pull request before you merge a
   change that can break one platform only. Such changes are a new version
   of Qt, qtbridge, CXX or the Rust toolchain, and changes to `build.rs`,

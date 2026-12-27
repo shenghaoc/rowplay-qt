@@ -579,6 +579,14 @@ must pass, and each of its sections must have the results.
 CI runs the tests with `cargo nextest run`, which also works locally
 ([test runner](#test-runner)).
 
+### A red `main` stops all merges
+
+If the last CI run or the last nightly run of `main` failed, correct `main`
+or revert the commit before you merge a different pull request. Look at the
+two runs before each merge. A pull request does not run the walk that draws
+or the walk of a release build, thus only the nightly shows their defects.
+This rule applies to persons and to agents.
+
 ### Commits and descriptions
 
 - Make each commit one logical step. Write the subject in the form
