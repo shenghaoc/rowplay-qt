@@ -277,8 +277,10 @@ the map in `Main.qml`.
 
 Which profile to run:
 
-- CI runs the full walk on each pull request, divided between
-  `App walk (debug)` and `App captures`.
+- CI runs the full walk offscreen on each pull request, which draws no 3D
+  scene. The nightly runs the full walk with Mesa and the quick walk in a
+  release build
+  ([CI and releases](docs/ci-and-releases.md#what-the-nightly-linux-job-adds)).
 - Before a merge, run `full` locally with
   `ROWPLAY_PHASE_SHOTS=1 ROWPLAY_PHASE_CLOSEUPS=1`.
 - For one branch, run `full` before you push.
@@ -415,8 +417,10 @@ Rules:
 - Capture again only the screens that a change touches. A change to the
   shared replay code (`ReplayScene.qml`, the replay backend, the materials,
   the assets) touches all 3D captures.
-- CI uploads all PNG captures in each run (the `screenshots`
-  and `screenshots-phase` artifacts). Link the run.
+- The nightly uploads the PNG captures of the full walk (the
+  `gate-walks-linux` artifact). A pull request run uploads none. For a
+  change to a screen or to the scene, dispatch `nightly.yml` on the branch
+  and link the run. Make the phase shots locally.
 - Do not commit captures or screenshots.
 - If a failure does not occur again, record it as not explained. Give what
   you examined, the possible cause and the output of the command.

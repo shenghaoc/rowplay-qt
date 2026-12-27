@@ -8,8 +8,8 @@
 # such changes are a new version of Qt, qtbridge, CXX or the toolchain, a
 # change to build.rs, and QML in qml/+windows/.
 #
-# The Linux-only steps (the gate walk on Xvfb, the captures and the
-# release-profile walk) are in ci.yml.
+# The Linux job runs the two gate walks that ci.yml does not run: the walk
+# that draws Quick 3D with Mesa, and the walk of a release build.
 name: Nightly (macOS, Windows)
 
 on:
@@ -157,3 +157,68 @@ jobs:
             artifacts-windows/*/*.png
             artifacts-windows/*/gate-log.txt
           if-no-files-found: warn
+
+  # Each step here finds a class of defect that the offscreen walk of ci.yml
+  # cannot find (docs/ci-and-releases.md#what-the-nightly-linux-job-adds).
+  linux-walks:
+    name: Gate walks (Linux, Mesa and release)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.101.0
+      - uses: ./.github/actions/rust-pin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v0-rust-qt-6.12.1
+          # The cache of App walk (debug) in ci.yml.
+          shared-key: app-debug
+          save-if: false
+      - uses: ./.github/actions/qt-linux
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      # A defect can exist only after the optimisations of LLVM
+      # (docs/qt-bridges-notes.md). The build finds it, not the drawing, thus
+      # this walk is offscreen. Debug assertions stay on because they keep
+      # the hooks of the gate (`backend::test_env`).
+      - name: Runtime-error gate in a release build (quick walk, offscreen)
+        id: release-walk
+        env:
+          ROWPLAY_GATE_PROFILE: quick
+          ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts-release
+          LANG: C.UTF-8
+        run: >-
+          cargo nextest run --profile ci --release --config profile.release.debug-assertions=true
+          -p rowplay-app --test qml_runtime_gate --no-capture
+      # This walk also runs after a failure of the walk above, but not after
+      # a failure of the setup.
+      - name: Runtime-error gate, full walk (Xvfb + Mesa)
+        if: ${{ !cancelled() && steps.release-walk.outcome != 'skipped' }}
+        env:
+          ROWPLAY_SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/artifacts
+          ROWPLAY_SMOKE_SCREENSHOT_DIR: ${{ github.workspace }}/artifacts
+          QT_QPA_PLATFORM: xcb
+          # Xvfb has no window manager, thus no window is active and the
+          # gate skips the keyboard contract. The gate accepts that only
+          # with this marker.
+          ROWPLAY_GATE_NO_WINDOW_MANAGER: '1'
+          QSG_RHI_BACKEND: opengl
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LANG: C.UTF-8
+        run: >-
+          xvfb-run -a -s "-screen 0 1280x800x24"
+          cargo nextest run --profile ci -p rowplay-app --test qml_runtime_gate --no-capture
+      # The captures show the cause if a pixel check fails.
+      - name: Upload the gate logs and the captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gate-walks-linux
+          path: |
+            artifacts/gate-log.txt
+            artifacts/*.png
+            artifacts-release/gate-log.txt
+          if-no-files-found: ignore
