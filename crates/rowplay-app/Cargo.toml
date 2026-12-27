@@ -13,6 +13,7 @@ authors.workspace = true
 rowplay-geometry.workspace = true
 rowplay-core.workspace = true
 rowplay-platform.workspace = true
+rowplay-qtcore.workspace = true
 rowplay-viewmodel.workspace = true
 # The replay maths' vector and quaternion types (ADR 0007).
 glam.workspace = true
@@ -61,7 +62,8 @@ quick-test = []
 [build-dependencies]
 # build.rs does a check of the replay assets. It writes the measured grip
 # surfaces as a Rust table. It makes QML and instance tables from each venue
-# contract.
+# contract. It links no crate that links Qt: a build script has no rpath on
+# macOS.
 rowplay-geometry.workspace = true
 serde_json.workspace = true
 # The variant tables of the sports and the outfit regions.

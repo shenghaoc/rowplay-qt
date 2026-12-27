@@ -123,7 +123,26 @@ Item {
             compare(before, "Jan 14, 2024")
             compare(after, "Jan 15, 2024")
             Library.selectWorkout(9001)
-            compare(Detail.dateText + " " + Detail.timeText, "Jan 14, 2024 23:30")
+            compare(Detail.dateText + " " + Detail.timeText, "Jan 14, 2024 11:30\u202fPM")
+        }
+
+        // The numbers, the dates and the times of day have the notation of
+        // the UI language (QLocale), also in a paused replay.
+        function test_language_sets_the_notation_of_numbers_and_dates() {
+            Replay.loadWorkout(1001)
+            Replay.seek(0.5)
+            const clock = Replay.hudText.split("|")[0]
+            verify(/^\d:\d\d\.\d$/.test(clock), clock)
+            Settings.setLanguageIndex(2)
+            Replay.refreshStrings()
+            compare(Detail.stripJson[0].valueText, "2,00 km")
+            compare(Replay.hudText.split("|")[0], clock.replace(".", ","))
+            compare(Replay.speedLabels[0], "0,5×")
+            Library.selectWorkout(9001)
+            compare(Detail.dateText + " " + Detail.timeText, "14. Jan. 2024 23:30")
+            Settings.setLanguageIndex(0)
+            Replay.refreshStrings()
+            compare(Replay.hudText.split("|")[0], clock)
         }
 
         function test_clear_selection_returns_to_the_dashboard() {

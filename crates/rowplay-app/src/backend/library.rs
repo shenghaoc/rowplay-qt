@@ -526,7 +526,7 @@ impl LibraryBackend {
     fn rebuild(&mut self) {
         let state = AppState::get();
         let prefs = state.prefs();
-        let language = state.language();
+        let locale = state.locale();
         let unit = prefs.preferred_distance_unit;
         let tz = prefs.home_timezone.as_deref();
         self.day_key_example = rowplay_core::datetime::today_key_for_tz(tz);
@@ -536,7 +536,7 @@ impl LibraryBackend {
             &self.query,
             &self.pb_ids,
             unit,
-            language,
+            &locale,
             tz,
         );
         self.filtered_count = rendered.len() as i64;
@@ -566,7 +566,7 @@ impl LibraryBackend {
                 .collect();
         let summary = dashboard_summary(&filtered);
         self.tiles_json = serde_json::to_value(
-            tiles(&summary, unit)
+            tiles(&summary, unit, &locale)
                 .into_iter()
                 .map(|tile| {
                     serde_json::json!({
@@ -580,7 +580,7 @@ impl LibraryBackend {
         )
         .unwrap_or_default();
         self.pb_cards_json = serde_json::to_value(
-            pb_cards(&filtered, self.query.sport, unit, language, tz)
+            pb_cards(&filtered, self.query.sport, unit, &locale, tz)
                 .into_iter()
                 .map(|card| {
                     serde_json::json!({
@@ -606,7 +606,7 @@ impl LibraryBackend {
         pace_sport
             .display_name()
             .clone_into(&mut self.pace_sport_name);
-        let pace_points = recent_pace_series(&filtered, pace_sport, language, tz);
+        let pace_points = recent_pace_series(&filtered, pace_sport, &locale, tz);
         self.pace_series = pace_points
             .iter()
             .flat_map(|point| [point.x, point.y])
@@ -619,7 +619,7 @@ impl LibraryBackend {
         let domain = recent_pace_domain(&filtered);
         self.pace_domain_low = domain.0;
         self.pace_domain_high = domain.1;
-        let axis = pace_axis_labels(domain, 4);
+        let axis = pace_axis_labels(domain, 4, &locale);
         self.pace_axis_values = axis.iter().map(|(value, _)| *value).collect();
         self.pace_axis_labels = axis.into_iter().map(|(_, label)| label).collect();
     }

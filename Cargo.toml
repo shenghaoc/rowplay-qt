@@ -3,6 +3,7 @@
 resolver = "3"
 members = [
     "crates/rowplay-geometry",
+    "crates/rowplay-qtcore",
     "crates/rowplay-core",
     "crates/rowplay-platform",
     "crates/rowplay-viewmodel",
@@ -25,6 +26,7 @@ rowplay-geometry = { path = "crates/rowplay-geometry", version = "0.1.0" }
 rowplay-core = { path = "crates/rowplay-core", version = "0.1.0" }
 rowplay-platform = { path = "crates/rowplay-platform", version = "0.1.0" }
 rowplay-viewmodel = { path = "crates/rowplay-viewmodel", version = "0.1.0" }
+rowplay-qtcore = { path = "crates/rowplay-qtcore", version = "0.1.0" }
 rowplay-fixtures = { path = "crates/rowplay-fixtures", version = "0.1.0" }
 rowplay-quicktest = { path = "crates/rowplay-quicktest" }
 serde = { version = "1.0", features = ["derive"] }
@@ -62,6 +64,7 @@ base64 = "0.23.1"
 # Qt Bridges for Rust is a Technology Preview. The exact pin protects the
 # build from API changes.
 qtbridge = "=0.4.1"
+qtbridge-build-utils = "=0.4.1"
 # The Qt bindings of CXX-Qt, at the release that qtbridge 0.4.1 locks. CI
 # fails if a package resolves two times. rowplay-app calls
 # `QGuiApplication::setDesktopFileName`, which the `QApp` of qtbridge does

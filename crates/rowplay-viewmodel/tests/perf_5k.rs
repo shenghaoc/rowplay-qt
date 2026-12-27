@@ -11,12 +11,13 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
+use rowplay_qtcore::Locale;
+
 use rowplay_core::models::{DistanceUnit, Sport, Workout};
 use rowplay_core::workout_query::{
     WorkoutListQuery, WorkoutSortField, filter_and_sort_workouts, pb_workout_ids,
 };
 use rowplay_viewmodel::library::sidebar_rows;
-use rowplay_viewmodel::settings::Language;
 
 const LIBRARY_SIZE: usize = 5_000;
 const FILTER_BUDGET: Duration = Duration::from_millis(50);
@@ -179,7 +180,7 @@ fn rendering_5000_sidebar_rows_stays_interactive() {
             &query,
             &pb_ids,
             DistanceUnit::Metric,
-            Language::En,
+            &Locale::c(),
             None,
         );
         samples.push(started.elapsed());
