@@ -32,10 +32,9 @@ FluentWinUI3 on Windows and Fusion on Linux (ADR 0015). The content is the
 same on all platforms and follows the light or dark scheme of the system.
 The rules are in [docs/design-system.md](docs/design-system.md).
 
-The repository contains no screenshots. Each CI run uploads the captures of
-all screens as the `screenshots` and `screenshots-phase` artifacts. Find
-them in the latest
-[CI run](https://github.com/shenghaoc/rowplay-qt/actions/workflows/ci.yml?query=branch%3Amain).
+The repository contains no screenshots. The nightly run uploads the captures
+of the screens as the `gate-walks-linux` artifact. Find them in the latest
+[nightly run](https://github.com/shenghaoc/rowplay-qt/actions/workflows/nightly.yml?query=branch%3Amain).
 
 Demo mode shows the full application with seeded demo data. A Concept2
 token is not necessary.

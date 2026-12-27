@@ -46,28 +46,34 @@ compiles, for example the `cfg_select!` arms in
 or test the application. It is not a required check, and it runs only on a
 code change. If a crate gets a Qt dependency, remove it from the job.
 
-Three worker jobs and one aggregate job examine the application. They
+Two worker jobs and one aggregate job examine the application. They
 start immediately after `Change scope` and do not wait for the Qt-free
 job.
 
 | Job | Work | Artifacts |
 | --- | --- | --- |
-| `App walk (debug)` | Builds the application and runs qmllint over `qml/` (`cargo xtask qmllint`). Runs the unit tests (with the QML component tests, on the offscreen platform of Qt) and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest` binaries, with the full walk and no phase shots. | `gate-log`, `screenshots` |
-| `App captures` | Runs `qml_runtime_gate` with the `captures` profile, the phase shots and the close-ups. | `gate-log-captures`, `screenshots-phase` |
-| `App release gate` | Runs `cargo clippy -p rowplay-app --all-targets`, the `smoke_screenshot` test and the quick walk in a release build. | `screenshot-smoke`, `gate-log-release` |
-| `App (ubuntu-24.04)` | Compiles nothing. Passes only if all three workers pass. | None |
+| `App walk (debug)` | Builds the application and runs qmllint over `qml/` (`cargo xtask qmllint`). Runs the unit tests, the QML component tests and the `qml_runtime_gate`, `asset_hashes` and `viewport_assert_selftest` binaries on the offscreen platform of Qt, with the full walk and the phase steps. | `gate-log` |
+| `App clippy` | Runs `cargo clippy -p rowplay-app --all-targets`. | None |
+| `App (ubuntu-24.04)` | Compiles nothing. Passes only if the two workers pass. | None |
 
-- `App (ubuntu-24.04)` is the required check. Through it, a defect that
-  only optimisation shows fails the pull request.
+- `App (ubuntu-24.04)` is the required check.
+- The offscreen platform draws no Quick 3D. The
+  [nightly Linux job](#what-the-nightly-linux-job-adds) runs the walk that
+  draws and the walk of a release build.
 - If a worker is skipped or cancelled on a code change,
   `App (ubuntu-24.04)` fails.
-- Each test of `rowplay-app` runs in the debug profile in the walk job or
-  in the release job. Add a new test binary to one of their two lists in
-  `ci.yml`.
-- The workers upload the gate log also after a failure.
+- Add a new test binary of `rowplay-app` to the list of the walk job in
+  `ci.yml`. The `smoke_screenshot` test is not in the list: it draws a
+  scene of its own, not the application, and it is a local test of the Qt
+  and OpenGL setup.
+- The walk job uploads the gate log also after a failure.
 
 ### Rules
 
+- **A red `main` stops all merges.** `main` is red if its last CI run or
+  its last nightly run failed. Correct `main` or revert the commit before
+  you merge a different pull request. GitHub does not enforce this rule:
+  the ruleset does not examine the runs of `main`.
 - A newer push to a pull request cancels the older run. Runs on `main` are
   not cancelled. A re-run of an older run waits for the run in progress.
 - If you rename a required job or its matrix, update the ruleset.
@@ -118,10 +124,10 @@ code.
   dispatch or a tag run restores the cache of `main` and builds the
   changes. If each pull request saves a cache, the repository goes above
   the limit and GitHub deletes caches that are in use.
-- `App walk (debug)` and `App captures` share one dev-profile cache
-  (`shared-key: app-debug`). Only the walk job saves it, because it builds
-  each target that the captures job builds.
-- `App release gate` has its own key. The Qt-free job and the Windows
+- `App walk (debug)` and the nightly Linux job share one dev-profile cache
+  (`shared-key: app-debug`). Only the walk job saves it. The nightly job
+  builds its release walk cold.
+- `App clippy` has its own key. The Qt-free job and the Windows
   clippy job keep their job keys.
 - Each job that links Qt puts the Qt version in its Rust cache key
   (`prefix-key: v0-rust-qt-<version>`). Cargo does not track the Qt
@@ -136,7 +142,7 @@ code.
 - A branch that adds or renames a Rust cache key builds cold until it is on
   `main`.
 
-The three workers use `.github/actions/qt-linux` to set up Qt:
+The two workers and the nightly Linux job use `.github/actions/qt-linux` to set up Qt:
 
 - The action restores the Qt tree with `actions/cache`. It runs
   `install-qt-action` only on a cache miss.
@@ -167,13 +173,14 @@ error, and that source can give `403 Forbidden`. Thus each Linux job runs
 
 ### Nightly (macOS, Windows)
 
-`.github/workflows/nightly.yml` runs the macOS and Windows App jobs. It
+`.github/workflows/nightly.yml` runs the macOS and Windows App jobs and
+one Linux job. It
 runs each night on `main` and on dispatch for a branch. A scheduled run
 does nothing if the commit already passed a nightly run.
 
 - These jobs do not run for each pull request, because the macOS arm64
   runners have long queues and the Windows job takes 6 to 13 minutes.
-- Correct a failed nightly run on `main` as you correct a failed check.
+- A failed nightly run on `main` [stops all merges](#rules).
 - Dispatch the nightly on the branch of a pull request before you merge a
   change that can break one platform only. Such changes are a new version
   of Qt, qtbridge, CXX or the Rust toolchain, and changes to `build.rs`,
@@ -183,6 +190,25 @@ does nothing if the commit already passed a nightly run.
   on D3D11. It uploads their captures as `screenshots-windows`. These
   walks are `continue-on-error`. The offscreen walk before them is the
   walk that must pass.
+
+#### What the nightly Linux job adds
+
+`Gate walks (Linux, Mesa and release)` runs two walks. Each one finds a
+class of defect that no job of a pull request finds:
+
+- **The full walk with Mesa** (llvmpipe, under Xvfb). It fails on a shader
+  that does not compile, a mesh or an instance table that Quick 3D cannot
+  load, a blank or stale 3D view, a shadow of the athlete that is absent,
+  and incorrect levels of detail, shoulder shapes or water effects. Quick
+  3D logs these and draws these only where it renders.
+- **The quick walk in a release build**, offscreen. It fails on a defect
+  that only optimisation shows, for example the
+  [model proxy re-entry](qt-bridges-notes.md#model-proxy-re-entry-in-qtbridge-030).
+
+Before you merge a change to the 3D scene, to bridge code or to the
+version of Qt, qtbridge, CXX or Rust, dispatch the nightly on the branch:
+`gh workflow run nightly.yml --ref <branch>`. The `gate-walks-linux`
+artifact has the logs and the captures.
 
 ## Packaging and releases
 
@@ -209,7 +235,8 @@ Rules:
 - For a new version of Qt or qtbridge, package and launch-check all three
   platforms in the same pull request. Dispatch `release.yml` and
   `nightly.yml` on the branch and link the runs in the pull request.
-- In CI, the visual assertions of the gate run on Linux only. A release
+- The visual assertions of the gate run on Linux only, in the nightly. A
+  release
   pull request must tell what an agent with computer use examined, and on
   which platform.
 - Convert a new icon in `assets/icon/` with the tools of the platform, then

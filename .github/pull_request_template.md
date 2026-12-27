@@ -9,7 +9,7 @@
 - [ ] `cargo test --workspace` (or the Qt-free default members; tell which crates ran)
 - [ ] `git diff --check`
 - [ ] The application builds where Qt is available (`cargo build -p rowplay-app`)
-- [ ] For a QML or 3D change: a link to the CI run whose artifacts contain the captures
+- [ ] For a QML or 3D change: a link to the nightly run on the branch whose artifacts contain the captures
 
 ## Toolchain
 

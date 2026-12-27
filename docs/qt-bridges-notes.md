@@ -147,7 +147,7 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
 
 qtbridge 0.3.0 aborted in optimised builds when a model reset re-entered the
 model proxy. qtbridge 0.4.1 has the correction. Debug builds did not show the
-defect, thus CI also runs the quick gate walk on a release build.
+defect, thus the nightly also runs the quick gate walk on a release build.
 
 ### Worker threads
 

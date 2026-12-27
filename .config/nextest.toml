@@ -31,8 +31,8 @@ test-threads = 4
 inherits = "ci"
 slow-timeout = { period = "300s", terminate-after = 2 }
 
-# The gate walk: 92 s in CI's full walk, 70 s in the captures walk and up
-# to 59 s in the nightly native walks. Slow at 120 s, ended at 360 s.
+# The gate walk: approximately 140 s in the nightly full walk with Mesa and up to
+# 59 s in the nightly native walks. Slow at 120 s, ended at 360 s.
 [[profile.default.overrides]]
 filter = 'binary(qml_runtime_gate) & test(=shell_walk_produces_no_qml_runtime_errors)'
 slow-timeout = { period = "120s", terminate-after = 3 }
