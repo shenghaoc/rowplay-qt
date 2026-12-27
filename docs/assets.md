@@ -160,7 +160,7 @@ modelled in Blender through the Blender MCP server; the steps are in
 [tools/blender/velodrome.md](../tools/blender/velodrome.md).
 `export_velodrome.py` writes `velodrome.glb` (nine meshes, no materials)
 and `velodrome-line.json` (the edges of the track at each of its 493
-columns, and the box of the hall). `rowplay_viewmodel::replay::velodrome` reads the line at build
+columns, and the box of the hall). `rowplay_geometry::velodrome` reads the line at build
 time: the riders ride it. `velodrome-track.frag` paints the track from its
 texture coordinates. The colours are in `TrackPalette`
 (`rowplay_core::replay::theme`).
@@ -349,7 +349,7 @@ The files of `authored/` use 99.5 % of the 26 MiB budget: 0.12 MiB is free. Befo
 a modelled asset, get a decision on the budget.
 
 ADR 0021 gives the triangle budget of the athlete. `export_athlete.py` and
-`athlete::TRIANGLE_CEILING` in `rowplay-viewmodel` hold the ceiling. The
+`athlete::TRIANGLE_CEILING` in `rowplay-geometry` hold the ceiling. The
 numbers for each region are a guide, not limits.
 
 The same test file also holds these facts:

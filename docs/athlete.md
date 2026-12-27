@@ -50,9 +50,9 @@ weight, run this script and then export the athlete with the new SHA-256.
 
 ## Skeleton and contract
 
-The GLB is the only description of the athlete. `replay::athlete` in
-`rowplay-viewmodel` reads it, also when `rowplay-app` builds. Each fault
-is a named `AthleteError`.
+The GLB is the only description of the athlete. `athlete` in
+`rowplay-geometry` reads it, also in the build script of `rowplay-app`. Each
+fault is a named `AthleteError`.
 
 The skin has 53 joints. The name of a joint is `athlete` and then its part
 (`athleteLeftHand`). The name is also the role of the joint.
@@ -93,8 +93,8 @@ The reader applies these limits:
 
 ## Pose solver
 
-ADR 0022 gives the rules of the pose solver. `replay::body` in
-`rowplay-viewmodel` contains the solver (`BodySolver`).
+ADR 0022 gives the rules of the pose solver. `rowplay_geometry::body`
+contains the solver (`BodySolver`).
 
 ### RowErg and BikeErg
 
@@ -134,7 +134,7 @@ from the tip to the centre of the grip channel, which is 30 mm less. Thus
 strokes. The basket is 26 mm above the tip. The feet and the skis are
 0.22 m apart, on the two tracks.
 
-ADR 0025 gives the layout of the frame (`replay::frame`).
+ADR 0025 gives the layout of the frame (`rowplay_geometry::frame`).
 [docs/ci-and-releases.md](ci-and-releases.md) gives the pose budget.
 
 ## Contact truth
@@ -188,7 +188,7 @@ minute.
 | Digit counted as seated | 4 mm band | `the_grip_seats_the_recorded_digits` |
 | Grip surface model against the drawn triangles | 2 mm | `a_digit_seated_on_the_model_touches_the_drawn_grip` |
 
-The last check is in `replay::grip_surface`. The other checks are in
+The last check is in `rowplay_geometry::grip_surface`. The other checks are in
 `tests/athlete_body.rs` and `tests/athlete_checks.rs`.
 
 ### Ranges of motion
@@ -222,10 +222,10 @@ that no test shows. All pinned angles are in their ranges.
 Run these commands from the repository root:
 
 ```sh
-cargo test -p rowplay-viewmodel
-cargo test -p rowplay-viewmodel --test athlete_checks -- --ignored --nocapture print_the_measurements
-cargo run -p rowplay-viewmodel --example contact_probe -- --dense
-cargo run -p rowplay-viewmodel --example grip_surfaces
+cargo test -p rowplay-geometry
+cargo test -p rowplay-geometry --test athlete_checks -- --ignored --nocapture print_the_measurements
+cargo run -p rowplay-geometry --example contact_probe -- --dense
+cargo run -p rowplay-geometry --example grip_surfaces
 ```
 
 `contact_probe` prints the grip closure, the hand targets, the residuals
@@ -250,8 +250,8 @@ mesh against the drawn equipment, and only for the SkiErg thumb. Use these
 
 `rowplay_geometry::hand_grip` solves the grip closure one time for each
 sport and each hand. The result is a table of rotations for the finger
-helpers (`GripTable` in `replay::grip`). The scene applies the table, and
-then the hand moves as one unit.
+helpers (`GripTable` in `rowplay_geometry::grip`). The scene applies the
+table, and then the hand moves as one unit.
 
 The centre of the grip channel is the palm contact plus the seat flesh plus
 the seat radius (`HandFrame::channel_centre`). The stage limits are 1.57,
@@ -276,8 +276,8 @@ allowance.
 ### Grip surfaces
 
 The grip closure holds each hand on the surface of the drawn equipment.
-`replay::grip_surface` measures each surface from the GLB that the scene
-draws. `build.rs` of `rowplay-app` does the measurement and embeds the
+`rowplay_geometry::grip_surface` measures each surface from the GLB that the
+scene draws. `build.rs` of `rowplay-app` does the measurement and embeds the
 result. If the measurement cannot use a mesh, the build fails and gives the
 sport and the node.
 
@@ -350,8 +350,8 @@ abduction axis is the pad direction made square to the bone, and the
 flexion axis is the bone × the abduction axis. The pad direction is the
 first harmonic of the flesh depth around the distal thumb bone: 72 rays at
 each of 4 stations, from 30 % to 75 % of the bone
-(`replay::hand_flesh::thumb_pad`). It is 7.3° (right) and 0.2° (left)
-from the normal of the drawn thumbnail faces.
+(`rowplay_geometry::hand_flesh::thumb_pad`). It is 7.3° (right) and 0.2°
+(left) from the normal of the drawn thumbnail faces.
 
 **Ranges.** The ranges are measured on the posed metacarpal against the
 hand, and each value must be inside its range:
@@ -380,8 +380,8 @@ fingertips:
 - No point of the proximal and the distal phalanx goes into the grip or a
   finger. The flesh at each point is measured on the mesh: the depth along
   the pad direction made square to the bone, at 9 points of each thumb bone
-  (`replay::hand_flesh::thumb_flesh`). The metacarpal is not tested: it is
-  in the thenar, which the seat of the hand on the grip places (#362).
+  (`rowplay_geometry::hand_flesh::thumb_flesh`). The metacarpal is not tested:
+  it is in the thenar, which the seat of the hand on the grip places (#362).
 - The skin of the distal phalanx, the tip and the pad included, and the
   MCP and the IP are below the top of the grip at every pivot of the pole
   in the hand, from 0° to 24.52° (left) and 23.08° (right). That is the
@@ -390,12 +390,12 @@ fingertips:
   is exact: at an end or at its one minimum (`GripTop::below`). The skin is the
   vertices that bound the distal phalanx in 400 directions, posed by their
   skin weights to the three thumb bones as the drawn skin is
-  (`replay::hand_flesh::thumb_distal_skin`).
+  (`rowplay_geometry::hand_flesh::thumb_distal_skin`).
 
 The pad need not touch anything. The back of each finger is measured on
 the mesh: rays from the bone axis along the bone +Z, against the faces of
 the digit, at the stations of the [digit flesh](#digit-flesh)
-(`replay::hand_flesh::finger_backs`). On this mesh the fingernails are
+(`rowplay_geometry::hand_flesh::finger_backs`). On this mesh the fingernails are
 within 33° of the bone +Z.
 
 **Search.** A grid of 5° in the CMC and 0.125 rad in the MCP and IP gives

@@ -10,12 +10,16 @@ decisions.
 The dependency direction is app → viewmodel → platform → core → geometry
 (ADR 0006).
 
-`rowplay-geometry` contains the maths of the 3D replay: the motion of the
-athlete, the grips and the equipment.
+`rowplay-geometry` contains the 3D replay in numbers: the motion and the
+pose of the athlete, the equipment, the courses and the contracts of the
+assets.
 
-- No I/O.
-- It depends on no other crate of the workspace.
-- `glam` gives its vector and quaternion types.
+- No I/O. A reader gets a byte slice.
+- The build script of `rowplay-app` uses it, and no other crate of the
+  workspace, to validate the assets and to write the tables and the QML of
+  the scene.
+- `glam` gives its vector and quaternion types. `gltf` reads the assets
+  with no file import, no URI import and no image decode.
 
 `rowplay-core` contains the domain logic.
 
@@ -38,11 +42,9 @@ display strings, date display, chart series, settings validation and
 navigation state.
 
 - No I/O.
-- It can use `serde`, `serde_json`, `chrono`, `chrono-tz`, `thiserror`,
-  `strum`, `glam` and `gltf`. `strum` derives the variant tables and string
-  ids of the enums. `glam` gives the vector and quaternion types of the
-  replay maths. `gltf` reads the replay assets from byte slices, with no file
-  import, no URI import and no image decode.
+- It can use `serde_json`, `chrono`, `chrono-tz`, `thiserror`, `strum`,
+  `glam` and `noise`. `strum` derives the variant tables and string ids of
+  the enums.
 - Format all numbers and dates that the user sees in this crate or in
   `rowplay-core`. Do not format data values in QML: no `toFixed`, no
   `toLocaleString` and no JS `Date`.

@@ -12,22 +12,22 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use rowplay_core::models::Sport;
+use rowplay_geometry::Sport;
+use rowplay_geometry::anchors::ROW_SEAT_CARRIAGE;
+use rowplay_geometry::athlete::{Athlete, BoneRole, Side, read_athlete};
+use rowplay_geometry::body::{BodySolver, JointPose, skin_locals};
+use rowplay_geometry::equipment::{
+    BLADE_OFFSET, oar_rotations_from_yaws, quat_mul, rower_seat_position,
+};
+use rowplay_geometry::glb::{MeshTriangles, node_triangles};
+use rowplay_geometry::grip::{GripTable, athlete_grip_table, warped_cycle};
+use rowplay_geometry::grip_surface::{GripMeshes, GripSurfaces};
 use rowplay_geometry::rig_pose::{
     ROW_SEAT_CATCH, ROW_SEAT_TRAVEL, RowerRigPose, SportRigPose, solve_rig_pose,
 };
 use rowplay_geometry::row_equipment::{OARLOCK, SCULL_COLLAR_INSET, oarlock};
+use rowplay_geometry::rowing_shell::HullSections;
 use rowplay_geometry::stroke_model::fallback_stroke_pose;
-use rowplay_viewmodel::replay::anchors::ROW_SEAT_CARRIAGE;
-use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side, read_athlete};
-use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};
-use rowplay_viewmodel::replay::equipment::{
-    BLADE_OFFSET, oar_rotations_from_yaws, quat_mul, rower_seat_position,
-};
-use rowplay_viewmodel::replay::glb::{MeshTriangles, node_triangles};
-use rowplay_viewmodel::replay::grip::{GripTable, athlete_grip_table, warped_cycle};
-use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
-use rowplay_viewmodel::replay::rowing_shell::HullSections;
 
 use glam::{DMat4, DQuat, DVec3};
 use strum::VariantArray as _;

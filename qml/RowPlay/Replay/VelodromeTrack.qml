@@ -5,7 +5,7 @@ import RowPlay
 
 // The surface of the velodrome: velodrome-track.frag paints it from the
 // texture coordinates of the track mesh. The colours come from the theme
-// (Replay.trackColors), the lines from rowplay_viewmodel::replay::velodrome
+// (Replay.trackColors), the lines from rowplay_geometry::velodrome
 // (Replay.trackPaint).
 CustomMaterial {
     // From Medium up the timber shows its boards.

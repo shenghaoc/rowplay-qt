@@ -34,7 +34,7 @@ release adds clippy lints.
 The workspace job also runs two tests in a release build. The debug test run
 skips them.
 
-- The pose-solve budget (`crates/rowplay-viewmodel/tests/pose_budget.rs`).
+- The pose-solve budget (`crates/rowplay-geometry/tests/pose_budget.rs`).
   The pose of the athlete and the ghost must take less than 1 ms for each
   frame, for each sport. The value is the mean of the fastest of three
   sweeps, not a limit for one frame.

@@ -14,9 +14,9 @@
 
 use std::sync::LazyLock;
 
-use rowplay_viewmodel::replay::athlete::{Athlete, ShapeVertex, read_athlete, shape_vertices};
-use rowplay_viewmodel::replay::glb::{self, V3Library};
-use rowplay_viewmodel::replay::grip_surface::GripSurfaces;
+use rowplay_geometry::athlete::{Athlete, ShapeVertex, read_athlete, shape_vertices};
+use rowplay_geometry::glb::{self, V3Library};
+use rowplay_geometry::grip_surface::GripSurfaces;
 
 static LIBRARY: LazyLock<V3Library> = LazyLock::new(|| {
     glb::validate_v3(include_bytes!(
@@ -36,12 +36,12 @@ static ATHLETE: LazyLock<Athlete> =
 )]
 static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
     use glam::DVec3;
+    use rowplay_geometry::bike::BikeFit;
+    use rowplay_geometry::grip_surface::{MeasuredGrip, MeasuredThumbWrap};
     use rowplay_geometry::hand_grip::{
         FingerFlesh, GripSection, GripShape, GripSurface, StationFlesh, ThumbSkinPoint,
         ThumbWrapPose,
     };
-    use rowplay_viewmodel::replay::bike::BikeFit;
-    use rowplay_viewmodel::replay::grip_surface::{MeasuredGrip, MeasuredThumbWrap};
     include!(concat!(env!("OUT_DIR"), "/replay_grip_surfaces.rs"))
 });
 
@@ -125,7 +125,7 @@ pub(crate) fn validate_on_disk(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rowplay_viewmodel::replay::grip_surface::GripMeshes;
+    use rowplay_geometry::grip_surface::GripMeshes;
 
     fn asset(path: &str) -> Vec<u8> {
         let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -6,7 +6,7 @@ import RowPlay
 
 // The SkiErg course: the snow ring, the two packed lanes with their grooves,
 // the comb marks and the gates. build.rs makes the meshes and the instance
-// tables (rowplay_viewmodel::replay::piste).
+// tables (rowplay_geometry::piste).
 Node {
     id: course
     required property int tier

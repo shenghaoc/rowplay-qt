@@ -117,7 +117,7 @@ pub struct StrokePose {
     /// divided by its cycles.
     pub stroke_meters: f64,
     /// Blend key of the SkiErg reference strokes
-    /// (`rowplay_viewmodel::replay::stroke_clip`), m. In the drive it is
+    /// (`crate::stroke_clip`), m. In the drive it is
     /// [`Self::stroke_meters`]. In the recovery it eases to the next stroke
     /// distance, thus the next plant has no step.
     pub blend_meters: f64,

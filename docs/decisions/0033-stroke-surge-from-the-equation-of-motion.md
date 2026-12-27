@@ -28,9 +28,8 @@ playback gave different frames.
   periodic condition gives it.
 - The body of the rower is the posed athlete: the centre of mass is that of
   the segment masses of Winter (2009) on the joints of the posed skeleton
-  (`rowplay-viewmodel::replay::body::mass`). `rower_centre` in
-  `rowplay-geometry` has it as a record of two tables, which a test
-  compares with the posed body.
+  (`rowplay-geometry::body::mass`). `rower_centre` has it as a record of
+  two tables, which a test compares with the posed body.
 - `A` is from 0 to 1. It is 0 at the edge of a rest, and it becomes smaller
   where the surge is faster than the mean speed. The distance never
   decreases.

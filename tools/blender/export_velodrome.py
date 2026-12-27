@@ -21,7 +21,7 @@ writes
 - `velodrome-line.json`: the edges of the track at each column of the
   track mesh, in the axes of the GLB, and the box of the hall (the bounds
   of the shell) for the hall probe. The replay route reads it at build
-  time (`rowplay_viewmodel::replay::velodrome`), thus the route and the
+  time (`rowplay_geometry::velodrome`), thus the route and the
   track cannot drift apart.
 
 The collection `rowplay-velodrome` holds `velodrome-track`, `velodrome-hall`,

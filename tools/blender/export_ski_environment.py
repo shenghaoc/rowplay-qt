@@ -28,7 +28,7 @@ files and from the structures and the floodlights of the SkiErg dressing,
 read from the exported `ski-dressing.glb` and its floodlight table, each at
 the tiers that show it.
 
-The course comes from `rowplay_viewmodel::replay::piste`
+The course comes from `rowplay_geometry::piste`
 (`environment_contract`). `just blender` gives it to `build_all.py`
 as `--ski-course`, thus this script has no copy of the course dimensions.
 """

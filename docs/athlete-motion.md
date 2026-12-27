@@ -197,7 +197,7 @@ the pole length and the poling share.
 ## Blend
 
 `stroke_clip` reads the clips. `BodySolver::pose_stroke`
-(`crates/rowplay-viewmodel/src/replay/body/stroke.rs`) blends them.
+(`crates/rowplay-geometry/src/body/stroke.rs`) blends them.
 
 - **Blend key.** `SkiErgRigPose::blend_meters` is the distance of the
   stroke in contact. In the recovery it is
@@ -263,7 +263,7 @@ the poles roll with `StrokePosed::torso_lean`.
 
 ## Tests
 
-The tests are in `crates/rowplay-viewmodel/tests/athlete_checks.rs`. A
+The tests are in `crates/rowplay-geometry/tests/athlete_checks.rs`. A
 cycle has 2,000 steps. The sweep uses each tenth of a metre from 5.7 to
 9.4 m, and 2.2, 3.9, 5.0 and 12 m.
 

@@ -9,7 +9,7 @@ retries = 0
 fail-fast = false
 test-threads = "num-cpus"
 # Mark a test slow at 60 s and end it at 120 s. The slowest ordinary tests
-# (rowplay-viewmodel's athlete_checks) take up to 57 s on a 12-thread
+# (rowplay-geometry's athlete_checks) take up to 57 s on a 12-thread
 # Windows laptop with other builds running, and their whole binary 40 s in
 # CI. nextest ends the test's process
 # group (Unix) or job object (Windows), thus also a QML test's child

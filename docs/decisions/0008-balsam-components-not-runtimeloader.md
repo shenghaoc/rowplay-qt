@@ -26,7 +26,7 @@ glTF `extras`.
   overrides the path.
 - The generated module `RowPlay.ReplayAssets` is a separate `rcc --binary`
   bundle.
-- At build time, `rowplay_viewmodel::replay::glb::validate_v3` examines the
+- At build time, `rowplay_geometry::glb::validate_v3` examines the
   same rig pack bytes that `balsam` converts. If the pack does not agree
   with its contract, the build fails and names the slot, template or node
   path.

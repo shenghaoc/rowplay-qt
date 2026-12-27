@@ -28,8 +28,8 @@ two actively.
    - `crates/rowplay-app/src/replay/assets.rs` embeds each such asset with
      `include_bytes!` and reads it one time, at first use, behind
      `std::sync::LazyLock`.
-   - The readers are in `rowplay_viewmodel::replay`. They read the mesh
-     roles and leaf bounds of the V3 pack, and the athlete.
+   - The readers are in `rowplay-geometry`. They read the mesh roles and
+     leaf bounds of the V3 pack, and the athlete.
    - If a value takes more than approximately 20 ms to compute in a
      release build, `build.rs` computes it. `build.rs` writes a Rust table
      of that type with plain `write!` lines. The measured grip surfaces

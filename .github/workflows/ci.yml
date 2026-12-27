@@ -111,7 +111,7 @@ jobs:
       # optimised code only, thus this test runs in a release build.
       - name: Pose-solve budget (release)
         if: env.RUN_CODE != 'false'
-        run: cargo nextest run --profile ci --release -p rowplay-viewmodel --test pose_budget --no-capture
+        run: cargo nextest run --profile ci --release -p rowplay-geometry --test pose_budget --no-capture
       # The hero-fit table takes minutes in a debug build, thus this test
       # runs in a release build.
       - name: Hero-fit bounds (release)

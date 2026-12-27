@@ -13,32 +13,33 @@ use qtbridge::qobject;
 use rowplay_core::demo::DEFAULT_WORKOUT_ID;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::engine::ReplaySpeed;
+use rowplay_geometry::athlete::{Athlete, BoneRole, Side};
+use rowplay_geometry::body::BodySolver;
+use rowplay_geometry::course::{AccentCues, Lane, Placement};
+use rowplay_geometry::equipment::{
+    accent_rotation, crank_rotation, layout_json as equipment_layout_json, pole_rotation,
+    pole_visual_rotation, write_rower_frame, yaw_rotation,
+};
+use rowplay_geometry::frame;
+use rowplay_geometry::grip::{athlete_grip_table, warped_cycle};
+use rowplay_geometry::materials::MaterialRole;
 use rowplay_geometry::motion::PerfGovernor;
 use rowplay_geometry::motion_graph::sample_motion_graph;
+use rowplay_geometry::pose::{PolePlacement, rig_targets};
 use rowplay_geometry::quality::RenderQuality;
 use rowplay_geometry::rig_pose::{SportRigPose, solve_rig_pose};
 use rowplay_geometry::row_equipment::crossover_boat_roll;
 use rowplay_geometry::stroke_model::{StrokePose, catch_transitions, reduced_motion};
+use rowplay_geometry::{anchors, glb};
 use rowplay_platform::logging::logger;
-use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
-use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::camera::{CameraInput, CameraState, chase_on, mirror_view};
-use rowplay_viewmodel::replay::course::{AccentCues, Lane, Placement};
-use rowplay_viewmodel::replay::equipment::{
-    accent_rotation, crank_rotation, layout_json as equipment_layout_json, pole_rotation,
-    pole_visual_rotation, write_rower_frame, yaw_rotation,
-};
-use rowplay_viewmodel::replay::frame;
-use rowplay_viewmodel::replay::grip::{athlete_grip_table, warped_cycle};
 use rowplay_viewmodel::replay::hud::{
     hud_bundle, hud_numbers, hud_strings, race_finished, rest_bundle,
 };
-use rowplay_viewmodel::replay::materials::MaterialRole;
-use rowplay_viewmodel::replay::pose::{PolePlacement, rig_targets};
+use rowplay_viewmodel::replay::palette;
 use rowplay_viewmodel::replay::race::Race;
 use rowplay_viewmodel::replay::tier::tier_settings_json;
 use rowplay_viewmodel::replay::water;
-use rowplay_viewmodel::replay::{anchors, glb, palette};
 
 use crate::backend::{AppState, trace};
 use crate::replay::assets;
@@ -300,7 +301,7 @@ impl Default for ReplayBackend {
             sky_colors: serde_json::Value::Null,
             ground_color: String::new(),
             track_colors: serde_json::Value::Null,
-            track_paint: rowplay_viewmodel::replay::velodrome::paint_json(),
+            track_paint: rowplay_geometry::velodrome::paint_json(),
             snow_colors: serde_json::Value::Null,
             dressing_colors: serde_json::Value::Null,
             live_paint: String::new(),
@@ -1813,7 +1814,7 @@ impl ReplayBackend {
 /// Writes the BikeErg equipment: the crank, the wheels and the two pedals.
 /// The dimensions come from the markers of the drawn bicycle.
 fn write_bike_frame(frame: &mut [f32], bike: &rowplay_geometry::rig_pose::BikeErgRigPose) {
-    use rowplay_viewmodel::replay::athlete::Side;
+    use rowplay_geometry::athlete::Side;
     let fit = &assets::embedded_grip_surfaces().bike;
     write_quat(frame, frame::EQ_CRANK, crank_rotation(bike.crank_angle));
     write_quat(

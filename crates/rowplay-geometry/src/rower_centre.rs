@@ -2,7 +2,7 @@
 //! The centre of mass of the rower through the stroke.
 //!
 //! The values are the centre of mass of the posed athlete
-//! (`rowplay_viewmodel::replay::body::mass`: the segment masses of Winter on
+//! (`crate::body::mass`: the segment masses of Winter on
 //! the joints of the posed skeleton), in the frame of the shell: metres
 //! toward the bow from the seat datum, and metres up.
 //!

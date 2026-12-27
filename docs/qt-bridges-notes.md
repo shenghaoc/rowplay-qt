@@ -49,7 +49,7 @@ and `https://qt-project.atlassian.net/browse/QTBRIDGES`.
   (`Replay.poseFrame`). QML reads the offsets from `Replay.frameLayout`.
   Structured constants are `serde_json::Value` properties.
 - Code: `crates/rowplay-app/src/backend/replay.rs`,
-  `crates/rowplay-viewmodel/src/replay/frame.rs`,
+  `crates/rowplay-geometry/src/frame.rs`,
   `qml/RowPlay/Replay/ReplayScene.qml`.
 
 ### A `serde_json::Value` property converts on each read

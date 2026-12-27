@@ -58,6 +58,25 @@ equivalent.
 | `crates/rowplay-geometry/src/wrist.rs` | `handGrip.ts`, `rigV4.ts`, `renderer3dV4Motion.ts` | `ReplayAthleteContactSolver.swift` | Channel orientation, wrist budgets. |
 | `crates/rowplay-geometry/src/arm_ik.rs` | — | — | Tolani et al. 2000, Kallmann 2008. |
 | `crates/rowplay-geometry/src/joint_angles.rs` | — | — | ISB convention (Wu et al. 2005). The file gives the source of each range. |
+| `crates/rowplay-geometry/src/glb.rs` | `renderer3dAssets.ts` (`collectReplayAssetTemplateLibrary`, role and slot lists) | `Replay3D/ReplayAssetCatalog.swift`, `ReplayAssetLibrary.swift` | V3 pack contract reader. |
+| `crates/rowplay-geometry/src/materials.rs` | `renderer3dAssets.ts` (`ReplayAssetMaterialResolver`), `renderer3dV4Assets.ts` (`REPLAY_V4_SURFACE_ROLES`) | `ReplayAthleteMaterialLibrary.swift`, `ReplaySportRig.swift` | 15 roles. |
+| `crates/rowplay-geometry/src/anchors.rs` | `static/replay-assets/README.md`, `renderer3dAssets.ts` (`setReplayAssetTemplateAnchor`) | `ReplayAssetCatalog.swift` | |
+| `crates/rowplay-geometry/src/course.rs` | `renderer3d.ts` (`placeAvatar`, `SPORT_PROFILES`), `renderer3dAvatarKit.ts` | — | The RowErg's exported line, as a circuit with the return lane for each boat (ADR 0038), and the velodrome's measuring line at a scale of 1; the SkiErg keeps the web's loop (30 m and 26 m) as a route with a scale of 0.19 and a lane offset of −4 m. |
+| `crates/rowplay-geometry/src/route.rs` | — | — | rowplay-qt only (ADR 0030). A circuit with a way in is ADR 0038. |
+| `crates/rowplay-geometry/src/velodrome.rs`, `qml/RowPlay/Replay/BikeCourse.qml`, `qml/RowPlay/Replay/velodrome-track.frag` | `renderer3d.ts` (`makeLaneGeometry`, `addBikeCourseDetails`) | — | The track is modelled in `assets/replay/authored/velodrome.blend` (ADR 0029); its geometry and markings follow the UCI sources, not the web. |
+| `crates/rowplay-geometry/src/piste.rs`, `qml/RowPlay/Replay/SkiCourse.qml` | `renderer3d.ts` (`addSkierCourseDetails`, the course ring and its edge lines) | — | The layout is the web's. The lanes and grooves are flat strips, not tubes. |
+| `crates/rowplay-geometry/src/equipment.rs` | `renderer3dRowAvatar.ts`, `renderer3dSkiAvatar.ts`, `renderer3dBikeAvatar.ts` | `ReplayRowerRig.swift` | Quaternions for QML. |
+| `crates/rowplay-geometry/src/pose.rs` | `rowRig.ts` | `ReplayRigPose.swift` | Contact targets. The BikeErg targets are the markers of `bike.glb`. |
+| `crates/rowplay-geometry/src/body.rs` | `renderer3dRowAvatar.ts` (`placeUpperBody`, `placeArms`), `rowRig.ts` (`solveRowerOarYaw`), `renderer3dBikeAvatar.ts` (`placeBikeTorso`) | `ReplayAthleteRig.swift` | ADR 0022. |
+| `crates/rowplay-geometry/src/body/stroke.rs`, `crates/rowplay-geometry/src/stroke_clip.rs` | — | — | SkiErg reference strokes: [athlete-motion.md](athlete-motion.md). |
+| `crates/rowplay-geometry/src/body/deformation.rs` | — | — | ADR 0025. |
+| `crates/rowplay-geometry/src/grip.rs` | `renderer3d.ts` (`gripContractFor`), the three avatar files | — | |
+| `crates/rowplay-geometry/src/grip_surface.rs` | — | — | Measured on the drawn equipment. |
+| `crates/rowplay-geometry/src/hand_flesh.rs` | — | — | The finger backs and the thumb pad, measured on the athlete mesh. |
+| `crates/rowplay-geometry/src/athlete.rs` | `rowplay-athlete-v4.contract.json` (names, hierarchy) | `ReplayAthleteCatalog.swift` | ADR 0021. |
+| `crates/rowplay-geometry/src/venue.rs`, `crates/rowplay-geometry/src/venue_runtime.rs` | `renderer3dEnvironment.ts`, `renderer3dVenueKit.ts` | `ReplayEnvironment*.swift` | Contract check, shadow roles, height changes. `crates/rowplay-geometry/src/venue_qml.rs` writes them, the materials and the instance groups of the 4 venue variants (the SkiErg) into the balsam QML at build time. |
+| `crates/rowplay-geometry/src/frame.rs` | — | `ReplayFrame` | 255 floats. |
+| `crates/rowplay-geometry/src/rowing_shell.rs`, `crates/rowplay-geometry/src/ski_pole.rs`, `crates/rowplay-geometry/src/bike.rs`, `crates/rowplay-geometry/src/environment.rs`, `crates/rowplay-geometry/src/dressing.rs`, `crates/rowplay-geometry/src/instance_table.rs` | — | — | Checks of the authored assets. |
 
 ### `rowplay-core`
 
@@ -123,31 +142,12 @@ equivalent.
 
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
-| `crates/rowplay-viewmodel/src/replay/glb.rs` | `renderer3dAssets.ts` (`collectReplayAssetTemplateLibrary`, role and slot lists) | `Replay3D/ReplayAssetCatalog.swift`, `ReplayAssetLibrary.swift` | V3 pack contract reader. |
-| `crates/rowplay-viewmodel/src/replay/materials.rs` | `renderer3dAssets.ts` (`ReplayAssetMaterialResolver`), `renderer3dV4Assets.ts` (`REPLAY_V4_SURFACE_ROLES`) | `ReplayAthleteMaterialLibrary.swift`, `ReplaySportRig.swift` | 15 roles. |
 | `crates/rowplay-viewmodel/src/replay/palette.rs` | `renderer3d.ts` (venue environments, `SUN_OFFSETS`, `SHADOW_TARGET_HEIGHT`) | `Replay3DSceneBuilder.swift`, `ReplayEnvironmentPlan.swift` | |
-| `crates/rowplay-viewmodel/src/replay/anchors.rs` | `static/replay-assets/README.md`, `renderer3dAssets.ts` (`setReplayAssetTemplateAnchor`) | `ReplayAssetCatalog.swift` | |
 | `crates/rowplay-viewmodel/src/replay/camera.rs` | `renderer3d.ts` (`CAMERA_RIGS`, `BASE_CAMERA_FOV`, `SPEED_CAMERA_FOV_GAIN`) | `ReplayCamera.swift`, `ReplayCameraController.swift` | `mirror_view` has no source. The lens follows the speed of the distance curve with no smoothing (ADR 0031). The lag is along the lane and across it (`chase_on`, ADR 0038); the web's lag is in the scene. |
-| `crates/rowplay-viewmodel/src/replay/course.rs` | `renderer3d.ts` (`placeAvatar`, `SPORT_PROFILES`), `renderer3dAvatarKit.ts` | — | The RowErg's exported line, as a circuit with the return lane for each boat (ADR 0038), and the velodrome's measuring line at a scale of 1; the SkiErg keeps the web's loop (30 m and 26 m) as a route with a scale of 0.19 and a lane offset of −4 m. |
-| `crates/rowplay-viewmodel/src/replay/route.rs` | — | — | rowplay-qt only (ADR 0030). A circuit with a way in is ADR 0038. |
-| `crates/rowplay-viewmodel/src/replay/velodrome.rs`, `qml/RowPlay/Replay/BikeCourse.qml`, `qml/RowPlay/Replay/velodrome-track.frag` | `renderer3d.ts` (`makeLaneGeometry`, `addBikeCourseDetails`) | — | The track is modelled in `assets/replay/authored/velodrome.blend` (ADR 0029); its geometry and markings follow the UCI sources, not the web. |
-| `crates/rowplay-viewmodel/src/replay/piste.rs`, `qml/RowPlay/Replay/SkiCourse.qml` | `renderer3d.ts` (`addSkierCourseDetails`, the course ring and its edge lines) | — | The layout is the web's. The lanes and grooves are flat strips, not tubes. |
-| `crates/rowplay-viewmodel/src/replay/equipment.rs` | `renderer3dRowAvatar.ts`, `renderer3dSkiAvatar.ts`, `renderer3dBikeAvatar.ts` | `ReplayRowerRig.swift` | Quaternions for QML. |
-| `crates/rowplay-viewmodel/src/replay/pose.rs` | `rowRig.ts` | `ReplayRigPose.swift` | Contact targets. The BikeErg targets are the markers of `bike.glb`. |
-| `crates/rowplay-viewmodel/src/replay/body.rs` | `renderer3dRowAvatar.ts` (`placeUpperBody`, `placeArms`), `rowRig.ts` (`solveRowerOarYaw`), `renderer3dBikeAvatar.ts` (`placeBikeTorso`) | `ReplayAthleteRig.swift` | ADR 0022. |
-| `crates/rowplay-viewmodel/src/replay/body/stroke.rs`, `crates/rowplay-viewmodel/src/replay/stroke_clip.rs` | — | — | SkiErg reference strokes: [athlete-motion.md](athlete-motion.md). |
-| `crates/rowplay-viewmodel/src/replay/body/deformation.rs` | — | — | ADR 0025. |
-| `crates/rowplay-viewmodel/src/replay/grip.rs` | `renderer3d.ts` (`gripContractFor`), the three avatar files | — | |
-| `crates/rowplay-viewmodel/src/replay/grip_surface.rs` | — | — | Measured on the drawn equipment. |
-| `crates/rowplay-viewmodel/src/replay/hand_flesh.rs` | — | — | The finger backs and the thumb pad, measured on the athlete mesh. |
-| `crates/rowplay-viewmodel/src/replay/athlete.rs` | `rowplay-athlete-v4.contract.json` (names, hierarchy) | `ReplayAthleteCatalog.swift` | ADR 0021. |
 | `crates/rowplay-viewmodel/src/replay/hud.rs` | `routes/replay/[id]/+page.svelte` | `ReplayRivalGapFormatting` | |
 | `crates/rowplay-viewmodel/src/replay/race.rs` | `comparabilityGuard.ts`, `engine.ts` | `ReplayRaceGap.swift` | |
 | `crates/rowplay-viewmodel/src/replay/tier.rs` | `renderer3d.ts` (`QUALITY`) | `ReplayRenderConfiguration` | |
-| `crates/rowplay-viewmodel/src/replay/venue.rs`, `crates/rowplay-viewmodel/src/replay/venue_runtime.rs` | `renderer3dEnvironment.ts`, `renderer3dVenueKit.ts` | `ReplayEnvironment*.swift` | Contract check, shadow roles, height changes. `crates/rowplay-viewmodel/src/replay/venue_qml.rs` writes them, the materials and the instance groups of the 4 venue variants (the SkiErg) into the balsam QML at build time. |
 | `crates/rowplay-viewmodel/src/replay/water.rs` | `renderer3d.ts` (`WakeTrail`, catch spray, drive mist) | `ReplayWakeHistory` | [water-effects.md](water-effects.md). The wake is at the drawn hull with the rate of the hull speed, and the spray has the speed of the blade at its entry (ADR 0039); the web has the mean distance and an authored velocity. |
-| `crates/rowplay-viewmodel/src/replay/frame.rs` | — | `ReplayFrame` | 255 floats. |
-| `crates/rowplay-viewmodel/src/replay/rowing_shell.rs`, `crates/rowplay-viewmodel/src/replay/ski_pole.rs`, `crates/rowplay-viewmodel/src/replay/bike.rs`, `crates/rowplay-viewmodel/src/replay/environment.rs`, `crates/rowplay-viewmodel/src/replay/dressing.rs`, `crates/rowplay-viewmodel/src/replay/instance_table.rs` | — | — | Checks of the authored assets. |
 
 ### `rowplay-app`, QML and catalogues
 
@@ -183,7 +183,7 @@ equivalent.
 | `tools/blender/skierg_stroke.py` | `SKI_HEAD_GAZE_COUNTER_TILT` only | — | Published double poling data. |
 | `assets/replay/authored/rowing-shell.glb`, `rowing-shell.blend`, `tools/blender/rowing_shell.py` | `rowRig.ts` grip | — | |
 | `assets/replay/authored/ski-pole.glb`, `ski-equipment.blend` | — | — | Our model. The node names are those of the V3 pack. |
-| `assets/replay/authored/bike.blend`, `bike.glb`, `tools/blender/bike.py`, `crates/rowplay-viewmodel/src/replay/bike.rs` | — | — | A track bicycle of this project. [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md) gives the sources of its dimensions. |
+| `assets/replay/authored/bike.blend`, `bike.glb`, `tools/blender/bike.py`, `crates/rowplay-geometry/src/bike.rs` | — | — | A track bicycle of this project. [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md) gives the sources of its dimensions. |
 | `qml/RowPlay/Replay/SkiSky.qml`, `qml/RowPlay/Replay/ski-sky.frag` | `renderer.ts` (`VENUES_*`), `renderer3d.ts` (`SUN_OFFSETS`) | — | SkiErg sky. The web has no clouds. |
 | `tools/blender/export_environment.py`, `tools/blender/export_dressing.py`, `tools/blender/impostors.py`, `tools/blender/water.py` | the venue builder, for the kinds of structure | — | Rowing venue (ADR 0016). |
 | `tools/blender/export_ski_environment.py`, `qml/RowPlay/Replay/SkiEnvironment.qml` | sectors of the hills and the snowbanks of the venue builder, and the tree sites of its bake | — | SkiErg terrain, snowdrifts and conifer forest (ADR 0016). |
@@ -318,7 +318,7 @@ in the Rust column shows that the port follows Studio.
 | Area | Web | Studio | Rust | Reason |
 | --- | --- | --- | --- | --- |
 | Athlete | Vendored hero pack | Converted pack | `rowplay-athlete.glb`, modelled on a CC0 base. Only bone names and hierarchy are from the web. | ADR 0021. |
-| Athlete motion | Three clips, bent by IK passes | Procedural rig pose | RowErg and BikeErg: `replay::body`, no clips, each step a function of the step. | ADR 0022. The clips do not fit this body. |
+| Athlete motion | Three clips, bent by IK passes | Procedural rig pose | RowErg and BikeErg: `rowplay_geometry::body`, no clips, each step a function of the step. | ADR 0022. The clips do not fit this body. |
 | SkiErg pose | `renderer3dSkiAvatar.ts`, planted tip | — | `BodySolver::pose_stroke`: reference strokes from published double poling, with an IK layer | No prior art. Rust samples the clips. Qt does not play them. |
 | Trunk | Attitudes for pelvis, torso, girdle, neck, head | One `torsoLean` | Web. The spine takes half of the pelvis-to-torso turn. | The athlete has two spine joints. |
 | Elbow pole | — | `[0.65, −0.22, −0.70]` | `[0.80, −0.10, −0.60]` | ADR 0022. The pole of Studio put the RowErg wrist out of range. |

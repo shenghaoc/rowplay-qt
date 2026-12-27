@@ -162,7 +162,7 @@ pub struct CameraInput {
     /// See `tangent_x`.
     pub tangent_z: f64,
     /// Unit normal of the course at the focus on the ground plane: the side
-    /// of a positive lane offset ([`super::course::Placement::nx`]). The
+    /// of a positive lane offset ([`rowplay_geometry::course::Placement::nx`]). The
     /// camera stands on this side (on the inside on the velodrome): the
     /// right of the boat, which is the inside of each turn of the rowing
     /// circuit.
@@ -192,18 +192,18 @@ pub struct CameraInput {
     pub ghost_placement: Option<(f64, f64)>,
     /// The distance between the live athlete and the ghost along the
     /// course as drawn, the shorter way around the lap, in metres
-    /// ([`super::course::Course::gap`]): along the route, not across the
+    /// ([`rowplay_geometry::course::Course::gap`]): along the route, not across the
     /// water. Infinity without a ghost. The SkiErg camera does not read it.
     pub ghost_gap: f64,
     /// The water behind the live focus, along the tangent, in metres
-    /// ([`super::course::Course::water_behind`]). The camera stands no
+    /// ([`rowplay_geometry::course::Course::water_behind`]). The camera stands no
     /// farther back. Infinity where the course has no such end.
     pub water_behind: f64,
     /// The logged distance of the live athlete in metres. [`chase_on`]
     /// keeps the place of the camera along the lane against it.
     pub along: f64,
     /// The metres of the lane for each logged metre at the focus
-    /// ([`super::course::Course::lane_scale`]).
+    /// ([`rowplay_geometry::course::Course::lane_scale`]).
     pub metre: f64,
     /// The direction of travel of the ghost on the ground plane. A zero
     /// vector gives the direction of the live athlete. In a turn of the
@@ -287,7 +287,7 @@ pub fn chase(sport: Sport, input: CameraInput, prev: CameraState) -> CameraState
 /// `lane` gives a point of the lane of the live athlete: for the metres
 /// along the lane from the focus, to the front, it returns the `x` and the
 /// `z` of the point and the unit normal of the course there
-/// ([`super::course::Placement`]). The camera and its aim have their lag
+/// ([`rowplay_geometry::course::Placement`]). The camera and its aim have their lag
 /// along the lane and across it, not in the scene: behind an athlete in a
 /// bend, the camera is on the bend. A lag in the scene takes the camera
 /// across the inside of the bend, and more so at a higher playback rate.
@@ -885,9 +885,9 @@ mod tests {
         // The pair on the exported 2,000 m line, side by side at 1,000 m:
         // the same long lens, and both shells in the picture from stern to
         // bow. The camera stays on the side away from the ghost lane.
-        let course = super::super::course::Course::for_sport(Sport::Rower);
-        let live = course.place(1000.0, super::super::course::Lane::Live);
-        let ghost = course.place(1000.0, super::super::course::Lane::Ghost);
+        let course = rowplay_geometry::course::Course::for_sport(Sport::Rower);
+        let live = course.place(1000.0, rowplay_geometry::course::Lane::Live);
+        let ghost = course.place(1000.0, rowplay_geometry::course::Lane::Ghost);
         let mut pair = input(false, 0.0, 0.0);
         pair.moved = true;
         pair.focus_x = live.x;
@@ -1237,7 +1237,7 @@ mod tests {
 
     #[test]
     fn the_velodrome_pair_keeps_both_riders_in_the_picture() {
-        use super::super::course::{Course, Lane};
+        use rowplay_geometry::course::{Course, Lane};
         let course = Course::for_sport(Sport::Bike);
         let place = |_: Sport, metres: f64, lane: Lane| course.place(metres, lane);
         // Asserts that every corner of the two rigs is in the picture, and
@@ -1310,7 +1310,7 @@ mod tests {
         );
         let mut inp = input(true, 0.016, 0.0);
         inp.ghost_placement = Some((0.0, -26.0));
-        inp.ghost_gap = super::super::course::Course::for_sport(Sport::Rower).gap(0.0, 500.0);
+        inp.ghost_gap = rowplay_geometry::course::Course::for_sport(Sport::Rower).gap(0.0, 500.0);
         let far = chase(Sport::Rower, inp, CameraState::new(Sport::Rower));
         assert!(!far.framing_ghost);
         assert_eq!((far.position, far.aim), (alone.position, alone.aim));
@@ -1337,7 +1337,7 @@ mod tests {
     /// only once the two are close along the route.
     #[test]
     fn the_rower_camera_drops_a_ghost_stopped_behind_on_the_route() {
-        use super::super::course::Course;
+        use rowplay_geometry::course::Course;
         let course = Course::for_sport(Sport::Rower);
         // Framed while close, then the ghost stops on the line.
         let mut state = CameraState::new(Sport::Rower);
@@ -1383,12 +1383,12 @@ mod tests {
     /// The inputs of the camera for the boats at two logged distances on
     /// the rowing circuit.
     fn rowing_pair(
-        course: &super::super::course::Course,
+        course: &rowplay_geometry::course::Course,
         metres: f64,
         rival: f64,
         mut pair: CameraInput,
     ) -> CameraInput {
-        use super::super::course::Lane;
+        use rowplay_geometry::course::Lane;
         let live = course.place(metres, Lane::Live);
         let ghost = course.place(rival, Lane::Ghost);
         pair.focus_x = live.x;
@@ -1416,7 +1416,7 @@ mod tests {
     /// 50 m to its right.
     #[test]
     fn the_rowing_camera_stays_over_the_water() {
-        use super::super::course::{Course, Lane, ROWING_WATER};
+        use rowplay_geometry::course::{Course, Lane, ROWING_WATER};
         let course = Course::for_sport(Sport::Rower);
         let over_water = |camera: DVec3, what: &str| {
             let (along, across) = (camera.x + 2075.0, camera.z);
@@ -1510,7 +1510,7 @@ mod tests {
     /// with its lag in the scene, is more than 0.5 m off that distance.
     #[test]
     fn the_camera_follows_a_bend_and_does_not_cut_it() {
-        use super::super::course::{Course, Lane};
+        use rowplay_geometry::course::{Course, Lane};
         let course = Course::for_sport(Sport::Bike);
         // The distance of a point from the lane of the live rider, to the
         // right of the direction of travel, at the nearest of its metres.
@@ -1587,7 +1587,7 @@ mod tests {
     /// the lane, the camera is a third of the way round the loop.
     #[test]
     fn the_skierg_pair_on_the_far_side_of_the_loop_is_in_the_picture() {
-        use super::super::course::{Course, Lane};
+        use rowplay_geometry::course::{Course, Lane};
         let course = Course::for_sport(Sport::Skierg);
         for (metres, rival) in [
             (1000.0, 1500.0),
@@ -1638,7 +1638,7 @@ mod tests {
     /// straight the lens is that of the rig.
     #[test]
     fn the_shell_of_a_solo_boat_is_in_the_picture_in_a_turn() {
-        use super::super::course::{Course, Lane};
+        use rowplay_geometry::course::{Course, Lane};
         let course = Course::for_sport(Sport::Rower);
         let solo = |metres: f64, aspect: f64| {
             let live = course.place(metres, Lane::Live);

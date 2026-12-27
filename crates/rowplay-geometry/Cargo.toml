@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [package]
 name = "rowplay-geometry"
-description = "The 3D replay of rowplay-qt in numbers: the motion of the athlete, the grips and the equipment. No I/O."
+description = "The 3D replay of rowplay-qt in numbers: the motion of the athlete, the equipment, the courses and the contracts of the assets. No I/O."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,14 +13,25 @@ authors.workspace = true
 # Derives the variant tables and string ids of the enums (ADR 0007).
 strum.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 glam.workspace = true
+gltf.workspace = true
 argmin.workspace = true
 argmin-math.workspace = true
+noise.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+# `utils` gives the primitive reader. Only the deformation tests read vertex
+# data through it. The readers use `glb::dense`.
+gltf = { workspace = true, features = ["utils"] }
 proptest.workspace = true
+quick-xml.workspace = true
+
+# `cargo test` runs the tests of an example only with `test = true`.
+[[example]]
+name = "accept_athlete"
+test = true
 
 [lints]
 workspace = true

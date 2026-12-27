@@ -55,7 +55,7 @@ under the track reaches. Its dimensions are estimates.
   measuring line, the banking, the budgets) and writes `velodrome.glb` and
   `velodrome-line.json`: the inner and the outer edge of the track at each
   column of the track mesh. `just blender velodrome` runs it.
-- `rowplay_viewmodel::replay::velodrome` reads the line at build time.
+- `rowplay_geometry::velodrome` reads the line at build time.
   The live rider rides the measuring line, the ghost the stayers' line. The
   height and the heading of a rider come from the line, and the lean from
   the speed and the curvature of the line (ADR 0039). Thus the

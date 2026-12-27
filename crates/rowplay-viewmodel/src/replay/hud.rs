@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn the_numeric_block_follows_the_layout_order() {
         let numbers = hud_numbers(&frame(), 4.25, 1200.0);
-        assert_eq!(numbers.len(), super::super::frame::HUD_PROGRESS);
+        assert_eq!(numbers.len(), rowplay_geometry::frame::HUD_PROGRESS);
         assert_eq!(numbers[4], 4.25);
         assert!(numbers[5].is_nan(), "no ghost");
         assert!((numbers[6] - (1200.0 - frame().t) as f32).abs() < 1e-3);

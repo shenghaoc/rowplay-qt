@@ -5,7 +5,7 @@
 //! Qt Quick 3D Particles in QML control the emission, the flight and the
 //! fade. Rust supplies the timing from the replay. The speed is that of
 //! the distance curve (`ReplayState::position`) at the scale of
-//! [`super::course`]. This module has no speed model.
+//! [`rowplay_geometry::course`]. This module has no speed model.
 //!
 //! `docs/water-effects.md` gives the source of each value.
 
@@ -16,7 +16,7 @@ use rowplay_geometry::row_equipment::{BLADE_OFFSET, HULL_STERN};
 use rowplay_geometry::stroke_model::StrokePose;
 use rowplay_geometry::surge::GRAVITY;
 
-use super::course::{Course, Lane};
+use rowplay_geometry::course::{Course, Lane};
 
 /// The scene travel between two wake stamps (m).
 pub(crate) const WAKE_STAMP_SPACING: f64 = 0.18;
