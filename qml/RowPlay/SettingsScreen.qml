@@ -586,9 +586,8 @@ Pane {
     }
 
     // Log out deletes the cached workouts and the replay data, then the token.
-    // The dialog asks first. Its standard buttons use web strings, because
-    // "Log out" tells the user what OK does. On Windows and Linux they have
-    // access keys (ADR 0019).
+    // The dialog asks first. "Log out" tells the user what the button does. On
+    // Windows and Linux the buttons have access keys (ADR 0019).
     Dialog {
         id: disconnectDialog
         anchors.centerIn: parent
@@ -597,16 +596,20 @@ Pane {
         width: Math.min(screen.width - 2 * Theme.spacingXLarge, Theme.px(420))
         title: Settings.hasToken ? Tr.t("auth.logout") : Tr.t("settings.deleteTitle")
         modal: true
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onAboutToShow: {
-            standardButton(Dialog.Ok).text = Settings.hasToken ? Tr.m("auth.logout")
-                                                               : Tr.m("settings.deleteAction")
-            standardButton(Dialog.Cancel).text = Tr.m("workoutList.compareCancel")
-        }
-
-        AccessKeyCues {
-            id: disconnectCues
-            dialog: disconnectDialog
+        footer: DialogButtonBox {
+            Button {
+                readonly property string label: Settings.hasToken ? "auth.logout"
+                                                                  : "settings.deleteAction"
+                text: Tr.m(label)
+                Accessible.name: Tr.t(label)
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+            Button {
+                id: cancelButton
+                text: Tr.m("workoutList.compareCancel")
+                Accessible.name: Tr.t("workoutList.compareCancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
         }
 
         // The layout prevents a binding loop on the implicit height of the
@@ -640,9 +643,9 @@ Pane {
         return timezoneCombo.matches.length
     }
 
-    /// The logout dialog and its access-key cues, for the gate's contract.
+    /// The logout dialog, for the gate's contract.
     property alias logoutDialog: disconnectDialog
-    property alias logoutCues: disconnectCues
+    property alias logoutCancelButton: cancelButton
 
     /// For the runtime-error gate. Demo mode does not show the button that
     /// opens the dialog.

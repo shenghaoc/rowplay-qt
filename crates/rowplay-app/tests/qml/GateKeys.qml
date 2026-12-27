@@ -103,15 +103,6 @@ Item {
     // The access keys (ADR 0019). The app's QML names no Alt modifier, thus the gate sends its Alt
     // chords from here.
 
-    /// Holds Alt down, which shows the access keys.
-    function holdAlt() {
-        events.keyPress(Qt.Key_Alt, Qt.AltModifier, -1)
-    }
-
-    function releaseAlt() {
-        events.keyRelease(Qt.Key_Alt, Qt.NoModifier, -1)
-    }
-
     function pressAlt(key) {
         events.keyClick(key, Qt.AltModifier, -1)
     }
