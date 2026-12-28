@@ -38,7 +38,8 @@ skips them.
   frame, for each sport. The value is the mean of the fastest of three
   sweeps, not a limit for one frame.
 - The hero-fit bounds (`the_athlete_fits_the_boat_inside_every_bound` in
-  `crates/xtask`). Each row of `cargo xtask hero-fit` must be in its bound.
+  `crates/rowplay-viewmodel/tests/hero_fit.rs`). Each row of
+  `just hero-fit` must be in its bound.
 
 Three worker jobs and one aggregate job examine the application. They
 start immediately after `Change scope` and do not wait for the workspace

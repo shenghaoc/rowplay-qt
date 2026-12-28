@@ -114,7 +114,7 @@ modelling steps, the dimensions and their sources.
 - **Contract.** `build.rs` examines the groups, the parts and the budget
   through `rowing_shell::validate_rowing_shell`. The tests of that module
   measure the span, the gate heights and the oar.
-- **Fit.** The cockpit fits the athlete. `cargo xtask hero-fit` measures the
+- **Fit.** The cockpit fits the athlete. `just hero-fit` measures the
   fit, and `docs/hero-fit.md` records it.
 - **Colour.** The livery is in the vertex colours. There is no texture and
   no UV set.

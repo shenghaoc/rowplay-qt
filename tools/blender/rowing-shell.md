@@ -16,7 +16,7 @@ just blender shell
 
 The first command makes the `.blend` file again and writes the renders to
 DIR. `--until 04` stops after step 4. The second command exports the GLB and
-renews `MANIFEST.json`. Run `cargo xtask hero-fit` after each change.
+renews `MANIFEST.json`. Run `just hero-fit` after each change.
 
 ## The frame
 
@@ -73,7 +73,7 @@ a joint with "Right" in its name in the code is at +x.
 - The shoes are the feet of the athlete mesh. The stretcher has no shoe of
   its own, and the edge of the sole is rough where it meets the footboard.
   A shoe of the shell is rigid, but the heels lift 58 mm off the floor at
-  the catch while the soles stay on the footboard (`cargo xtask hero-fit`).
+  the catch while the soles stay on the footboard (`just hero-fit`).
   A shoe that bends with the foot needs a skinned mesh, thus it belongs to
   the athlete (#259).
 - The carbon is a plain dark material. It has no weave. The bicycle has no

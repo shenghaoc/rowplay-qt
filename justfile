@@ -72,6 +72,10 @@ test-xvfb *args:
 test-keyring:
     cargo test -p rowplay-platform
 
+# Measure the athlete against the single scull and print the table (docs/hero-fit.md).
+hero-fit:
+    cargo test --release -p rowplay-viewmodel --test hero_fit the_athlete_fits_the_boat_inside_every_bound -- --nocapture
+
 # Download the pinned CC0 sources into .cache/cc0/ and compare each SHA-256.
 assets-fetch:
     cargo run --quiet --locked -p rowplay-cc0 -- fetch

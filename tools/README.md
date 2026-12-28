@@ -1,8 +1,7 @@
 # tools/
 
 This directory contains pipeline scripts. The application links none of
-them. The `justfile` in the root gives the commands: `just` lists them. The
-other development task is `cargo xtask hero-fit`, in `crates/xtask`.
+them. The `justfile` in the root gives the commands: `just` lists them.
 
 | Script | Purpose |
 | --- | --- |

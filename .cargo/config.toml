@@ -23,10 +23,6 @@ debug = "line-tables-only"
 [profile.dev.package.rowplay-core]
 opt-level = 1
 
-# The development tasks (crates/xtask). Run `cargo xtask <task>`.
-[alias]
-xtask = "run --quiet --locked -p xtask --"
-
 # Qt writes its messages and Qt Test's report to stderr also when stderr is
 # not a console. Without it, Qt on Windows sends them to the debugger when a
 # test runner or a pipe reads the output, and a failed QML test shows no
