@@ -116,7 +116,7 @@ jobs:
       # runs in a release build.
       - name: Hero-fit bounds (release)
         if: env.RUN_CODE != 'false'
-        run: cargo nextest run --profile ci --release -p xtask the_athlete_fits_the_boat_inside_every_bound --no-capture
+        run: cargo nextest run --profile ci --release -p rowplay-viewmodel --test hero_fit the_athlete_fits_the_boat_inside_every_bound --no-capture
       - name: Whitespace and conflict markers (pull request)
         if: github.event_name == 'pull_request'
         run: git diff --check origin/${{ github.base_ref }}...HEAD

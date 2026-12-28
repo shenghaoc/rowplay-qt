@@ -13,21 +13,22 @@ decision. The boat and its rig follow real single sculls.
 ## How to measure
 
 ```text
-cargo xtask hero-fit
+just hero-fit
 ```
 
-- The command is `crates/xtask/src/hero_fit.rs`. It reads the committed
+- The command runs the release-build test
+  `the_athlete_fits_the_boat_inside_every_bound` of
+  `crates/rowplay-viewmodel/tests/hero_fit.rs`. It reads the committed
   GLB files: the athlete, the shell, the ski pole and the rigs. Qt, a
   window and a capture are not necessary.
 - It poses the athlete as the app does, skins it, and puts the shell parts
   where the replay frame puts them.
 - It prints one Markdown table. Each row has a bound and the source of the
   bound, or the reason why it has no bound.
-- If a row is outside its bound, the command names the row and exits with
-  status 1.
-- The test `the_athlete_fits_the_boat_inside_every_bound` fails on the same
-  condition. It runs only in a release build:
-  `cargo test --release -p xtask`. CI runs it in the workspace job.
+- If a row is outside its bound, the test names the row, its bound and the
+  phase, and fails.
+- A debug build ignores the test, because it takes minutes there. CI runs it
+  in release in the workspace job.
 
 The frame is the rig frame: metres, y up from the waterline at rest, x
 toward the right of the athlete, z toward the stern. The athlete faces the
@@ -272,7 +273,7 @@ judgements only.
 - Do not copy branding, one athlete or the shell of one manufacturer.
 - Compare the replay at the phase of a photograph with the photograph, by
   its link. Adjust for the judged camera.
-- Take each dimension from `cargo xtask hero-fit`. A photograph does not
+- Take each dimension from `just hero-fit`. A photograph does not
   set a dimension. Do not tune anatomy to one picture.
 - Each phase has two or more athletes and two or more views.
 

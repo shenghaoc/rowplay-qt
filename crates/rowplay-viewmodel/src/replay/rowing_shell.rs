@@ -63,7 +63,7 @@ pub struct RowingShell {
 /// The section law of the hull in the cockpit span.
 ///
 /// The extras of the hull node contain the law (`rowing-shell.md`, "The
-/// hull"). The water opening (`rowing-water.frag`) and `cargo xtask hero-fit`
+/// hull"). The water opening (`rowing-water.frag`) and `just hero-fit`
 /// use it to get the hull shape without the mesh.
 ///
 /// The section is a superellipse below the water and flares as
