@@ -81,8 +81,9 @@ struct Cut {
     row: f64,
     /// The end of the row of a pause (s), or the end of a rest.
     row_end: f64,
-    /// True for a pause.
-    pause: bool,
+    /// The pauses of the log in the cut: 0 for a rest, and more than 1 where
+    /// one glide holds more than one pause row.
+    pauses: usize,
     /// The times of a rest in the glide (s) and the most distance in it
     /// (m), where the cut is more than one rest: each rest keeps its rest
     /// distance.
@@ -226,7 +227,7 @@ fn pauses(timeline: &StrokeTimeline, rests: &RestClock, step: f64) -> Vec<Cut> {
                 in_log: (0.0, f64::INFINITY),
                 row: entry.end_d - entry.start_d,
                 row_end: entry.end_t,
-                pause: true,
+                pauses: 1,
                 limits: Vec::new(),
             })
         })
@@ -238,10 +239,40 @@ fn pauses(timeline: &StrokeTimeline, rests: &RestClock, step: f64) -> Vec<Cut> {
 /// cuts stays within the rest distance of the first one in its time.
 fn limits_with(cut: &Cut) -> Vec<(f64, f64, f64)> {
     let mut limits = cut.limits.clone();
-    if !cut.pause && cut.cap.is_finite() {
+    if cut.pauses == 0 && cut.cap.is_finite() {
         limits.push((0.0, cut.seconds, cut.cap));
     }
     limits
+}
+
+/// The cuts of `cuts`, in order of their times, with each rest at the start
+/// of a pause row and that pause as one cut: one glide, the rest and the
+/// pause, to the start in the row.
+///
+/// This is before a cut joins the cut before it over a row ([`Scene::new`]).
+/// If the rest joined a rest one row before it first, the glide of the two
+/// rests would start before the pause, and the pause would have no place.
+fn join_rests_at_pauses(cuts: Vec<Cut>) -> Vec<Cut> {
+    let mut joined: Vec<Cut> = Vec::with_capacity(cuts.len());
+    for cut in cuts {
+        match joined.last_mut() {
+            Some(last)
+                if cut.pauses > 0 && last.pauses == 0 && (cut.end - last.end).abs() < 1e-6 =>
+            {
+                *last = Cut {
+                    seconds: last.seconds + cut.seconds,
+                    cap: last.cap + cut.cap,
+                    in_log: (0.0, cut.cap),
+                    // The start in the row needs the glide of the pause,
+                    // thus the rest has no limit of its own.
+                    limits: Vec::new(),
+                    ..cut
+                };
+            }
+            _ => joined.push(cut),
+        }
+    }
+    joined
 }
 
 impl Scene {
@@ -278,28 +309,16 @@ impl Scene {
                 in_log: (0.0, 0.0),
                 row: 0.0,
                 row_end: rest.work,
-                pause: false,
+                pauses: 0,
                 limits: Vec::new(),
             })
             .chain(pauses(&full, rests, step))
             .collect();
-        cuts.sort_by(|a, b| a.end.total_cmp(&b.end).then(a.pause.cmp(&b.pause)));
+        cuts.sort_by(|a, b| a.end.total_cmp(&b.end).then(a.pauses.cmp(&b.pauses)));
+        let cuts = join_rests_at_pauses(cuts);
         let mut kept: Vec<Cut> = Vec::with_capacity(cuts.len());
         for cut in cuts {
             match kept.last_mut() {
-                // A rest before a pause row: one glide, the rest and the
-                // pause, to the start in the row.
-                Some(last) if cut.pause && !last.pause && (cut.end - last.end).abs() < 1e-6 => {
-                    *last = Cut {
-                        seconds: last.seconds + cut.seconds,
-                        cap: last.cap + cut.cap,
-                        in_log: (0.0, cut.cap),
-                        // The start in the row needs the glide of the
-                        // pause, thus the rest has no limit of its own.
-                        limits: Vec::new(),
-                        ..cut
-                    };
-                }
                 // A part of fewer than two rows between two cuts is one
                 // glide with the cuts on its two sides. The rows are in
                 // the logged distance, and the next part starts after the
@@ -312,19 +331,19 @@ impl Scene {
                 // of its own, from rest ([`Travel::ending`]).
                 Some(last)
                     if rows_between(line, last.start, cut.end) < 2
-                        && !(cut.pause
+                        && !(cut.pauses > 0
                             && !limits_with(last).is_empty()
                             && rows_between(line, last.start, cut.end) == 1) =>
                 {
                     let rows = cut_sample(line, cut.end).d - cut_sample(line, last.end).d;
-                    let before = if last.pause { 0.0 } else { last.cap };
+                    let before = if last.pauses > 0 { 0.0 } else { last.cap };
                     // The second cut starts at this time of the glide.
                     let second = last.seconds + (cut.end - last.start);
                     let mut limits = limits_with(last);
                     // A rest keeps its rest distance in its own time also
                     // where the cut before it has no limit: the cap of the
                     // glide is then no limit for it.
-                    if !cut.pause && cut.cap.is_finite() {
+                    if cut.pauses == 0 && cut.cap.is_finite() {
                         limits.push((second, second + cut.seconds, cut.cap));
                     }
                     // The glide in the log is the rows and at most the cap of
@@ -337,8 +356,8 @@ impl Scene {
                         in_log: (rows + cut.in_log.0, rows + cut.in_log.1.min(cut.cap)),
                         row: rows + cut.row,
                         row_end: cut.row_end,
-                        pause: last.pause || cut.pause,
-                        limits: if cut.pause { Vec::new() } else { limits },
+                        pauses: last.pauses + cut.pauses,
+                        limits: if cut.pauses > 0 { Vec::new() } else { limits },
                     };
                 }
                 // A part has a row at least.
@@ -346,7 +365,7 @@ impl Scene {
                 _ => kept.push(cut),
             }
         }
-        let pause_count = kept.iter().filter(|cut| cut.pause).count();
+        let pause_count = kept.iter().map(|cut| cut.pauses).sum();
 
         let mut parts = Vec::with_capacity(kept.len() + 1);
         // `base` is the logged distance at the start of a part, `drift` the
@@ -486,7 +505,8 @@ impl Scene {
             .collect()
     }
 
-    /// Returns the number of pauses in the log.
+    /// Returns the number of pauses in the log
+    /// (`docs/rests-and-pauses.md`). One glide can hold more than one.
     #[must_use]
     pub fn pauses(&self) -> usize {
         self.pauses
@@ -881,7 +901,8 @@ mod tests {
         #![proptest_config(crate::replay::property::cases(24))]
 
         /// Logs of steady strokes with rests and a pause at random: the
-        /// scene is continuous and meets its samples ([`check`]).
+        /// scene is continuous and meets its samples ([`check`]), and
+        /// each pause of the rule ([`pauses`]) is a pause of the scene.
         #[test]
         fn a_log_with_rests_and_a_pause_is_continuous(
             sport in prop_oneof![Just(Sport::Rower), Just(Sport::Skierg), Just(Sport::Bike)],
@@ -894,7 +915,13 @@ mod tests {
             let scene = Scene::new(&line, sport, true, &rests);
             check("random", &line, &scene, &rests);
             prop_assert!(!scene.kept_forward());
-            prop_assert!(scene.pauses() <= usize::from(pause.is_some()));
+            // The rule finds the pause, or finds that the row is none
+            // (`a_pause_needs_a_stroke_and_a_step_of_the_log`). The scene
+            // keeps each pause that the rule finds.
+            let full = build_stroke_timeline(&line, sport, true);
+            let found = pauses(&full, &rests, time_step(&line)).len();
+            prop_assert!(found <= usize::from(pause.is_some()));
+            prop_assert_eq!(scene.pauses(), found);
         }
     }
 
@@ -942,6 +969,127 @@ mod tests {
         let joined = Scene::new(&pause_line, Sport::Skierg, true, &rest_at_pause);
         assert_eq!(joined.parts.len(), 2);
         check("a rest at a pause", &pause_line, &joined, &rest_at_pause);
+    }
+
+    /// Two rests with one row between them, and a pause in the row after the
+    /// second rest. CI found the first two cases (their seeds are in the
+    /// file). The two rests joined first, and the pause at the second rest
+    /// was then in no cut: the athlete rowed the slow row of the pause as a
+    /// stroke, and `Surge::keep_forward` had to make its surge smaller. A
+    /// first rest with no rest distance is one glide with the row, the
+    /// second rest and the pause. A first rest with one keeps it, and the
+    /// row is a part of its own.
+    #[test]
+    fn a_pause_at_the_second_of_two_rests_is_a_pause() {
+        let first_seed = (
+            82,
+            [
+                (0.590_679_167_072_219_8, 10.0, 0.0),
+                (0.605_315_641_575_321_9, 10.0, 28.421_273_597_017_375),
+            ],
+            (0.614_264_432_919_865_1, 11.916_407_526_506_436, 0.1),
+        );
+        let second_seed = (
+            98,
+            [
+                (0.595_976_371_192_243_1, 10.0, 0.0),
+                (0.611_427_802_196_025_4, 10.0, 4.240_065_045_531_915),
+            ],
+            (0.622_428_445_342_738_3, 14.536_873_046_085_6, 0.1),
+        );
+        // The two seeds before proptest made them smaller: the first rest
+        // has a rest distance.
+        let mut first_limited = first_seed;
+        first_limited.1[0] = (
+            first_seed.1[0].0,
+            13.069_794_971_391_518,
+            27.351_887_920_463_888,
+        );
+        first_limited.1[1].1 = 46.665_245_851_547_915;
+        first_limited.2.2 = 0.428_633_616_406_554_73;
+        let mut second_limited = second_seed;
+        second_limited.1[0] = (
+            second_seed.1[0].0,
+            42.736_830_579_269_78,
+            4.652_038_084_148_389,
+        );
+        second_limited.1[1].1 = 110.694_126_726_835_53;
+        second_limited.2.2 = 0.187_004_209_727_582_42;
+        for (name, (rows, rests, pause), parts) in [
+            ("the seed of #393", first_seed, 2),
+            ("the seed of #383", second_seed, 2),
+            ("the seed of #393, a first rest of 27.4 m", first_limited, 3),
+            ("the seed of #383, a first rest of 4.7 m", second_limited, 3),
+        ] {
+            let (strokes, clock) = steady_log(Sport::Rower, &vec![0.9; rows], &rests, Some(pause));
+            let line = logged_line(&strokes);
+            let scene = Scene::new(&line, Sport::Rower, true, &clock);
+            assert_eq!(clock.rests().len(), 2, "{name}");
+            assert_eq!(scene.pauses(), 1, "{name}");
+            assert_eq!(scene.parts.len(), parts, "{name}");
+            assert!(!scene.kept_forward(), "{name}");
+            check(name, &line, &scene, &clock);
+            // The last part starts in the row of the pause, after its glide.
+            let row = strokes[(pause.0 * rows as f64) as usize].t;
+            let last = scene.parts.last().expect("a part");
+            assert!(last.work < row && last.work > row - 2.0, "{name}");
+            assert_eq!(scene.at(last.from).slope, 0.0, "{name}");
+            let rest = clock.rests()[0];
+            if let Some(distance) = rest.distance {
+                let from = clock.clock(rest.work);
+                let moved = scene.at(from + rest.seconds).value - scene.at(from).value;
+                assert!(moved <= distance + 1e-9, "{name}: {moved} m in the rest");
+            }
+        }
+    }
+
+    /// A row of 7.0 s and 17.8 m between rows of 4.05 m/s is 2.6 s longer
+    /// than its distance needs: a stroke of 2 s and 0.6 s. In a log at whole
+    /// seconds the time of the row can be 1 s less, thus the row is no
+    /// pause. In a log at tenths a row of 7.1 s is one. A run of 60,000 cases
+    /// found the first log (its seed is in the file).
+    #[test]
+    fn a_pause_needs_a_stroke_and_a_step_of_the_log() {
+        let mut speeds = vec![0.9; 62];
+        speeds[23] = 1.082_171_683_818_614_6;
+        for (seconds, step, found) in [(5.0, 1.0, 0), (5.1, 0.1, 1)] {
+            let pause = Some((0.372_224_659_930_621_4, seconds, 0.830_920_273_377_160_2));
+            let (strokes, rests) = steady_log(Sport::Rower, &speeds, &[], pause);
+            let line = logged_line(&strokes);
+            assert_eq!(time_step(&line), step);
+            let scene = Scene::new(&line, Sport::Rower, true, &rests);
+            assert_eq!(scene.pauses(), found, "a step of {step} s");
+            assert!(!scene.kept_forward());
+            check("a pause and the step", &line, &scene, &rests);
+        }
+    }
+
+    /// Three pause rows one after the other, with a rest at the start of the
+    /// second one, are one glide. The scene counts each of the three.
+    #[test]
+    fn the_scene_counts_each_pause_of_one_glide() {
+        let strokes: Vec<Stroke> = [
+            (2.0, 9.0),
+            (10.0, 17.0),
+            (18.0, 17.8),
+            (26.0, 25.8),
+            (28.0, 34.8),
+        ]
+        .map(|(t, d)| Stroke::new(t, d, 111.1, 30.0, 200.0))
+        .to_vec();
+        let line = logged_line(&strokes);
+        let rest = Rest {
+            work: 10.0,
+            seconds: 10.0,
+            distance: Some(3.0),
+        };
+        for rests in [RestClock::default(), RestClock::new([rest], 28.0)] {
+            let full = build_stroke_timeline(&line, Sport::Rower, true);
+            assert_eq!(pauses(&full, &rests, time_step(&line)).len(), 3);
+            let scene = Scene::new(&line, Sport::Rower, true, &rests);
+            assert_eq!(scene.pauses(), 3);
+            assert_eq!(scene.parts.len(), 2, "one glide");
+        }
     }
 
     /// Two rests with one row between them are one glide. The first rest
