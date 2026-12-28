@@ -61,7 +61,10 @@ strokes, and a glide to a stop. A part ends at a rest or at a pause.
   goes no farther than the distance of the row less a quarter of a stroke.
   The 0.8 and the quarter are choices, not measured values.
 - **Rests and pauses together.** A rest at the start of a pause row is one
-  glide with the pause. A part of fewer than two rows between two cuts is
+  glide with the pause. These two join first
+  (`scene::join_rests_at_pauses`), before a cut joins another over a row: a
+  rest one row before them then joins the rest and the pause, and the pause
+  is not lost. A part of fewer than two rows between two cuts is
   one glide with the cuts on its two sides; a pause row before a rest is
   such a part. In one glide of two rests, each rest keeps its rest
   distance: the glide moves no more than the rest distance of a rest in

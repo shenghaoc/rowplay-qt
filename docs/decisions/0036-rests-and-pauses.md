@@ -32,6 +32,10 @@ strokes was a slow row in one curve, and the surge there needed the fade.
   The one exception is a rest at the start of the row of a pause: the
   glide is that of the rest and of the pause, and the athlete can move
   the rest distance and the glide of the pause in the time of the rest.
+  That rest and the pause join first, before a cut joins another over a
+  row. The rule is thus the same where another rest is one row before
+  them: they stay one pause, and the row is a part of its own if that
+  other rest has a rest distance.
   What the PM counts there is not confirmed.
 - **A rest is after its rep.** Where the monitor starts each rep at 0 s,
   the rest after the work split `n` is at the end of the rep `n` in the
