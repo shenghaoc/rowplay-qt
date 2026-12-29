@@ -2,15 +2,15 @@
 //! Hand orientation and wrist budgets.
 //!
 //! The tilt refinement turns the hand in the grip channel
-//! ([`crate::replay::hand_grip`]) to make the wrist flat. The budget moves
+//! ([`crate::hand_grip`]) to make the wrist flat. The budget moves
 //! twist above the limit into the forearm. The view-model supplies the
 //! rest-frame axes of the athlete.
 
 use glam::{DQuat, DVec3};
 
-use crate::replay::hand_grip::HandFrame;
-use crate::replay::joint_angles::{Radians, SwingTwist, swing_components, swing_twist};
-use crate::replay::vector::quat_inverse;
+use crate::hand_grip::HandFrame;
+use crate::joint_angles::{Radians, SwingTwist, swing_components, swing_twist};
+use crate::vector::quat_inverse;
 
 // A budget is the limit before the solver moves twist into the forearm or
 // clamps the swing. It is wider than the published range of motion
@@ -247,7 +247,7 @@ pub fn constrain_wrist_frame(effector: DQuat, rest: &WristRest) -> Option<WristS
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::hand_grip::test_frame;
+    use crate::hand_grip::test_frame;
 
     /// Shortest-arc angle between two orientations.
     fn quat_angle(left: DQuat, right: DQuat) -> f64 {

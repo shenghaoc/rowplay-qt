@@ -14,13 +14,13 @@ use rowplay_core::models::{Sport, Stroke, Workout};
 use rowplay_core::performance_predictor::{
     PredictionRule, PredictionStatus, build_prediction_table, predict_times,
 };
-use rowplay_core::replay::engine::logged_line;
 use rowplay_core::replay::race_gap::{
     ghost_distance, race_gap_metres, race_gap_seconds, workout_duration,
 };
 use rowplay_core::replay::race_result::{RaceOutcome, race_result};
 use rowplay_core::replay::rivals::{ParsedTrace, constant_pace_strokes, parse_rival_file};
 use rowplay_fixtures::load_json;
+use rowplay_geometry::logged_line;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

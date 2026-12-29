@@ -10,11 +10,11 @@
 //! `docs/water-effects.md` gives the source of each value.
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::motion_graph::BLADE_CENTRE_WET;
-use rowplay_core::replay::quality::QualityBudgets;
-use rowplay_core::replay::row_equipment::{BLADE_OFFSET, HULL_STERN};
-use rowplay_core::replay::stroke_model::StrokePose;
-use rowplay_core::replay::surge::GRAVITY;
+use rowplay_geometry::motion_graph::BLADE_CENTRE_WET;
+use rowplay_geometry::quality::QualityBudgets;
+use rowplay_geometry::row_equipment::{BLADE_OFFSET, HULL_STERN};
+use rowplay_geometry::stroke_model::StrokePose;
+use rowplay_geometry::surge::GRAVITY;
 
 use super::course::{Course, Lane};
 
@@ -281,7 +281,7 @@ pub fn wake_trail(course: &Course, metres: f64, surge: f64, lane: Lane, count: u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_geometry::stroke_model::fallback_stroke_pose;
 
     fn close(a: f64, b: f64, tol: f64) -> bool {
         (a - b).abs() <= tol

@@ -2,7 +2,7 @@
 //! A monotone cubic Hermite curve through logged samples.
 //!
 //! The replay scene reads the distance of an athlete from this curve and not
-//! from the straight line of [`super::engine::sample_at`]. The speed of a
+//! from the straight line of `sample_at` (`rowplay-core`). The speed of a
 //! straight line jumps at each sample, and the speed of this curve does not.
 //!
 //! The slopes are those of M. Steffen, "A simple method for monotonic
@@ -17,7 +17,7 @@
 //!
 //! The code is in the project because no crate passes the rule of ADR 0007.
 //! `scirs2-interpolate` is the one with many users. It brings file I/O, a
-//! clock and global state, which `rowplay-core` does not permit, and its
+//! clock and global state, which the replay does not permit, and its
 //! PCHIP reads out of bounds for two samples.
 
 /// The largest distance of the curve from the straight line between two
@@ -202,7 +202,7 @@ impl MonotoneCurve {
     /// monotone and within [`DEVIATION_LIMIT`]. Returns the slope that the
     /// curve has there. A curve with fewer than two knots does not change
     /// and gives 0.
-    pub(crate) fn set_first_slope(&mut self, slope: f64) -> f64 {
+    pub fn set_first_slope(&mut self, slope: f64) -> f64 {
         let [first, second, ..] = self.knots.as_mut_slice() else {
             return 0.0;
         };

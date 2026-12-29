@@ -6,14 +6,14 @@
 //! close-up uses `closeup_camera_view`. Rust does the mathematics in
 //! `tick`, and QML only assigns the results. [`mirror_view`] is the second
 //! camera of the rowing water. The damping uses
-//! [`rowplay_core::replay::motion::damp_factor`], thus it does not depend
+//! [`rowplay_geometry::motion::damp_factor`], thus it does not depend
 //! on the frame rate. The test
 //! `constants_match_the_web_source_when_the_reference_checkout_exists` pins
 //! the constants.
 
 use glam::DVec3;
 use rowplay_core::models::Sport;
-use rowplay_core::replay::motion::damp_factor;
+use rowplay_geometry::motion::damp_factor;
 
 /// Chase framing of one sport in metres.
 #[derive(Debug, Clone, Copy, PartialEq)]

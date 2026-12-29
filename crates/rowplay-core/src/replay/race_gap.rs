@@ -4,12 +4,13 @@
 //! finite counts as 0.
 //!
 //! The two athletes share one clock: the workout clock, which is 0 at the
-//! start of each workout ([`super::engine::logged_line`]). Thus the ghost is
+//! start of each workout ([`rowplay_geometry::logged_line`]). Thus the ghost is
 //! at its logged distance for the time of the player, with no offset from a
 //! first stroke.
 
 use crate::models::Stroke;
-use crate::replay::engine::{Frame, logged_line, sample_at, time_at_distance};
+use crate::replay::engine::{Frame, sample_at, time_at_distance};
+use rowplay_geometry::logged_line;
 
 /// Returns the gap in metres.
 #[must_use]

@@ -49,11 +49,11 @@ use std::collections::HashMap;
 
 use glam::DVec3;
 use rowplay_core::models::Sport;
-use rowplay_core::replay::hand_grip::{
+use rowplay_geometry::hand_grip::{
     FingerFlesh, GripSection, GripShape, GripSurface, HandFrame, THUMB_FLESH_POINTS,
     ThumbSkinPoint, ThumbWrapPose, ThumbWrapSearch, section_basis, solve_thumb_wrap,
 };
-use rowplay_core::replay::row_equipment::SCULL_GRIP_ANCHOR_FROM_END;
+use rowplay_geometry::row_equipment::SCULL_GRIP_ANCHOR_FROM_END;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

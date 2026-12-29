@@ -11,6 +11,7 @@ authors.workspace = true
 
 [dependencies]
 rowplay-core.workspace = true
+rowplay-geometry.workspace = true
 rowplay-platform.workspace = true
 rowplay-viewmodel.workspace = true
 # The replay maths' vector and quaternion types (ADR 0007).
@@ -62,6 +63,7 @@ quick-test = []
 # surfaces as a Rust table. It makes QML and instance tables from each venue
 # contract.
 rowplay-core.workspace = true
+rowplay-geometry.workspace = true
 rowplay-viewmodel.workspace = true
 serde_json.workspace = true
 # The variant tables of the sports and the outfit regions.

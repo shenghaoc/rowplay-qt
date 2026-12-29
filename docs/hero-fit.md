@@ -68,7 +68,7 @@ The constants are in `mod bounds` of `hero_fit.rs`. Lengths are in metres.
 | Handle overlap with the oars square, 2 × inboard − span | 0.12–0.20 | 0.16 | Concept2 |
 | Shoulder to grip, divided by arm length | ≤ 1 | | Physical: the arm reaches no farther than shoulder to palm |
 
-The rig constants are in `rowplay_core::replay::row_equipment`. The test
+The rig constants are in `rowplay_geometry::row_equipment`. The test
 `the_rig_the_shell_draws_follows_real_single_sculls` measures the five rig
 values from the shell GLB. The sitting surface is the flat top of the pad
 below the sitting bones, 10 mm below the crest of the pad (`SEAT_DATUM`).

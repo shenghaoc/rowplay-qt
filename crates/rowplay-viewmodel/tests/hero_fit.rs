@@ -13,11 +13,11 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::rig_pose::{
+use rowplay_geometry::rig_pose::{
     ROW_SEAT_CATCH, ROW_SEAT_TRAVEL, RowerRigPose, SportRigPose, solve_rig_pose,
 };
-use rowplay_core::replay::row_equipment::{OARLOCK, SCULL_COLLAR_INSET, oarlock};
-use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_geometry::row_equipment::{OARLOCK, SCULL_COLLAR_INSET, oarlock};
+use rowplay_geometry::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::anchors::ROW_SEAT_CARRIAGE;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, JointPose, skin_locals};

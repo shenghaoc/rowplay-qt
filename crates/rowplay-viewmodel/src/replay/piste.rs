@@ -18,7 +18,7 @@
 
 use std::f64::consts::TAU;
 
-use rowplay_core::replay::quality::RenderQuality;
+use rowplay_geometry::quality::RenderQuality;
 
 use super::course::{GHOST_LOOP_RADIUS, LIVE_LOOP_RADIUS};
 use super::course_mesh::{Mesh, Placement, Primitive, Tiling, glb, instance_table};
@@ -34,7 +34,7 @@ pub const EDGE_WIDTH: f64 = 0.07;
 /// The width of one packed lane, in metres.
 pub const LANE_WIDTH: f64 = 0.38;
 /// The distance from a rider's line to each groove's centre, in metres.
-pub const GROOVE_OFFSET: f64 = rowplay_core::replay::ski_equipment::TRACK_SPACING / 2.0;
+pub const GROOVE_OFFSET: f64 = rowplay_geometry::ski_equipment::TRACK_SPACING / 2.0;
 /// The width of one groove, in metres.
 pub const GROOVE_WIDTH: f64 = 0.052;
 /// The height of the snow, in metres. The venue's surfaces and the course

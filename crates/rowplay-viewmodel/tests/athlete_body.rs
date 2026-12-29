@@ -15,13 +15,13 @@
 
 use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
-use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
-use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
-use rowplay_core::replay::rower_centre;
-use rowplay_core::replay::ski_equipment::{
+use rowplay_geometry::hand_grip::solve_hand_grip_closure_with_frame;
+use rowplay_geometry::rig_pose::{SportRigPose, solve_rig_pose};
+use rowplay_geometry::rower_centre;
+use rowplay_geometry::ski_equipment::{
     ATHLETE_STATURE, POLE_FIS_LENGTH, POLE_STATURE_SHARE, POLE_STRAP_ABOVE_GRIP_CENTRE,
 };
-use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_geometry::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Limb, Side, read_athlete};
 use rowplay_viewmodel::replay::body::mass::centre_of_mass;
 use rowplay_viewmodel::replay::body::{
@@ -318,7 +318,7 @@ fn the_grip_seats_the_recorded_digits() {
 /// the handle, less than a quarter turn from `SCULL_THUMB_OPPOSE` (0.3 rad).
 #[test]
 fn the_rowerg_thumb_seats_on_the_end_face() {
-    use rowplay_core::replay::row_equipment::{SCULL_GRIP_ANCHOR_FROM_END, SCULL_THUMB_OPPOSE};
+    use rowplay_geometry::row_equipment::{SCULL_GRIP_ANCHOR_FROM_END, SCULL_THUMB_OPPOSE};
     let (athlete, solver) = athlete();
     for side in Side::BOTH {
         let frame = solver.hand_frame(side);
@@ -383,7 +383,7 @@ fn the_rowerg_thumb_seats_on_the_end_face() {
 /// `docs/athlete.md`.
 #[test]
 fn the_skierg_thumb_wraps_onto_the_fingers() {
-    use rowplay_core::replay::hand_grip::{
+    use rowplay_geometry::hand_grip::{
         ACROSS_DEGREES, CMC_PALMAR_ABDUCTION_DEGREES, THUMB_RANGE_NAMES, ThumbRest,
     };
     use rowplay_viewmodel::replay::athlete::{Digit, Segment};
@@ -781,7 +781,7 @@ fn posed_centre(solver: &BodySolver, drive: bool, progress: f64, rate: f64) -> [
     [-centre.z, centre.y]
 }
 
-/// Prints the tables of `rowplay_core::replay::rower_centre`:
+/// Prints the tables of `rowplay_geometry::rower_centre`:
 /// `cargo test -p rowplay-viewmodel --test athlete_body -- --ignored
 /// --nocapture print_the_rower_centre_tables`.
 #[test]

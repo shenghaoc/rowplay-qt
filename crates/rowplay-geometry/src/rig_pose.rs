@@ -9,11 +9,11 @@
 
 use std::f64::consts::PI;
 
-use crate::models::Sport;
-use crate::replay::bike_equipment;
-use crate::replay::motion_graph::{sample_bike_motion_graph, sample_rower_motion_graph};
-use crate::replay::row_equipment::rower_oar_roll;
-use crate::replay::stroke_model::StrokePose;
+use crate::Sport;
+use crate::bike_equipment;
+use crate::motion_graph::{sample_bike_motion_graph, sample_rower_motion_graph};
+use crate::row_equipment::rower_oar_roll;
+use crate::stroke_model::StrokePose;
 
 /// The joint targets for all sports. A positive rotation follows the
 /// right-hand rule about the local joint axis.
@@ -570,7 +570,7 @@ fn finite(v: f64, fallback: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::stroke_model::fallback_stroke_pose;
+    use crate::stroke_model::fallback_stroke_pose;
 
     fn poses(sport: Sport) -> Vec<StrokePose> {
         (0..=400)

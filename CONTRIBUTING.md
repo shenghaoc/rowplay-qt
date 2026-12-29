@@ -115,8 +115,8 @@ behind these limits. A test that ends this way fails.
 
 ### Property tests
 
-Some tests of `rowplay-core` and `rowplay-viewmodel` are property tests
-(`proptest`): each run makes random cases.
+Some tests of `rowplay-geometry`, `rowplay-core` and `rowplay-viewmodel` are
+property tests (`proptest`): each run makes random cases.
 
 - Set the number of cases with the environment variable `PROPTEST_CASES`:
   `PROPTEST_CASES=4000 cargo test -p rowplay-core --lib`. A test that

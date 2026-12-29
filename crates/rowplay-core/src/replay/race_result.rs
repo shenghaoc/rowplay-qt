@@ -5,11 +5,12 @@
 //! trace.
 //!
 //! The times are on the workout clock, from the start of each workout
-//! ([`super::engine::logged_line`]), not from the first stroke.
+//! ([`rowplay_geometry::logged_line`]), not from the first stroke.
 
 use crate::models::{Stroke, Workout};
 use crate::replay::comparability::{ComparabilityAxis, classify_axis};
-use crate::replay::engine::{logged_line, sample_at};
+use crate::replay::engine::sample_at;
+use rowplay_geometry::logged_line;
 
 /// The outcome of a completed race.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

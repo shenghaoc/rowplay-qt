@@ -328,12 +328,12 @@ mod tests {
     use crate::replay::course::AccentCues;
     use crate::replay::pose::geometry::{ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT};
     use rowplay_core::models::Sport;
-    use rowplay_core::replay::motion_graph::sample_motion_graph;
-    use rowplay_core::replay::row_equipment::{
+    use rowplay_geometry::motion_graph::sample_motion_graph;
+    use rowplay_geometry::row_equipment::{
         HULL_LENGTH, HULL_STERN, OARLOCK, SCULL_COLLAR_INSET, SCULL_GRIP_ANCHOR_FROM_END,
         SCULL_GRIP_LENGTH, SCULL_GRIP_RADIUS, SCULL_LEVER, SEAT_DATUM, SEAT_TOP, oarlock,
     };
-    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_geometry::stroke_model::fallback_stroke_pose;
     use serde_json::json;
 
     fn shell_bytes() -> Vec<u8> {
@@ -779,7 +779,7 @@ mod tests {
 
     /// The tips and the deck ends of the hull stay above the water through
     /// the stroke, with the heave and the pitch of the float
-    /// (`rowplay_core::replay::hull_float`): at 16 to 44 spm and from rest
+    /// (`rowplay_geometry::hull_float`): at 16 to 44 spm and from rest
     /// to 6.5 m/s. The fastest 2,000 m of a single is a mean of 5.1 m/s.
     #[test]
     fn the_ends_stay_above_the_water() {

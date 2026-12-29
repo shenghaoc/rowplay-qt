@@ -3,7 +3,7 @@
 //!
 //! The position is `d(t) = d̄(t) + A(t) · g(φ(t))`:
 //!
-//! - `d̄` is the mean distance curve ([`super::travel::Travel::mean`]).
+//! - `d̄` is the mean distance curve (`Travel::mean` of `rowplay-core`).
 //! - `φ` is the smooth phase of the timeline, in strokes.
 //! - `g` is the periodic solution of the equation of motion for the stroke
 //!   rate and the mean speed (m), less its value at the moment the monitor
@@ -11,7 +11,7 @@
 //!   curve goes through each logged sample. Its drive fraction is that of
 //!   the rate.
 //! - `A` goes from 0 to 1. It is 0 where the mean speed is 0. It is 1 at the
-//!   end of the standing start, where [`super::travel`] gives way to it.
+//!   end of the standing start, where `Travel` gives way to it.
 //!
 //! RowErg, with the hull speed `v` and the mean of the system `v_cm`:
 //!
@@ -32,7 +32,7 @@
 use super::monotone_curve::{CurvePoint, MonotoneCurve};
 use super::rower_centre::rower_centre;
 use super::stroke_model::{StrokeTimeline, drive_fraction};
-use crate::models::Sport;
+use crate::Sport;
 use std::sync::OnceLock;
 
 /// The mass of the athlete (kg), one reference body for the three sports:
@@ -40,15 +40,15 @@ use std::sync::OnceLock;
 /// Sports Act. Living* 5:1115336), scaled to the stature of the athlete
 /// ([`super::ski_equipment::ATHLETE_STATURE`]) at their body-mass index: 91 × (1.876 / 1.899)² = 88.8.
 /// It is an estimate. The hull floats with this load (`docs/hero-fit.md`).
-pub(crate) const ATHLETE_MASS: f64 = 88.8;
+pub const ATHLETE_MASS: f64 = 88.8;
 /// The mass of the boat and the two sculls (kg). Boat: the minimum of 14 kg
 /// (World Rowing, Rule Book 2026, Appendix R3). Scull: 1.4 kg each
 /// (Kleshnev, *Rowing Biomechanics Newsletter* (RBN) 2002/04).
-pub(crate) const BOAT_MASS: f64 = 14.0 + 2.0 * 1.4;
+pub const BOAT_MASS: f64 = 14.0 + 2.0 * 1.4;
 /// The drag factor of a men's single (N·s²/m²), air included: 3.19 ± 0.27
 /// (Kleshnev, "Propulsive efficiency of rowing", ISBS, Table 2). RBN 2003/12
 /// gives 3.22.
-pub(crate) const ROWING_DRAG: f64 = 3.19;
+pub const ROWING_DRAG: f64 = 3.19;
 
 /// The exponents of the blade force `x^a · (1 − x)^b` over the drive.
 ///
@@ -56,24 +56,24 @@ pub(crate) const ROWING_DRAG: f64 = 3.19;
 /// the two numbers of Holt et al. 2020 (doi:10.3389/fspor.2020.589013, Table
 /// 1, men's singles, 34.7 spm): the peak is 1.90 times the mean, and it is
 /// 0.43 s after the catch, which is 0.48 of the drive.
-pub(crate) const BLADE_FORCE: (f64, f64) = (1.94, 2.06);
+pub const BLADE_FORCE: (f64, f64) = (1.94, 2.06);
 
 /// The mass of the skier (kg): the athlete with skis, boots and poles of
 /// 2.44 kg (Lundin and Stoner, ISBS, Table 1).
-pub(crate) const SKIER_MASS: f64 = ATHLETE_MASS + 2.44;
+pub const SKIER_MASS: f64 = ATHLETE_MASS + 2.44;
 /// Glide friction at −4 °C (Tjørstad et al. 2022, arXiv:2212.08524, Table 2).
-pub(crate) const GLIDE_FRICTION: f64 = 0.0241;
+pub const GLIDE_FRICTION: f64 = 0.0241;
 /// Drag area in double poling at 7 m/s (m²): 0.44 ± 0.21 (Ainegren and
 /// Jonsson 2018, *Proceedings* 2(6):313).
-pub(crate) const SKIER_DRAG_AREA: f64 = 0.44;
+pub const SKIER_DRAG_AREA: f64 = 0.44;
 /// Dry air at −4 °C and 101,325 Pa (kg/m³): `p / (287.05 · T)`.
-pub(crate) const COLD_AIR: f64 = 101_325.0 / (287.05 * 269.15);
+pub const COLD_AIR: f64 = 101_325.0 / (287.05 * 269.15);
 /// Standard gravity (m/s²).
 pub const GRAVITY: f64 = 9.806_65;
 /// The exponents of the pole force over the poling time, as
 /// [`BLADE_FORCE`]. The peak is at 0.37 of the poling time, and 0.40 of the
 /// impulse is before it (Horvath et al. 2026, *Sports Eng.* 29:27).
-pub(crate) const POLE_FORCE: (f64, f64) = (0.37, 0.63);
+pub const POLE_FORCE: (f64, f64) = (0.37, 0.63);
 
 /// The points of one cycle of a solution.
 pub(crate) const POINTS: usize = 128;
@@ -138,7 +138,7 @@ fn periodic(
 
 /// `x^a · (1 − x)^b` at the part `cycle` of a cycle, with `x = cycle /
 /// share` over the first `share` of the cycle and 0 after it.
-pub(crate) fn pulse_at((a, b): (f64, f64), share: f64, cycle: f64) -> f64 {
+pub fn pulse_at((a, b): (f64, f64), share: f64, cycle: f64) -> f64 {
     let x = cycle / share;
     if (0.0..1.0).contains(&x) {
         x.powf(a) * (1.0 - x).powf(b)
@@ -149,7 +149,7 @@ pub(crate) fn pulse_at((a, b): (f64, f64), share: f64, cycle: f64) -> f64 {
 
 /// The centre of mass of the rower toward the bow (m, [`rower_centre`]) at
 /// the part `cycle` of a stroke at `rate` (spm).
-pub(crate) fn rower_centre_at(cycle: f64, rate: f64) -> f64 {
+pub fn rower_centre_at(cycle: f64, rate: f64) -> f64 {
     rower_centre(cycle, drive_fraction(Sport::Rower, rate))[0]
 }
 
@@ -330,12 +330,12 @@ impl Surge {
     /// workout with no strokes: the speed ripple of a crank turn is less than
     /// 1 %.
     ///
-    /// `from` is the end of the standing start ([`super::travel`]). The
+    /// `from` is the end of the standing start (`Travel`). The
     /// nodes are there and at the start of each later row. `A` is 1 at
     /// each node: `from` is at a speed, and a part of the scene has no rest. [`Self::keep_forward`] is
     /// not applied.
     #[must_use]
-    pub(crate) fn new(timeline: &StrokeTimeline, mean: &MonotoneCurve, from: f64) -> Option<Self> {
+    pub fn new(timeline: &StrokeTimeline, mean: &MonotoneCurve, from: f64) -> Option<Self> {
         let last = timeline.entries.last()?;
         if timeline.sport == Sport::Bike || from.is_nan() || from >= last.end_t {
             return None;
@@ -376,7 +376,7 @@ impl Surge {
                 let after = rows[i.min(rows.len() - 1)];
                 let before = rows[i.saturating_sub(1)];
                 // The scene cuts a log at its rests and its pauses
-                // (`super::scene`): a part is strokes from rest to its last
+                // (`Scene`): a part is strokes from rest to its last
                 // row, thus `A` is 1 at each node.
                 let cycle = timeline.phase.at(*at).value;
                 Node {
@@ -396,8 +396,8 @@ impl Surge {
     }
 
     /// Returns the time of each node (s).
-    #[cfg(test)]
-    pub(crate) fn node_times(&self) -> Vec<f64> {
+    #[must_use]
+    pub fn node_times(&self) -> Vec<f64> {
         self.nodes.iter().map(|node| node.at).collect()
     }
 
@@ -413,7 +413,7 @@ impl Surge {
     /// This is a guard: no demo, fixture or real log needs it
     /// (`the_guard_never_acts_on_a_log`). Returns true if it made `A`
     /// smaller.
-    pub(crate) fn keep_forward(&mut self, distance: &MonotoneCurve) -> bool {
+    pub fn keep_forward(&mut self, distance: &MonotoneCurve) -> bool {
         let mut acted = false;
         // A smaller `A` at one edge changes the two rows there, thus these rows
         // get a new check. After some passes the check sets `A` to 0, which is
@@ -503,9 +503,9 @@ impl Surge {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::Stroke;
-    use crate::replay::engine::logged_line;
-    use crate::replay::stroke_model::build_stroke_timeline;
+    use crate::Stroke;
+    use crate::logged_line;
+    use crate::stroke_model::build_stroke_timeline;
 
     fn speeds(sport: Sport, rate: f64, speed: f64) -> Vec<f64> {
         solve(sport, rate, speed)
@@ -823,7 +823,7 @@ mod tests {
     }
 
     /// A log with a stop in it is two parts in the scene
-    /// (`super::super::scene`). The surge of one part over the stop would go
+    /// (`Scene`). The surge of one part over the stop would go
     /// back: the guard acts there, and only there.
     #[test]
     fn a_stop_in_one_part_needs_the_guard() {

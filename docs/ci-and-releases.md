@@ -20,8 +20,9 @@ no doctests, and the crates have none: each code block in a doc comment is
 `text` or `sh`.
 
 `Workspace (fmt, clippy, test)` runs clippy on all crates, and all tests but
-those of `rowplay-app`. It runs the unit tests of `rowplay-core` and
-`rowplay-viewmodel` a second time with `PROPTEST_CASES=1000`
+those of `rowplay-app`. It runs the unit tests of `rowplay-geometry`,
+`rowplay-core` and `rowplay-viewmodel` a second time with
+`PROPTEST_CASES=1000`
 ([property tests](../CONTRIBUTING.md#property-tests)).
 
 `rust-toolchain.toml` pins the Rust toolchain, and the pin is also the

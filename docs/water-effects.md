@@ -10,7 +10,7 @@ pole spray of the SkiErg. The BikeErg has no effects.
 | Water under the cockpit of the rival | `qml/RowPlay/Replay/RowingWaterWell.qml` |
 | Particles | `qml/RowPlay/Replay/WaterEffects.qml` |
 | Values from Rust | `crates/rowplay-viewmodel/src/replay/water.rs` |
-| Budgets for each tier | `crates/rowplay-core/src/replay/quality.rs` |
+| Budgets for each tier | `crates/rowplay-geometry/src/quality.rs` |
 
 Sources: [source-map.md](source-map.md).
 

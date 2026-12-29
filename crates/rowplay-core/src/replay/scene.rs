@@ -25,13 +25,13 @@
 
 use crate::models::{Sport, Stroke};
 
-use super::monotone_curve::CurvePoint;
 use super::rests::RestClock;
-use super::stroke_model::{
+use super::travel::{Gap, Travel};
+use rowplay_geometry::monotone_curve::CurvePoint;
+use rowplay_geometry::stroke_model::{
     Grid, StrokePose, StrokeTimeline, build_stroke_timeline, build_stroke_timeline_on, row_moment,
     time_step,
 };
-use super::travel::{Gap, Travel};
 
 /// A row is a pause if its speed is less than this part of the mean speed of
 /// the rows on its two sides. It is a choice: a rower who stops for a
@@ -277,7 +277,7 @@ fn join_rests_at_pauses(cuts: Vec<Cut>) -> Vec<Cut> {
 
 impl Scene {
     /// The scene of the logged line `line` on the work time
-    /// ([`super::engine::logged_line`]), with the rests of `rests`.
+    /// ([`rowplay_geometry::logged_line`]), with the rests of `rests`.
     #[must_use]
     pub fn new(line: &[Stroke], sport: Sport, real: bool, rests: &RestClock) -> Self {
         let full = build_stroke_timeline(line, sport, real);
@@ -525,7 +525,7 @@ impl Scene {
         self.parts.iter().any(|part| part.travel.start_guarded())
     }
 
-    /// Returns true if [`super::surge::Surge::keep_forward`] made the surge
+    /// Returns true if [`rowplay_geometry::surge::Surge::keep_forward`] made the surge
     /// of a part smaller.
     #[must_use]
     pub fn kept_forward(&self) -> bool {
@@ -560,10 +560,10 @@ mod tests {
     use super::*;
     use crate::demo::demo_details;
     use crate::models::{Split, Workout, WorkoutDetail};
-    use crate::replay::engine::logged_line;
     use crate::replay::rests::Rest;
     use crate::replay::test_logs::{fixture_rows, interval_log, real_logs};
     use proptest::prelude::*;
+    use rowplay_geometry::logged_line;
 
     /// Sorts rests by their work time.
     trait Sorted: Iterator<Item = Rest> + Sized {

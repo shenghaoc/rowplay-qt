@@ -8,16 +8,16 @@
 //! sample against the joint ranges (`BodyError::StrokeRange`).
 
 use glam::{DQuat, DVec3};
-use rowplay_core::replay::arm_ik::{
+use rowplay_geometry::arm_ik::{
     ArmGoal, ArmIk, ArmLengths, ArmPose, Infeasible, Limit, Metres, SwivelChoice,
 };
-use rowplay_core::replay::joint_angles::{
+use rowplay_geometry::joint_angles::{
     ELBOW_CARRYING_ANGLE, SHOULDER_AXIAL_ROTATION, SHOULDER_LEAST_ELEVATION, SegmentFrame, hinge,
     humerothoracic, swing_twist,
 };
-use rowplay_core::replay::rig_pose::SkiErgRigPose;
-use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
-use rowplay_core::replay::vector::quat_normalize_or_identity;
+use rowplay_geometry::rig_pose::SkiErgRigPose;
+use rowplay_geometry::stroke_model::SKIERG_POLING_SHARE;
+use rowplay_geometry::vector::quat_normalize_or_identity;
 
 use super::super::athlete::{BoneRole, Limb, Side};
 use super::super::equipment::{axis_angle, quat_mul};
@@ -28,8 +28,8 @@ use super::super::pose::{PolePlacement, Residuals, geometry};
 use super::super::stroke_clip::StrokeClips;
 use super::super::stroke_clip::{Blend, ClipSample, StrokeClip};
 use super::{BONES, BodyPosed, BodySolver, Flexion, IDENTITY, Work, slot, solve_limb};
-use rowplay_core::replay::joint_angles::Radians;
-use rowplay_core::replay::rig_pose::SportRigPose;
+use rowplay_geometry::joint_angles::Radians;
+use rowplay_geometry::rig_pose::SportRigPose;
 use strum::VariantArray as _;
 
 /// Pole length from the grip centre to the tip in metres.
@@ -37,7 +37,7 @@ const POLE: f64 = geometry::SKI_POLE_LENGTH;
 /// Height of the snow in the rig frame.
 const SNOW: f64 = geometry::SKI_CONTACT_Y;
 /// Distance of the basket from the tip in metres.
-const BASKET_RISE: f64 = rowplay_core::replay::ski_equipment::POLE_BASKET_RISE;
+const BASKET_RISE: f64 = rowplay_geometry::ski_equipment::POLE_BASKET_RISE;
 
 /// One arm as the clip holds it, in the rig frame.
 #[derive(Debug, Clone, Copy, PartialEq)]

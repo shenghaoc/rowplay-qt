@@ -7,7 +7,7 @@
 #![warn(clippy::shadow_unrelated)]
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::hand_grip::{GripShape, section_basis};
+use rowplay_geometry::hand_grip::{GripShape, section_basis};
 use rowplay_viewmodel::replay::athlete::{Side, read_athlete};
 use rowplay_viewmodel::replay::body::athlete_hand_frame;
 use rowplay_viewmodel::replay::grip_surface::{GripMeshes, GripSurfaces};
@@ -54,7 +54,7 @@ fn exit(edges: &[[[f64; 2]; 2]], direction: [f64; 2]) -> Option<f64> {
 /// Prints a summary of sections: for each tenth station, if the axis is
 /// inside the outline, the nearest and farthest outline points, and the exit
 /// of the ray toward the palm.
-fn print_sections(sections: &[rowplay_core::replay::hand_grip::GripSection], palm: [f64; 2]) {
+fn print_sections(sections: &[rowplay_geometry::hand_grip::GripSection], palm: [f64; 2]) {
     let mut outside = 0;
     let mut departs = 0.0_f64;
     for (index, section) in sections.iter().enumerate() {

@@ -23,7 +23,7 @@ import bpy
 
 from canonical import bound_attributes, canonicalize_pack, read_pack
 
-# ---- Contract (rowplay-core replay::ski_equipment) --------------------------
+# ---- Contract (rowplay-geometry ski_equipment) --------------------------
 
 ATHLETE_STATURE = 1.875_996_112_823       # ski_equipment::ATHLETE_STATURE
 POLE_STATURE_SHARE = 0.85                 # ski_equipment::POLE_STATURE_SHARE

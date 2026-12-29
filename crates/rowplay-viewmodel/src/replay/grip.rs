@@ -8,15 +8,15 @@
 
 use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
-use rowplay_core::replay::bike_equipment as bike;
-use rowplay_core::replay::hand_grip::{
+use rowplay_geometry::bike_equipment as bike;
+use rowplay_geometry::hand_grip::{
     ClosureOptions, DigitJoint, FingerFlesh, GripClosure, GripShape, GripSurface, GripTop,
     HandDigitChain, HandFrame, StationFlesh, ThumbWrap, ThumbWrapReport, ThumbWrapSearch,
     assess_thumb_wrap, solve_hand_grip_closure_with_frame,
 };
-use rowplay_core::replay::rig_pose::RowerRigPose;
-use rowplay_core::replay::row_equipment as row;
-use rowplay_core::replay::ski_equipment as ski;
+use rowplay_geometry::rig_pose::RowerRigPose;
+use rowplay_geometry::row_equipment as row;
+use rowplay_geometry::ski_equipment as ski;
 
 use super::athlete::{Athlete, BoneRole, Digit, DigitFlesh, HandConstants, Limb, Segment, Side};
 use super::bike::BikeFit;
@@ -547,7 +547,7 @@ pub(crate) fn ski_pole_pivot(
     frame: HandFrame,
     grip: &MeasuredGrip,
 ) -> Result<PolePivot, HandChainError> {
-    use rowplay_core::replay::hand_grip::{WRAP_MAX_PENETRATION, closure_clearance};
+    use rowplay_geometry::hand_grip::{WRAP_MAX_PENETRATION, closure_clearance};
     let chains = athlete_hand_chains(athlete, side)?;
     let options = athlete_closure_options(athlete, Sport::Skierg, side, frame, &chains, grip);
     let surface = &grip.surface;
@@ -688,14 +688,12 @@ fn grip_table(
     rest_rotation_of: &dyn Fn(&str) -> Option<DQuat>,
     solved: &GripClosure,
 ) -> GripTable {
-    let by_helper: std::collections::HashMap<
-        &str,
-        &rowplay_core::replay::hand_grip::DigitStagePose,
-    > = solved
-        .poses
-        .iter()
-        .map(|pose| (pose.helper.as_str(), pose))
-        .collect();
+    let by_helper: std::collections::HashMap<&str, &rowplay_geometry::hand_grip::DigitStagePose> =
+        solved
+            .poses
+            .iter()
+            .map(|pose| (pose.helper.as_str(), pose))
+            .collect();
     let mut poses = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for chain in chains {
@@ -720,7 +718,7 @@ fn grip_table(
             let (flex, oppose) = pose.map_or((0.0, 0.0), |pose| (pose.flex, pose.oppose));
             poses.push((
                 helper.to_owned(),
-                rowplay_core::replay::hand_grip::pose_digit_stage(
+                rowplay_geometry::hand_grip::pose_digit_stage(
                     rest,
                     flex,
                     oppose,
@@ -744,8 +742,8 @@ fn grip_table(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rowplay_core::replay::rig_pose::solve_rig_pose;
-    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_geometry::rig_pose::solve_rig_pose;
+    use rowplay_geometry::stroke_model::fallback_stroke_pose;
 
     #[test]
     fn smoothstep_matches_the_three_blend() {
@@ -792,7 +790,7 @@ mod tests {
 
     #[test]
     fn shafts_point_where_the_anatomy_needs_them() {
-        use rowplay_core::replay::rig_pose::SportRigPose;
+        use rowplay_geometry::rig_pose::SportRigPose;
         // The finish. At the catch the oar is at 62°.
         let stroke = fallback_stroke_pose(Sport::Rower, 3.0, 30.0);
         let SportRigPose::Rower(rower) = solve_rig_pose(Sport::Rower, &stroke, 3.0, false) else {

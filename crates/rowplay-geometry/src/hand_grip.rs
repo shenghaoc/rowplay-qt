@@ -107,9 +107,9 @@ pub(crate) fn test_frame(side: f64) -> HandFrame {
     }
 }
 
-// --- vector and quaternion algebra (`glam` and `replay::vector`) --------
+// --- vector and quaternion algebra (`glam` and `vector`) ----------------
 
-use crate::replay::vector::quat_inverse;
+use crate::vector::quat_inverse;
 
 // --- solver data model ----------------------------------------------------
 

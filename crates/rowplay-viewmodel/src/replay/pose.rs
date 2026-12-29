@@ -3,7 +3,7 @@
 //!
 //! The targets are the positions of the pelvis, the hands and the feet for
 //! the RowErg rig and the BikeErg rig, from the rig pose of the sport
-//! ([`rowplay_core::replay::rig_pose`]). The body solver ([`super::body`])
+//! ([`rowplay_geometry::rig_pose`]). The body solver ([`super::body`])
 //! puts the athlete on them.
 //!
 //! The SkiErg has no rig targets. Its pelvis and hands come from its
@@ -16,12 +16,12 @@ use super::athlete::Side;
 use super::bike::BikeFit;
 use super::equipment::axis_angle;
 use glam::DVec3;
-use rowplay_core::replay::rig_pose::{BikeErgRigPose, RowerRigPose, SportRigPose};
+use rowplay_geometry::rig_pose::{BikeErgRigPose, RowerRigPose, SportRigPose};
 
 /// The rig geometry for the targets.
 pub mod geometry {
     use glam::DVec3;
-    use rowplay_core::replay::row_equipment as row;
+    use rowplay_geometry::row_equipment as row;
 
     /// RowErg: the foot contact of one side (lateral, y, z), which is the
     /// position of the sole landmark (`FootConstants::sole_contact`).
@@ -71,13 +71,13 @@ pub mod geometry {
     pub const ROW_PELVIS_OVER_SEAT: f64 = 0.108;
     /// SkiErg: the foot anchor of one side (lateral, y, z).
     pub(crate) const SKI_FOOT: DVec3 = DVec3::new(
-        rowplay_core::replay::ski_equipment::TRACK_SPACING / 2.0,
+        rowplay_geometry::ski_equipment::TRACK_SPACING / 2.0,
         0.055,
         0.18,
     );
     /// SkiErg: the length of the pole from its tip to the channel centre of
     /// the hand.
-    pub const SKI_POLE_LENGTH: f64 = rowplay_core::replay::ski_equipment::POLE_LENGTH;
+    pub const SKI_POLE_LENGTH: f64 = rowplay_geometry::ski_equipment::POLE_LENGTH;
     /// SkiErg: the height of the snow on the course (m), which is the height
     /// of a planted pole tip.
     pub const SKI_CONTACT_Y: f64 = 0.055;
@@ -158,16 +158,15 @@ pub(crate) fn rower_targets(rig: &RowerRigPose) -> RigTargets {
     use geometry::{
         ROW_BALL_AHEAD, ROW_FOOT, ROW_GRIP_AFT, ROW_GRIP_DROP, ROW_INBOARD_CONTACT, ROW_PELVIS,
     };
-    use rowplay_core::replay::rig_pose::ROW_SHOE_PITCH_FINISH;
+    use rowplay_geometry::rig_pose::ROW_SHOE_PITCH_FINISH;
     let hand = |side: f64| -> DVec3 {
         // The composition order is `qy(yaw) ⊗ qz(roll)`, as in `oar_rotations`.
         let yaw = axis_angle(DVec3::Y, rig.oar_sweep * side);
-        let feather =
-            rowplay_core::replay::row_equipment::side_oar_roll(rig.oar_feather, side, 0.0);
+        let feather = rowplay_geometry::row_equipment::side_oar_roll(rig.oar_feather, side, 0.0);
         let roll = axis_angle(DVec3::Z, -feather * side);
         let orientation = yaw * roll;
         let local = DVec3::new(-side * ROW_INBOARD_CONTACT, ROW_GRIP_DROP, ROW_GRIP_AFT);
-        let pivot = rowplay_core::replay::row_equipment::oarlock(side);
+        let pivot = rowplay_geometry::row_equipment::oarlock(side);
         pivot + (orientation * local)
     };
     let foot = |side: f64| -> DVec3 {
@@ -231,9 +230,9 @@ pub struct Residuals {
 mod tests {
     use super::*;
     use rowplay_core::models::Sport;
-    use rowplay_core::replay::bike_equipment::SOLE_OVER_AXLE;
-    use rowplay_core::replay::rig_pose::solve_rig_pose;
-    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_geometry::bike_equipment::SOLE_OVER_AXLE;
+    use rowplay_geometry::rig_pose::solve_rig_pose;
+    use rowplay_geometry::stroke_model::fallback_stroke_pose;
 
     #[test]
     fn rower_targets_mirror_and_feet_stay_on_the_stretcher() {
@@ -257,18 +256,18 @@ mod tests {
         };
         let on_board = ball(
             DVec3::new(-0.0585, 0.0703, 0.733),
-            rowplay_core::replay::rig_pose::ROW_SHOE_PITCH_FINISH,
+            rowplay_geometry::rig_pose::ROW_SHOE_PITCH_FINISH,
         );
         assert!(ball(c.left_foot, rower.body.feet[0].pitch).distance(on_board) < 1e-12);
         // The handles overlap, thus the right hand can go across the centre
         // line by half the overlap.
         let neutral = rig_targets(
-            &rowplay_core::replay::rig_pose::reduced_pose(Sport::Rower),
+            &rowplay_geometry::rig_pose::reduced_pose(Sport::Rower),
             &fit(),
         )
         .expect("the RowErg's targets");
         let hand = neutral.contacts.right_hand;
-        let pivot = rowplay_core::replay::row_equipment::oarlock(1.0);
+        let pivot = rowplay_geometry::row_equipment::oarlock(1.0);
         let arm = DVec3::new(
             geometry::ROW_INBOARD_CONTACT,
             geometry::ROW_GRIP_DROP,
@@ -287,8 +286,8 @@ mod tests {
         );
         // The neutral pitch is that of the recovery, where the blade leaf is
         // `RECOVERY_BLADE_CLEARANCE` above the water.
-        let roll = rowplay_core::replay::row_equipment::side_oar_roll(
-            rowplay_core::replay::row_equipment::rower_oar_roll(0.0),
+        let roll = rowplay_geometry::row_equipment::side_oar_roll(
+            rowplay_geometry::row_equipment::rower_oar_roll(0.0),
             1.0,
             0.0,
         );
@@ -297,7 +296,7 @@ mod tests {
             + geometry::ROW_GRIP_DROP * roll.cos();
         assert!((hand[1] - lifted).abs() < 1e-9, "{} {lifted}", hand[1]);
         assert!(
-            hand[1] - rowplay_core::replay::row_equipment::SEAT_TOP > 0.25,
+            hand[1] - rowplay_geometry::row_equipment::SEAT_TOP > 0.25,
             "{}",
             hand[1]
         );

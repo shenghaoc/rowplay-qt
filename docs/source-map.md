@@ -37,11 +37,33 @@ In the tables, a web path without a directory is in `src/lib/` or
 in the application's `Views/`. A dash shows that the source has no
 equivalent.
 
+### `rowplay-geometry`
+
+| Rust | Web | Studio | Note |
+| --- | --- | --- | --- |
+| `crates/rowplay-geometry/src/workout.rs` | `types.ts` | `Models/Sport.swift` | `Sport` and `Stroke`. Web fields, camelCase JSON. |
+| `crates/rowplay-geometry/src/monotone_curve.rs` | — | — | rowplay-qt only. Steffen 1990 (ADR 0031). |
+| `crates/rowplay-geometry/src/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
+| `crates/rowplay-geometry/src/surge.rs` | — | — | rowplay-qt only. The surge in a stroke (ADR 0033). |
+| `crates/rowplay-geometry/src/hull_float.rs` | — | — | rowplay-qt only. The heave and the pitch of the single scull on the water (`rower_hull_float`, ADR 0037). |
+| `crates/rowplay-geometry/src/stroke_model.rs` | `strokeModel.ts` | `Replay/ReplayStrokePose.swift`, `Replay/ReplayStrokePoseAggregates.swift` | A row ends at the end of a drive and holds its strokes (ADR 0035). |
+| `crates/rowplay-geometry/src/motion_graph.rs` | `motionGraph.ts` | `Replay/ReplayMotionGraph.swift` | Web evaluation order. No `*Into` scratch samplers. |
+| `crates/rowplay-geometry/src/quality.rs` | `replayRenderer.ts` (`RenderQuality`), `renderer3d.ts` (`QUALITY`) | `Replay/ReplayRenderQuality.swift` | |
+| `crates/rowplay-geometry/src/rig_pose.rs` | `renderer3dRowAvatar.ts`, `renderer3dBikeAvatar.ts` (`animate`) | `Replay/ReplayRigPose.swift` | Web phase calibration. |
+| `crates/rowplay-geometry/src/row_equipment.rs` | `rowRig.ts` | — | |
+| `crates/rowplay-geometry/src/ski_equipment.rs` | `skiEquipment.ts` | — | |
+| `crates/rowplay-geometry/src/bike_equipment.rs` | — | — | The pedal angle of Kautz et al. (1991) and the grip closure of the drop. |
+| `crates/rowplay-geometry/src/hand_grip.rs` | `handGrip.ts` | `ReplayHandClosure.swift` | |
+| `crates/rowplay-geometry/src/hand_grip/thumb_wrap.rs` | — | — | The SkiErg thumb wrap. Napier 1956, Cooney et al. 1981, Barakat et al. 2013: [athlete.md](athlete.md#the-skierg-thumb). |
+| `crates/rowplay-geometry/src/wrist.rs` | `handGrip.ts`, `rigV4.ts`, `renderer3dV4Motion.ts` | `ReplayAthleteContactSolver.swift` | Channel orientation, wrist budgets. |
+| `crates/rowplay-geometry/src/arm_ik.rs` | — | — | Tolani et al. 2000, Kallmann 2008. |
+| `crates/rowplay-geometry/src/joint_angles.rs` | — | — | ISB convention (Wu et al. 2005). The file gives the source of each range. |
+
 ### `rowplay-core`
 
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
-| `crates/rowplay-core/src/models.rs` | `types.ts` | `Models/{Sport,Workout,DistanceUnit}.swift` | Web fields, camelCase JSON. `Workout::new` uses the defaults of `tests/unit/fixtures.ts`. |
+| `crates/rowplay-core/src/models.rs` | `types.ts` | `Models/{Workout,DistanceUnit}.swift` | Web fields, camelCase JSON. `Workout::new` uses the defaults of `tests/unit/fixtures.ts`. |
 | `crates/rowplay-core/src/formatting.rs`, `crates/rowplay-core/src/num.rs` | `format.ts` | `Support/RowPlayFormatting.swift` | `num.rs` gives `Math.round` and `toFixed`. Imperial is from Studio. |
 | `crates/rowplay-core/src/datetime.rs` | `datetime.ts` | `Support/RowPlayDateTime.swift` | Parse and day keys. |
 | `crates/rowplay-core/src/privacy.rs` | `privacy.ts`, `server/logger.ts` | `Support/PrivacyRedaction.swift`, `Support/PrivacySafeLogger.swift` | |
@@ -59,30 +81,14 @@ equivalent.
 | Rust | Web | Studio | Note |
 | --- | --- | --- | --- |
 | `crates/rowplay-core/src/replay/engine.rs` | `engine.ts` | `Replay/ReplaySample.swift`, `Replay/ReplayState.swift` | Web math, Studio state machine. The scene position has no source (ADR 0031). |
-| `crates/rowplay-core/src/replay/monotone_curve.rs` | — | — | rowplay-qt only. Steffen 1990 (ADR 0031). |
-| `crates/rowplay-core/src/replay/motion.rs` | `motion.ts` | `Replay/ReplayMotion.swift`, `Replay/ReplayPerformanceGovernor.swift` | |
-| `crates/rowplay-core/src/replay/surge.rs` | — | — | rowplay-qt only. The surge in a stroke (ADR 0033). |
-| `crates/rowplay-core/src/replay/hull_float.rs` | — | — | rowplay-qt only. The heave and the pitch of the single scull on the water (`rower_hull_float`, ADR 0037). |
 | `crates/rowplay-core/src/replay/travel.rs` | — | — | rowplay-qt only. The standing start and the finish glide (ADR 0034), and the glide to a stop in a rest or a pause (ADR 0036). |
 | `crates/rowplay-core/src/replay/rests.rs` | — | — | rowplay-qt only. The rests on the clock (ADR 0036). |
 | `crates/rowplay-core/src/replay/scene.rs` | — | — | rowplay-qt only. The scene in parts (ADR 0036). |
-| `crates/rowplay-core/src/replay/stroke_model.rs` | `strokeModel.ts` | `Replay/ReplayStrokePose.swift`, `Replay/ReplayStrokePoseAggregates.swift` | A row ends at the end of a drive and holds its strokes (ADR 0035). |
-| `crates/rowplay-core/src/replay/motion_graph.rs` | `motionGraph.ts` | `Replay/ReplayMotionGraph.swift` | Web evaluation order. No `*Into` scratch samplers. |
 | `crates/rowplay-core/src/replay/theme.rs` | `renderer.ts` (`COLORS_*`, `VENUES_*`) | — | Exact web strings. |
 | `crates/rowplay-core/src/replay/comparability.rs` | `comparabilityGuard.ts` | `Replay/ComparabilityGuard.swift` | |
 | `crates/rowplay-core/src/replay/race_gap.rs` | `replayGap.ts` | `Replay/ReplayRaceGap.swift` | Fixture `replay-race-gap-parity.json`. |
 | `crates/rowplay-core/src/replay/race_result.rs` | `replayGap.ts` (finish) | `Replay/ReplayRaceResult.swift` | Fixture `replay-race-result-parity.json`. |
 | `crates/rowplay-core/src/replay/rivals.rs` | `sources.ts` | `Replay/ReplayRival*.swift` | CSV, TCX and FIT. |
-| `crates/rowplay-core/src/replay/quality.rs` | `replayRenderer.ts` (`RenderQuality`), `renderer3d.ts` (`QUALITY`) | `Replay/ReplayRenderQuality.swift` | |
-| `crates/rowplay-core/src/replay/rig_pose.rs` | `renderer3dRowAvatar.ts`, `renderer3dBikeAvatar.ts` (`animate`) | `Replay/ReplayRigPose.swift` | Web phase calibration. |
-| `crates/rowplay-core/src/replay/row_equipment.rs` | `rowRig.ts` | — | |
-| `crates/rowplay-core/src/replay/ski_equipment.rs` | `skiEquipment.ts` | — | |
-| `crates/rowplay-core/src/replay/bike_equipment.rs` | — | — | The pedal angle of Kautz et al. (1991) and the grip closure of the drop. |
-| `crates/rowplay-core/src/replay/hand_grip.rs` | `handGrip.ts` | `ReplayHandClosure.swift` | |
-| `crates/rowplay-core/src/replay/hand_grip/thumb_wrap.rs` | — | — | The SkiErg thumb wrap. Napier 1956, Cooney et al. 1981, Barakat et al. 2013: [athlete.md](athlete.md#the-skierg-thumb). |
-| `crates/rowplay-core/src/replay/wrist.rs` | `handGrip.ts`, `rigV4.ts`, `renderer3dV4Motion.ts` | `ReplayAthleteContactSolver.swift` | Channel orientation, wrist budgets. |
-| `crates/rowplay-core/src/replay/arm_ik.rs` | — | — | Tolani et al. 2000, Kallmann 2008. |
-| `crates/rowplay-core/src/replay/joint_angles.rs` | — | — | ISB convention (Wu et al. 2005). The file gives the source of each range. |
 
 ### `rowplay-platform`
 

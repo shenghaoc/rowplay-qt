@@ -109,13 +109,13 @@ are not reasons to write the code.
   fixture pins all of their output.
 - **The i18n placeholders and `Tr.t`.** `i18n/README.md` fixes the
   catalogue format.
-- **Periodic stroke solution** (`rowplay-core::replay::surge`). The ODE
+- **Periodic stroke solution** (`rowplay-geometry::surge`). The ODE
   crates (`ode_solvers`) solve an initial-value problem. The stroke is a
   periodic problem, and a fixed-point iteration on one cycle is shorter than
   a shooting method on top of such a crate.
-- **Monotone cubic curve** (`rowplay-core::replay::monotone_curve`).
+- **Monotone cubic curve** (`rowplay-geometry::monotone_curve`).
   `scirs2-interpolate` is the one crate with many users. It brings file I/O,
-  a clock and global state, which core does not permit, and its PCHIP reads
+  a clock and global state, which the replay does not permit, and its PCHIP reads
   out of bounds for two samples.
 - **`ChartUtils.niceInterval`.** The automatic interval of Qt Graphs does not
   give the ticks of the chart.

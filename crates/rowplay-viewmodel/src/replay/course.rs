@@ -22,9 +22,9 @@
 
 use noise::{NoiseFn, Perlin};
 use rowplay_core::models::Sport;
-use rowplay_core::replay::hull_float::rower_hull_float;
-use rowplay_core::replay::motion_graph::ReplayMotionGraph;
-use rowplay_core::replay::surge::GRAVITY;
+use rowplay_geometry::hull_float::rower_hull_float;
+use rowplay_geometry::motion_graph::ReplayMotionGraph;
+use rowplay_geometry::surge::GRAVITY;
 
 use glam::{DVec2, DVec3};
 use std::f64::consts::PI;
@@ -659,7 +659,7 @@ impl AccentCues {
     /// the athlete `speed` (m/s).
     ///
     /// The hull of the rower floats on the water
-    /// ([`rowplay_core::replay::hull_float`]): its heave and its pitch are
+    /// ([`rowplay_geometry::hull_float`]): its heave and its pitch are
     /// the answer to the weights and to the movement of the rower. The
     /// skis are on the snow and the bike is on the track: they have no
     /// vertical movement.
@@ -720,8 +720,8 @@ mod tests {
     use super::*;
     use crate::replay::route::{Continuation, RouteNode};
     use glam::DVec3;
-    use rowplay_core::replay::motion_graph::sample_motion_graph;
-    use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+    use rowplay_geometry::motion_graph::sample_motion_graph;
+    use rowplay_geometry::stroke_model::fallback_stroke_pose;
     use std::f64::consts::{FRAC_PI_2, PI};
 
     fn place(sport: Sport, metres: f64) -> Placement {

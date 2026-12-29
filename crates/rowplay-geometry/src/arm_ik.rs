@@ -27,7 +27,7 @@
 //! The humerus axes are affine in (cos φ, sin φ):
 //! Y = −(cos α u + sin α d), Z = d × u and X = sin α u − cos α d.
 //! [`SegmentFrame::forearm_under_hand`] builds the forearm frame and
-//! [`crate::replay::joint_angles`] gives the ISB angles.
+//! [`crate::joint_angles`] gives the ISB angles.
 //!
 //! # Feasible swivels
 //!
@@ -68,12 +68,12 @@
 //! The coordinates are ISB right-arm: X forward, Y up, Z to the side of the
 //! arm. The caller first mirrors a left arm across the sagittal plane.
 
-use crate::replay::joint_angles::{
+use crate::joint_angles::{
     ELBOW_CARRYING_ANGLE, ELBOW_FLEXION, ElbowAngles, FOREARM_PRONATION, Radians, RangeOfMotion,
     SHOULDER_AXIAL_ROTATION, SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles,
     WRIST_DEVIATION, WRIST_FLEXION, WristAngles, elbow, humerothoracic, wrist,
 };
-use crate::replay::vector::unit_above;
+use crate::vector::unit_above;
 use glam::DVec3;
 use std::f64::consts::{PI, TAU};
 
@@ -959,7 +959,7 @@ fn wrapped(angle: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::joint_angles::hinge;
+    use crate::joint_angles::hinge;
 
     /// ISB right-arm coordinates: X forward, Y up, Z to the right.
     const THORAX: SegmentFrame = SegmentFrame {

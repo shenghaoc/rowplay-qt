@@ -7,7 +7,15 @@ decisions.
 
 ## Layers
 
-The dependency direction is app → viewmodel → platform → core (ADR 0006).
+The dependency direction is app → viewmodel → platform → core → geometry
+(ADR 0006).
+
+`rowplay-geometry` contains the maths of the 3D replay: the motion of the
+athlete, the grips and the equipment.
+
+- No I/O.
+- It depends on no other crate of the workspace.
+- `glam` gives its vector and quaternion types.
 
 `rowplay-core` contains the domain logic.
 

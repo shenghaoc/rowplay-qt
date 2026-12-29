@@ -2,7 +2,7 @@
 //! The hand of the athlete, measured on its mesh for the SkiErg thumb.
 //!
 //! The thumb of the SkiErg wraps the pole and rests on the backs of the
-//! index and middle fingers (`rowplay_core::replay::hand_grip::solve_thumb_wrap`).
+//! index and middle fingers (`rowplay_geometry::hand_grip::solve_thumb_wrap`).
 //! That needs two measurements that the athlete contract does not hold. Both
 //! are made on the bind pose of the skinned mesh, on the triangles of one
 //! digit: those whose three vertices are weighted more than half to the
@@ -33,9 +33,7 @@
 //!   the tip and the pad below the top of the grip.
 
 use glam::{DMat3, DVec3};
-use rowplay_core::replay::hand_grip::{
-    FingerFlesh, StationFlesh, THUMB_FLESH_POINTS, ThumbSkinPoint,
-};
+use rowplay_geometry::hand_grip::{FingerFlesh, StationFlesh, THUMB_FLESH_POINTS, ThumbSkinPoint};
 
 use super::athlete::{Athlete, AthleteSkin, Digit, Segment, Side};
 

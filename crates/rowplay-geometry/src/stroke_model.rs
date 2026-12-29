@@ -3,10 +3,10 @@
 //!
 //! The renderers use `build_stroke_timeline` and `stroke_pose_at`.
 
-use crate::models::{Sport, Stroke};
-use crate::replay::monotone_curve::MonotoneCurve;
-use crate::replay::motion::warp_stroke_phase;
-use crate::replay::motion_graph::blade_release;
+use crate::monotone_curve::MonotoneCurve;
+use crate::motion::warp_stroke_phase;
+use crate::motion_graph::blade_release;
+use crate::{Sport, Stroke};
 
 const TAU: f64 = std::f64::consts::TAU;
 
@@ -93,7 +93,7 @@ pub struct StrokePose {
     /// of one speed: the stroke duration then gives each time.
     pub clock: Option<StrokeClock>,
     /// The speed of the cycle after the last row
-    /// ([`super::travel::Travel::pose`]). `None` in the rows.
+    /// (`Travel::pose` of `rowplay-core`). `None` in the rows.
     pub glide: Option<CycleSpeed>,
     /// Row index: the key for a catch transition.
     pub index: usize,
@@ -254,7 +254,7 @@ pub fn rower_drive_share(rate: f64) -> f64 {
 ///
 /// This is the one place that decides it. A measured drive and recovery time
 /// (the PM5 stroke data) goes here, before the published share.
-pub(crate) fn drive_fraction(sport: Sport, rate: f64) -> f64 {
+pub fn drive_fraction(sport: Sport, rate: f64) -> f64 {
     match sport {
         Sport::Bike => 0.5,
         Sport::Skierg => SKIERG_POLING_SHARE,
@@ -274,7 +274,7 @@ pub(crate) fn drive_fraction(sport: Sport, rate: f64) -> f64 {
 /// The PM does not say at which crank angle a BikeErg row ends: one row is
 /// one crank turn in the logs, and the crank is at its start position there.
 #[must_use]
-pub(crate) fn row_moment(sport: Sport, rate: f64) -> f64 {
+pub fn row_moment(sport: Sport, rate: f64) -> f64 {
     match sport {
         Sport::Bike => 1.0,
         _ => drive_fraction(sport, rate),
@@ -295,8 +295,8 @@ pub(crate) fn strokes_in_row(seconds: f64, rate: f64, step: f64) -> f64 {
 
 /// The time resolution of a log (s): 1 if each time is whole seconds, 0.1 if
 /// each is tenths, else 0. The last row is left out: a line can end at the
-/// logbook time ([`super::engine::workout_line`]).
-pub(crate) fn time_step(strokes: &[Stroke]) -> f64 {
+/// logbook time (`workout_line` of `rowplay-core`).
+pub fn time_step(strokes: &[Stroke]) -> f64 {
     let times = || {
         strokes[..strokes.len().saturating_sub(1)]
             .iter()
@@ -354,7 +354,7 @@ pub(crate) fn stroke_drive(timeline: &StrokeTimeline, index: f64) -> f64 {
 /// ([`row_moment`]): the end of the drive of the stroke on the RowErg and the
 /// SkiErg, the end of its crank turn on the BikeErg.
 #[must_use]
-pub(crate) fn stroke_moment(timeline: &StrokeTimeline, index: f64) -> f64 {
+pub fn stroke_moment(timeline: &StrokeTimeline, index: f64) -> f64 {
     match stroke_row(timeline, index).map(|row| &timeline.entries[row]) {
         _ if timeline.sport == Sport::Bike => index + 1.0,
         Some(entry) if !timeline.real => index + drive_fraction(timeline.sport, entry.spm),
@@ -431,13 +431,15 @@ pub fn build_stroke_timeline(strokes: &[Stroke], sport: Sport, real: bool) -> St
 /// starts at a cut, off the step: its times are on the step of the whole
 /// log after the offset.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Grid {
-    pub(crate) step: f64,
-    pub(crate) offset: f64,
+pub struct Grid {
+    /// The time step (s).
+    pub step: f64,
+    /// The time of the log at 0 s of the line (s).
+    pub offset: f64,
 }
 
 /// [`build_stroke_timeline`] of a line whose times are on `grid`.
-pub(crate) fn build_stroke_timeline_on(
+pub fn build_stroke_timeline_on(
     strokes: &[Stroke],
     sport: Sport,
     real: bool,
@@ -805,9 +807,9 @@ pub fn stroke_pose_at(timeline: &StrokeTimeline, t: f64) -> StrokePose {
 impl StrokePose {
     /// The pose the share `offset` of a cycle on, with the same speed of
     /// the cycle. A part of the scene of the BikeErg starts with the cranks
-    /// where the rest before it stopped them (`super::scene::Scene::pose`).
+    /// where the rest before it stopped them (`Scene::pose`).
     #[must_use]
-    pub(crate) fn turned(self, offset: f64) -> StrokePose {
+    pub fn turned(self, offset: f64) -> StrokePose {
         let cycle = self.cycle_frac + offset;
         let cycle_frac = clamp(cycle - cycle.floor(), 0.0, 0.999_999);
         let drive = cycle_frac < self.drive_frac;
@@ -843,9 +845,9 @@ impl StrokePose {
 ///
 /// The figures are those of the last row. The speed of the cycle is not
 /// that of the last row: it is `speed`, which falls in the glide.
-/// [`super::travel::Travel::pose`] gives the cycle and the weight.
+/// `Travel::pose` of `rowplay-core` gives the cycle and the weight.
 #[must_use]
-pub(crate) fn pose_after_finish(
+pub fn pose_after_finish(
     timeline: &StrokeTimeline,
     cycle: f64,
     speed: CycleSpeed,
@@ -1306,7 +1308,7 @@ mod tests {
     /// phase is not at one speed in the stroke.
     #[test]
     fn the_feather_times_are_on_the_replay_clock() {
-        use crate::replay::motion_graph::sample_rower_motion_graph;
+        use crate::motion_graph::sample_rower_motion_graph;
         let timeline = build_stroke_timeline(
             &[
                 stroke(3.0, 10.0, 20.0, 200.0, None),

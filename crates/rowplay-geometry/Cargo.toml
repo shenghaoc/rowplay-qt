@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "rowplay-geometry"
+description = "The 3D replay of rowplay-qt in numbers: the motion of the athlete, the grips and the equipment. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+# Derives the variant tables and string ids of the enums (ADR 0007).
+strum.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+glam.workspace = true
+argmin.workspace = true
+argmin-math.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

@@ -70,7 +70,7 @@
 //! # The swing–twist split
 //!
 //! [`swing_twist`] and `swing_components` are not ISB angles. The wrist
-//! budget of the solver ([`crate::replay::wrist::constrain_wrist_frame`])
+//! budget of the solver ([`crate::wrist::constrain_wrist_frame`])
 //! clamps them. They measure the same rotation as [`wrist`], with a
 //! different decomposition.
 
@@ -78,7 +78,7 @@ use std::f64::consts::TAU;
 
 use glam::{DQuat, DVec3};
 
-use crate::replay::vector::{quat_inverse, unit_above};
+use crate::vector::{quat_inverse, unit_above};
 
 /// A direction at most this long has no length: it is rounding residue.
 const UNIT_LEAST: f64 = 1e-12;

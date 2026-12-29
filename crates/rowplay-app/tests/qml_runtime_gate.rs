@@ -20,7 +20,7 @@ use std::process::Command;
 
 use glam::{DQuat, DVec3};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
-use rowplay_core::replay::row_equipment::HULL_STERN;
+use rowplay_geometry::row_equipment::HULL_STERN;
 use url::Url;
 
 mod common;
@@ -2417,7 +2417,7 @@ fn shell_walk_produces_no_qml_runtime_errors() {
         // `the_spray_has_the_speed_of_the_blade_entry_or_of_the_pole` has
         // the value for the hull speed and the drive time of a frame.
         {
-            use rowplay_core::replay::stroke_model::rower_drive_share;
+            use rowplay_geometry::stroke_model::rower_drive_share;
             use rowplay_viewmodel::replay::water::{
                 BLADE_LEVER, ENTRY_OAR_ANGLE, ENTRY_OAR_RATE, POLE_SPRAY_SPEED,
             };

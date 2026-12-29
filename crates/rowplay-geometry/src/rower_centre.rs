@@ -6,11 +6,11 @@
 //! the joints of the posed skeleton), in the frame of the shell: metres
 //! toward the bow from the seat datum, and metres up.
 //!
-//! The body is posed in `rowplay-viewmodel`, which this crate does not
-//! read. Thus the two tables are a record: the test
-//! `the_rower_centre_tables_are_the_posed_body` of `rowplay-viewmodel`
-//! compares them with the posed body, and
-//! `print_the_rower_centre_tables` prints them after a change of the pose.
+//! A pose needs the athlete GLB, which this module does not read. Thus the
+//! two tables are a record: the test
+//! `the_rower_centre_tables_are_the_posed_body` compares them with the posed
+//! body, and `print_the_rower_centre_tables` prints them after a change of
+//! the pose.
 //!
 //! The pose of the drive is a function of the part of the drive, and that of
 //! the recovery a function of the part of the recovery, thus one table for

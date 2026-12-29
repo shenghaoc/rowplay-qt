@@ -18,7 +18,7 @@ frames before it.
   motion value of the athletes obeys this rule also (ADR 0033).
 - The scene distance is a monotone cubic Hermite curve through the logged
   samples, with the slopes of Steffen (1990)
-  (`rowplay-core::replay::monotone_curve`). It goes through each sample, it
+  (`rowplay-geometry::monotone_curve`). It goes through each sample, it
   does not go back, and its speed has no jump.
 - The samples are cleaned before the fit. Rows that go back go out, and of
   the rows at one time the last one stays. Rows with one distance stay: the

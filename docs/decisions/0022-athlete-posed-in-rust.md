@@ -15,7 +15,7 @@ jumps (ADR 0017).
 
 1. **Rust poses the athlete on each step** (`replay::body` in
    `rowplay-viewmodel`). The pose is a function of the rig pose of the
-   step only (`replay::rig_pose` in `rowplay-core`). The same step gives
+   step only (`rig_pose` in `rowplay-geometry`). The same step gives
    the same pose, bit for bit. Qt does not play a clip.
 2. **The GLB is the athlete.** Rust reads the joints, the rest transforms
    and the inverse binds from the embedded GLB (ADR 0024).

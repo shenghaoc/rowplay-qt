@@ -6,7 +6,7 @@
 //! joints. To change the athlete, edit `current`.
 //!
 //! - Each wrist, forearm, elbow and shoulder against its published range
-//!   of motion in the ISB convention (`rowplay_core::replay::joint_angles`).
+//!   of motion in the ISB convention (`rowplay_geometry::joint_angles`).
 //! - The orientation of the SkiErg hand on its pole.
 //! - The SkiErg reference strokes, blended at each 0.1 m across the clips
 //!   and at four glides out of them: feasible arm-steps, joint ranges, tip
@@ -20,13 +20,13 @@
 
 use glam::{DQuat, DVec3};
 use rowplay_core::models::{Sport, Stroke};
-use rowplay_core::replay::joint_angles::{
+use rowplay_geometry::joint_angles::{
     ANKLE_DORSIFLEXION, AnkleAngles, ELBOW_FLEXION, ElbowAngles, FOOT_INVERSION, FOREARM_PRONATION,
     HIP_ADDUCTION, HIP_FLEXION, HIP_ROTATION, HipAngles, Radians, RangeOfMotion,
     SHOULDER_AXIAL_ROTATION, SHOULDER_LEAST_ELEVATION, SegmentFrame, ShoulderAngles,
     WRIST_DEVIATION, WRIST_FLEXION, WristAngles, ankle, elbow, hinge, hip, humerothoracic, wrist,
 };
-use rowplay_core::replay::stroke_model::build_stroke_timeline;
+use rowplay_geometry::stroke_model::build_stroke_timeline;
 use rowplay_viewmodel::replay::equipment::quat_mul;
 
 type V3 = DVec3;
@@ -61,8 +61,8 @@ enum Joint {
 mod current {
     use super::{Joint, V3};
     use rowplay_core::models::Sport;
-    use rowplay_core::replay::rig_pose::solve_rig_pose;
-    use rowplay_core::replay::stroke_model::{
+    use rowplay_geometry::rig_pose::solve_rig_pose;
+    use rowplay_geometry::stroke_model::{
         StrokePose, StrokeTimeline, fallback_stroke_pose, stroke_pose_at,
     };
     use rowplay_viewmodel::replay::athlete::{
@@ -1129,7 +1129,7 @@ mod skierg_stroke {
     };
     use current::Contact;
     use glam::DQuat;
-    use rowplay_core::replay::joint_angles::ELBOW_CARRYING_ANGLE;
+    use rowplay_geometry::joint_angles::ELBOW_CARRYING_ANGLE;
     use rowplay_viewmodel::replay::pose::geometry;
     use std::sync::OnceLock;
 
@@ -1346,7 +1346,7 @@ fn a_planted_tip_slips_only_outside_the_covered_glides() {
 #[test]
 fn a_split_only_timeline_plants_without_slipping() {
     use rowplay_core::models::{Sport, Stroke};
-    use rowplay_core::replay::stroke_model::build_stroke_timeline;
+    use rowplay_geometry::stroke_model::build_stroke_timeline;
     let split = |t: f64, d: f64| Stroke {
         t,
         d,
@@ -1511,7 +1511,7 @@ fn the_skierg_arms_stay_inside_their_ranges_at_every_glide() {
 /// reports the elevation and its plane.
 #[test]
 fn the_reference_strokes_report_their_departures() {
-    use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
+    use rowplay_geometry::stroke_model::SKIERG_POLING_SHARE;
     let poling = f64::from(skierg_stroke::STEPS) * SKIERG_POLING_SHARE;
     // The plant, the elbow minimum and the last step in contact.
     let steps = [0, (0.30 * poling).round() as usize, poling.floor() as usize];
@@ -1711,7 +1711,7 @@ fn the_closed_hand_holds_the_pole_inside_its_pivot_range() {
 /// asks of each hand is in the range of that hand.
 #[test]
 fn a_clips_stored_free_keys_turn_the_pole_inside_the_hands_ranges() {
-    use rowplay_core::replay::stroke_model::SKIERG_POLING_SHARE;
+    use rowplay_geometry::stroke_model::SKIERG_POLING_SHARE;
     /// The precision of the f32 clip values (radians).
     const STORED: f64 = 1e-6;
     let rig = current::rig();

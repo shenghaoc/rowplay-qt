@@ -18,10 +18,10 @@
 use noise::Perlin;
 use rowplay_core::models::{Sport, WorkoutDetail};
 use rowplay_core::replay::engine::ReplayState;
-use rowplay_core::replay::monotone_curve::CurvePoint;
 use rowplay_core::replay::rests::{RestClock, work_rows};
 use rowplay_core::replay::scene::Scene;
-use rowplay_core::replay::stroke_model::{StrokePose, StrokeTimeline, build_stroke_timeline};
+use rowplay_geometry::monotone_curve::CurvePoint;
+use rowplay_geometry::stroke_model::{StrokePose, StrokeTimeline, build_stroke_timeline};
 
 use super::course::{AccentCues, Accents, Course, Lane, accents, roll_noise};
 
@@ -300,7 +300,7 @@ impl Race {
 mod tests {
     use rowplay_core::demo::demo_details;
     use rowplay_core::replay::engine::sample_at;
-    use rowplay_core::replay::motion_graph::sample_motion_graph;
+    use rowplay_geometry::motion_graph::sample_motion_graph;
 
     use super::*;
 
