@@ -3,7 +3,7 @@
 //! The texture sets agree with `assets/replay/environments/README.md`.
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::quality::{QualityBudgets, RenderQuality};
+use rowplay_geometry::quality::{QualityBudgets, RenderQuality};
 
 /// The scene settings for one tier and one sport.
 #[derive(Debug, Clone, PartialEq)]

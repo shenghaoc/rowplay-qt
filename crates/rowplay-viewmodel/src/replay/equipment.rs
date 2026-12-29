@@ -9,13 +9,13 @@
 use std::f64::consts::PI;
 
 use glam::{DQuat, DVec3};
-use rowplay_core::replay::rig_pose::RowerRigPose;
-use rowplay_core::replay::vector::quat_normalize_or_identity;
+use rowplay_geometry::rig_pose::RowerRigPose;
+use rowplay_geometry::vector::quat_normalize_or_identity;
 use serde_json::{Value, json};
 
 use super::anchors::SKI_ANCHOR;
 use super::frame;
-use rowplay_core::replay::row_equipment::{oarlock, side_oar_roll};
+use rowplay_geometry::row_equipment::{oarlock, side_oar_roll};
 
 /// Returns the seat position: the carriage attachment plus the offset of the
 /// moving rower group.
@@ -27,7 +27,7 @@ pub fn rower_seat_position(rig: &RowerRigPose) -> DVec3 {
 /// The position of the blade group in the frame of the right oar, whose
 /// origin is the pin (m). The value is that of a real rig. The frame of the
 /// left oar has a half turn about y, thus its offset has the opposite z.
-pub const BLADE_OFFSET: DVec3 = rowplay_core::replay::row_equipment::BLADE_OFFSET;
+pub const BLADE_OFFSET: DVec3 = rowplay_geometry::row_equipment::BLADE_OFFSET;
 
 /// The sign of the blade roll on each leaf, `[left, right]`.
 ///

@@ -13,6 +13,7 @@ authors.workspace = true
 # Derives the variant tables and string ids of the enums (ADR 0007).
 strum.workspace = true
 rowplay-core.workspace = true
+rowplay-geometry.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 gltf.workspace = true

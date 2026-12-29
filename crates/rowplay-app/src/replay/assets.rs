@@ -36,7 +36,7 @@ static ATHLETE: LazyLock<Athlete> =
 )]
 static GRIP_SURFACES: LazyLock<GripSurfaces> = LazyLock::new(|| {
     use glam::DVec3;
-    use rowplay_core::replay::hand_grip::{
+    use rowplay_geometry::hand_grip::{
         FingerFlesh, GripSection, GripShape, GripSurface, StationFlesh, ThumbSkinPoint,
         ThumbWrapPose,
     };

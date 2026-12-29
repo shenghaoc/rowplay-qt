@@ -8,9 +8,9 @@
 
 use glam::DVec3;
 use rowplay_core::models::Sport;
-use rowplay_core::replay::hand_grip::solve_hand_grip_closure_with_frame;
-use rowplay_core::replay::rig_pose::solve_rig_pose;
-use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_geometry::hand_grip::solve_hand_grip_closure_with_frame;
+use rowplay_geometry::rig_pose::solve_rig_pose;
+use rowplay_geometry::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{Side, read_athlete};
 use rowplay_viewmodel::replay::body::{BodySolver, skin_locals};
 use rowplay_viewmodel::replay::grip::{

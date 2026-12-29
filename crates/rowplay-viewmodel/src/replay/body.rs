@@ -11,15 +11,15 @@
 
 use glam::{DQuat, DVec3};
 use rowplay_core::models::Sport;
-use rowplay_core::replay::hand_grip::{GripSurface, HandFrame};
-use rowplay_core::replay::joint_angles::{RangeOfMotion, WRIST_DEVIATION, hinge};
-use rowplay_core::replay::rig_pose::{Attitude, BodyPose, SportRigPose};
-use rowplay_core::replay::row_equipment::{
+use rowplay_geometry::hand_grip::{GripSurface, HandFrame};
+use rowplay_geometry::joint_angles::{RangeOfMotion, WRIST_DEVIATION, hinge};
+use rowplay_geometry::rig_pose::{Attitude, BodyPose, SportRigPose};
+use rowplay_geometry::row_equipment::{
     CROSSOVER_CHEST_TURN, CROSSOVER_PROTRACTION, crossover_weight, oarlock,
     rower_closest_grip_distance, rower_requested_wrist_reach, side_oar_roll, solve_rower_oar_yaw,
 };
-use rowplay_core::replay::vector::quat_normalize_or_identity;
-use rowplay_core::replay::wrist::{
+use rowplay_geometry::vector::quat_normalize_or_identity;
+use rowplay_geometry::wrist::{
     WristMetrics, WristRest, constrain_wrist_frame, grip_tilt_angle, orient_hand_with_frame,
     refine_grip_tilt_with_frame,
 };
@@ -49,7 +49,7 @@ pub use stroke::{ArmOutcome, ClipArm, StrokePosed, from_isb, isb};
 const BONES: usize = frame::JOINT_COUNT;
 const IDENTITY: DQuat = DQuat::IDENTITY;
 
-pub use rowplay_core::replay::joint_angles::{ELBOW_FLEXION, KNEE_FLEXION, Radians};
+pub use rowplay_geometry::joint_angles::{ELBOW_FLEXION, KNEE_FLEXION, Radians};
 
 /// The direction of each elbow before the sign of the side applies to `x`.
 /// ADR 0022: the bend plane `[0.65, −0.22, −0.70]` turned by 12.4°. It keeps
@@ -220,7 +220,7 @@ pub struct BodyPosed {
     /// differ, because the gates have two heights and the hands cross.
     pub oar_roll: Option<[f64; 2]>,
     /// RowErg only: the weight of the crossover of the hands, 0 to 1
-    /// ([`rowplay_core::replay::row_equipment::crossover_boat_roll`]).
+    /// ([`rowplay_geometry::row_equipment::crossover_boat_roll`]).
     pub crossover: f64,
     /// SkiErg only: the poles (left, right).
     pub poles: Option<[PolePlacement; 2]>,

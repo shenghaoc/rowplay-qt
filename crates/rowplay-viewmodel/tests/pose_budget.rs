@@ -17,8 +17,8 @@
 use std::time::{Duration, Instant};
 
 use rowplay_core::models::Sport;
-use rowplay_core::replay::rig_pose::solve_rig_pose;
-use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_geometry::rig_pose::solve_rig_pose;
+use rowplay_geometry::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::read_athlete;
 use rowplay_viewmodel::replay::body::BodySolver;
 use rowplay_viewmodel::replay::frame;

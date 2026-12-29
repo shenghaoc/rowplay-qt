@@ -7,13 +7,13 @@
 //!
 //! 1. **The standing start**, from 0 s to the end of the first stroke. At 0 s
 //!    the athlete is on the start line, at rest, at the catch. The equation
-//!    of motion of [`super::surge`] is solved from rest. The size of the force
+//!    of motion of [`rowplay_geometry::surge`] is solved from rest. The size of the force
 //!    is the one that puts the athlete at the logged distance of the first
 //!    row at its end. Where the first row is more than one stroke (a split),
 //!    the force is the one of a steady stroke at the speed of the row.
 //! 2. **The strokes**: the mean distance curve through the end of the start
 //!    and each later logged sample, and the surge about it
-//!    ([`super::surge::Surge`]). At the end of the start the slope of the
+//!    ([`rowplay_geometry::surge::Surge`]). At the end of the start the slope of the
 //!    curve makes the speed continuous: it is the speed of the start less
 //!    the speed of the surge there.
 //! 3. **The finish glide**, after the last row. No force acts. The distance
@@ -35,16 +35,16 @@
 //! part that moves in a stroke. Their sum is the position of the athlete
 //! ([`Travel::at`]).
 
-use super::monotone_curve::{CurvePoint, MonotoneCurve};
-use super::stroke_model::{
+use crate::models::{Sport, Stroke};
+use rowplay_geometry::monotone_curve::{CurvePoint, MonotoneCurve};
+use rowplay_geometry::stroke_model::{
     CycleSpeed, SKIERG_POLING_SHARE, StrokePose, StrokeTimeline, drive_fraction, pose_after_finish,
     stroke_moment, stroke_pose_at,
 };
-use super::surge::{
+use rowplay_geometry::surge::{
     ATHLETE_MASS, BLADE_FORCE, BOAT_MASS, COLD_AIR, GLIDE_FRICTION, GRAVITY, POLE_FORCE,
     ROWING_DRAG, SKIER_DRAG_AREA, SKIER_MASS, Surge, pulse_at, rower_centre_at,
 };
-use crate::models::{Sport, Stroke};
 
 /// The mass of a track bike (kg): the UCI minimum (UCI Regulations, Part 1,
 /// Art. 1.3.019). No measured mass of a track bike was found.
@@ -323,7 +323,7 @@ fn push(sport: Sport, cycle: f64, rate: f64) -> f64 {
         Sport::Rower => pulse_at(BLADE_FORCE, drive_fraction(sport, rate), cycle),
         Sport::Skierg => pulse_at(POLE_FORCE, drive_fraction(sport, rate), cycle),
         // The two legs push in turn: the ripple of a crank turn is less than
-        // 1 % of the speed ([`super::surge`]).
+        // 1 % of the speed ([`rowplay_geometry::surge`]).
         Sport::Bike => 1.0,
     }
 }
@@ -910,7 +910,7 @@ pub struct Travel {
 
 impl Travel {
     /// Prepares the scene of `timeline`, whose logged line on the workout
-    /// clock is `line` ([`super::engine::logged_line`]).
+    /// clock is `line` ([`rowplay_geometry::logged_line`]).
     #[must_use]
     pub fn new(timeline: &StrokeTimeline, line: &[Stroke]) -> Self {
         Self::ending(timeline, line, None)
@@ -1324,12 +1324,13 @@ impl Travel {
 mod tests {
     use super::*;
     use crate::demo::demo_details;
-    use crate::replay::engine::{FINISH_GLIDE_SECONDS, logged_line, sample_at};
-    use crate::replay::motion_graph::{sample_bike_motion_graph, sample_rower_motion_graph};
-    use crate::replay::row_equipment::rower_rest_blade_water;
-    use crate::replay::stroke_model::build_stroke_timeline;
+    use crate::replay::engine::{FINISH_GLIDE_SECONDS, sample_at};
     use crate::replay::test_logs::{self, fixture_rows};
     use proptest::prelude::*;
+    use rowplay_geometry::logged_line;
+    use rowplay_geometry::motion_graph::{sample_bike_motion_graph, sample_rower_motion_graph};
+    use rowplay_geometry::row_equipment::rower_rest_blade_water;
+    use rowplay_geometry::stroke_model::build_stroke_timeline;
 
     fn prepared(strokes: &[Stroke], sport: Sport, real: bool) -> (Vec<Stroke>, Travel) {
         let line = logged_line(strokes);
@@ -1662,7 +1663,7 @@ mod tests {
         let start = travel.start.as_ref().expect("a start");
         // The end of the drive of the second stroke, in the first split.
         let timeline = build_stroke_timeline(&logged_line(&strokes), Sport::Rower, false);
-        let goal = 1.0 + crate::replay::stroke_model::rower_drive_share(24.0);
+        let goal = 1.0 + rowplay_geometry::stroke_model::rower_drive_share(24.0);
         assert!(
             (timeline.phase.at(start.end).value - goal).abs() < 1e-9,
             "{}",
@@ -2261,5 +2262,54 @@ mod tests {
         let strokes = [(1.4, 4.0), (4.0, 4.3), (8.0, 4.7), (9.7, 11.9)]
             .map(|(t, d)| Stroke::new(t, d, 120.0, 30.0, 180.0));
         check("two slow rows", &strokes, Sport::Rower, true);
+    }
+
+    /// After the finish the cycle slows to a stop with the glide
+    /// (`Travel::pose`): the float has the speed of that cycle, not the
+    /// rate of the last stroke. A rower at rest has the float of the
+    /// weights only.
+    #[test]
+    fn the_float_of_a_rower_at_rest_after_the_finish_is_that_of_the_weights() {
+        use crate::{Sport, Stroke};
+        use rowplay_geometry::hull_float::{hull_float, rower_hull_float};
+        use rowplay_geometry::motion_graph::sample_rower_motion_graph;
+
+        use rowplay_geometry::stroke_model::build_stroke_timeline;
+
+        let rows: Vec<Stroke> = (1..=40)
+            .map(|i| Stroke::new(2.0 * f64::from(i), 9.4 * f64::from(i), 106.4, 30.0, 200.0))
+            .collect();
+        let line = logged_line(&rows);
+        let timeline = build_stroke_timeline(&line, Sport::Rower, true);
+        let travel = Travel::new(&timeline, &line);
+        let finish = 80.0;
+        // In the glide the cycle has the speed of the glide.
+        let mut stopped = None;
+        for step in 1..=600 {
+            let t = finish + 0.05 * f64::from(step);
+            let turn = travel.cycle(&timeline, t).slope;
+            let graph = sample_rower_motion_graph(&travel.pose(&timeline, t));
+            assert!(
+                (graph.timing.phase_velocity / std::f64::consts::TAU - turn).abs() < 1e-9,
+                "{t}"
+            );
+            if turn == 0.0 && stopped.is_none() {
+                stopped = Some(t);
+            }
+        }
+        let t = stopped.expect("the cycle stops in the glide");
+        let graph = sample_rower_motion_graph(&travel.pose(&timeline, t));
+        let speed = travel.at(t).slope;
+        let (float, still) = (
+            rower_hull_float(&graph, speed),
+            hull_float(graph.timing.cycle, graph.timing.drive_fraction, 0.0, speed),
+        );
+        assert_eq!(float, still);
+        // The rate of the last stroke gives another float there.
+        let rowing = hull_float(graph.timing.cycle, graph.timing.drive_fraction, 0.5, speed);
+        assert!(
+            (rowing.pitch - still.pitch).abs() > 1e-5,
+            "{rowing:?} {still:?}"
+        );
     }
 }

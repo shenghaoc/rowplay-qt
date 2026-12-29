@@ -6,7 +6,7 @@
 //! templates onto the rig. Coordinates are metres in the space of each row.
 
 use glam::DVec3;
-use rowplay_core::replay::row_equipment::SEAT_TOP;
+use rowplay_geometry::row_equipment::SEAT_TOP;
 
 /// One anchor row of the asset README table.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,7 +28,7 @@ pub(crate) const ROW_SEAT_PAD_TOP: f64 = 0.118;
 /// the pad at [`row_equipment::SEAT_TOP`], 0.10 m above the water. The
 /// value is f64 for composition. The static QML table is f32.
 ///
-/// [`row_equipment::SEAT_TOP`]: rowplay_core::replay::row_equipment::SEAT_TOP
+/// [`row_equipment::SEAT_TOP`]: rowplay_geometry::row_equipment::SEAT_TOP
 pub const ROW_SEAT_CARRIAGE: DVec3 = DVec3::new(0.0, SEAT_TOP - ROW_SEAT_PAD_TOP, -0.14);
 
 /// Ski anchor: the base of the ski below the toe bar of the binding. Each

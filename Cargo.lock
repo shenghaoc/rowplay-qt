@@ -2021,6 +2021,7 @@ dependencies = [
  "rowplay-app",
  "rowplay-core",
  "rowplay-fixtures",
+ "rowplay-geometry",
  "rowplay-platform",
  "rowplay-quicktest",
  "rowplay-viewmodel",
@@ -2052,8 +2053,6 @@ dependencies = [
 name = "rowplay-core"
 version = "0.1.0"
 dependencies = [
- "argmin",
- "argmin-math",
  "base64",
  "chrono",
  "chrono-tz",
@@ -2064,6 +2063,7 @@ dependencies = [
  "quick-xml",
  "regex",
  "rowplay-fixtures",
+ "rowplay-geometry",
  "serde",
  "serde_json",
  "strum",
@@ -2079,6 +2079,20 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "rowplay-geometry"
+version = "0.1.0"
+dependencies = [
+ "argmin",
+ "argmin-math",
+ "glam",
+ "proptest",
+ "serde",
+ "serde_json",
+ "strum",
  "thiserror 2.0.24",
 ]
 
@@ -2123,6 +2137,7 @@ dependencies = [
  "proptest",
  "quick-xml",
  "rowplay-core",
+ "rowplay-geometry",
  "serde",
  "serde_json",
  "strum",

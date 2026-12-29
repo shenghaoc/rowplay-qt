@@ -2,7 +2,7 @@
 //! SkiErg equipment contract: the pole length and the pole-grip contact
 //! values. Data only, no I/O.
 
-use crate::replay::hand_grip::HAND_FIST_REFERENCE_GRIP_RADIUS;
+use crate::hand_grip::HAND_FIST_REFERENCE_GRIP_RADIUS;
 
 /// Stature of the modelled athlete (m): its rest mesh with hair
 /// (`assets/replay/authored/rowplay-athlete.glb`). It sets the pole length.

@@ -98,7 +98,7 @@ ADR 0022 gives the rules of the pose solver. `replay::body` in
 
 ### RowErg and BikeErg
 
-The rig pose of the step (`rowplay_core::replay::rig_pose`) gives the
+The rig pose of the step (`rowplay_geometry::rig_pose`) gives the
 targets for the pelvis, the hands and the feet, and the attitude of each
 trunk segment. The solver does these steps:
 
@@ -112,7 +112,7 @@ trunk segment. The solver does these steps:
    wrist refinements of the sport. The solver alternates the hand
    orientation and the arm solve until the orientation changes by less
    than 1e-10 rad. The wrist budgets are 75° of twist, 150° of flexion
-   and 150° of deviation (`rowplay_core::replay::wrist`).
+   and 150° of deviation (`rowplay_geometry::wrist`).
 
 ADR 0022 gives the elbow pole `ARM_POLE` and the special laws of the
 RowErg and the BikeErg. The RowErg reach eases onto the nearest grip
@@ -195,7 +195,7 @@ The last check is in `replay::grip_surface`. The other checks are in
 
 `tests/athlete_checks.rs` measures the posed joints in the ISB convention
 during the dense sweep. The ranges are in
-`rowplay_core::replay::joint_angles`. Where a study gives a mean and a
+`rowplay_geometry::joint_angles`. Where a study gives a mean and a
 standard deviation, the limit is the mean plus two standard deviations.
 
 - Elbow flexion: 0° to 150°. Knee flexion: 0° to 135°.
@@ -248,7 +248,7 @@ mesh against the drawn equipment, and only for the SkiErg thumb. Use these
 
 ## Hand grip
 
-`rowplay_core::replay::hand_grip` solves the grip closure one time for each
+`rowplay_geometry::hand_grip` solves the grip closure one time for each
 sport and each hand. The result is a table of rotations for the finger
 helpers (`GripTable` in `replay::grip`). The scene applies the table, and
 then the hand moves as one unit.
@@ -340,7 +340,7 @@ a few centimetres above the fist.
 The opposition of the other closures turns the thumb about the local Z of
 its root, which is tangential to the shaft. That turn cannot put the pad
 on the fingers. For the SkiErg,
-`rowplay_core::replay::hand_grip::solve_thumb_wrap` gives the thumb base
+`rowplay_geometry::hand_grip::solve_thumb_wrap` gives the thumb base
 the three rotations of the carpometacarpal (CMC) joint and flexes the MCP
 and the IP joints. No thumb angle is fitted, and no offset is added.
 

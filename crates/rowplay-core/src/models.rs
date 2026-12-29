@@ -7,69 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The Concept2 machine families. The wire spelling (`rower`, `skierg`,
-/// `bike`) is the same for serde and strum: `<&str>::from`, `Display` and
-/// `FromStr`.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-    strum::Display,
-    strum::EnumString,
-    strum::IntoStaticStr,
-    strum::VariantArray,
-)]
-#[serde(rename_all = "lowercase")]
-#[strum(serialize_all = "lowercase")]
-pub enum Sport {
-    /// The Concept2 RowErg.
-    Rower,
-    /// The Concept2 SkiErg.
-    Skierg,
-    /// The Concept2 BikeErg.
-    Bike,
-}
-
-impl Sport {
-    /// Returns the sport of a Concept2 result `type`.
-    ///
-    /// The match is exact and case-sensitive. All other values, and `None`,
-    /// give the RowErg.
-    #[must_use]
-    pub(crate) fn from_concept2_type(kind: Option<&str>) -> Sport {
-        match kind {
-            Some("ski" | "skierg") => Sport::Skierg,
-            Some("bike" | "bikeerg") => Sport::Bike,
-            _ => Sport::Rower,
-        }
-    }
-
-    /// Returns the Concept2 trademark name. Do not translate it.
-    #[must_use]
-    pub const fn display_name(self) -> &'static str {
-        match self {
-            Sport::Rower => "RowErg",
-            Sport::Skierg => "SkiErg",
-            Sport::Bike => "BikeErg",
-        }
-    }
-
-    /// Returns the cadence unit: `spm`, or `rpm` for the BikeErg.
-    #[must_use]
-    pub const fn cadence_unit(self) -> &'static str {
-        match self {
-            Sport::Bike => "rpm",
-            Sport::Rower | Sport::Skierg => "spm",
-        }
-    }
-}
+pub use rowplay_geometry::{Sport, Stroke};
 
 /// The unit that distances show in. The preference spelling is `metric` or
 /// `imperial` (`<&str>::from`, `FromStr`).
@@ -325,49 +263,6 @@ impl Workout {
     }
 }
 
-/// One sample on the workout timeline.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Stroke {
-    /// The seconds from the start of the workout.
-    pub t: f64,
-    /// The cumulative distance (m).
-    pub d: f64,
-    /// The pace at this sample (sec/500 m).
-    pub pace: f64,
-    /// The strokes per minute (rpm for the BikeErg).
-    #[serde(alias = "cadence")]
-    pub spm: f64,
-    /// The heart rate in bpm, if recorded.
-    #[serde(default, alias = "heartRate", skip_serializing_if = "Option::is_none")]
-    pub hr: Option<f64>,
-    /// The watts. If the logbook gives none, they come from the pace.
-    pub watts: f64,
-    /// The logged time, before the cumulative offset of the intervals.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub raw_t: Option<f64>,
-    /// The logged distance, before the cumulative offset of the intervals.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub raw_d: Option<f64>,
-}
-
-impl Stroke {
-    /// Makes a stroke with no heart rate and no raw values.
-    #[must_use]
-    pub const fn new(t: f64, d: f64, pace: f64, spm: f64, watts: f64) -> Self {
-        Stroke {
-            t,
-            d,
-            pace,
-            spm,
-            hr: None,
-            watts,
-            raw_t: None,
-            raw_d: None,
-        }
-    }
-}
-
 /// The quantity that defines a split or an interval on the monitor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -484,19 +379,6 @@ impl WorkoutDetail {
 mod tests {
     use super::*;
     use strum::VariantArray as _;
-
-    #[test]
-    fn from_concept2_type_is_exact_like_the_web_app() {
-        assert_eq!(Sport::from_concept2_type(Some("rower")), Sport::Rower);
-        assert_eq!(Sport::from_concept2_type(Some("ski")), Sport::Skierg);
-        assert_eq!(Sport::from_concept2_type(Some("skierg")), Sport::Skierg);
-        assert_eq!(Sport::from_concept2_type(Some("bike")), Sport::Bike);
-        assert_eq!(Sport::from_concept2_type(Some("bikeerg")), Sport::Bike);
-        assert_eq!(Sport::from_concept2_type(None), Sport::Rower);
-        assert_eq!(Sport::from_concept2_type(Some("unknown")), Sport::Rower);
-        assert_eq!(Sport::from_concept2_type(Some("")), Sport::Rower);
-        assert_eq!(Sport::from_concept2_type(Some("SKI")), Sport::Rower);
-    }
 
     #[test]
     fn sport_labels_keep_concept2_trademarks() {

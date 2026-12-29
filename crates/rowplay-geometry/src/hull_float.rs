@@ -75,7 +75,7 @@ use super::surge::{
     ATHLETE_MASS, BLADE_FORCE, GRAVITY, POINTS, RATES, ROWING_DRAG, cell, hermite, pulse_at,
     table_rate,
 };
-use crate::models::Sport;
+use crate::Sport;
 use std::f64::consts::TAU;
 use std::sync::OnceLock;
 
@@ -84,9 +84,9 @@ use std::sync::OnceLock;
 pub const WATER: f64 = 1000.0;
 
 /// The level float of the hull mesh, with the water at the height 0. The
-/// values are a record: `rowplay-core` does not read the mesh. The test
-/// `the_float_constants_are_the_hull_mesh` of `rowplay-viewmodel` compares
-/// them with the mesh of `rowing-shell.glb`, and prints them.
+/// values are a record: this module does not read the mesh. The test
+/// `the_float_constants_are_the_hull_mesh` compares them with the mesh of
+/// `rowing-shell.glb`, and prints them.
 ///
 /// The volume under the water (m³).
 pub const DISPLACED: f64 = 0.102_535;
@@ -646,54 +646,6 @@ mod tests {
         assert_eq!(
             hull_float(f64::NAN, 0.4, f64::NAN, f64::NAN),
             hull_float(0.0, 0.4, 0.0, 0.0)
-        );
-    }
-    /// After the finish the cycle slows to a stop with the glide
-    /// (`Travel::pose`): the float has the speed of that cycle, not the
-    /// rate of the last stroke. A rower at rest has the float of the
-    /// weights only.
-    #[test]
-    fn the_float_of_a_rower_at_rest_after_the_finish_is_that_of_the_weights() {
-        use crate::models::{Sport, Stroke};
-        use crate::replay::engine::logged_line;
-        use crate::replay::motion_graph::sample_rower_motion_graph;
-        use crate::replay::stroke_model::build_stroke_timeline;
-        use crate::replay::travel::Travel;
-
-        let rows: Vec<Stroke> = (1..=40)
-            .map(|i| Stroke::new(2.0 * f64::from(i), 9.4 * f64::from(i), 106.4, 30.0, 200.0))
-            .collect();
-        let line = logged_line(&rows);
-        let timeline = build_stroke_timeline(&line, Sport::Rower, true);
-        let travel = Travel::new(&timeline, &line);
-        let finish = 80.0;
-        // In the glide the cycle has the speed of the glide.
-        let mut stopped = None;
-        for step in 1..=600 {
-            let t = finish + 0.05 * f64::from(step);
-            let turn = travel.cycle(&timeline, t).slope;
-            let graph = sample_rower_motion_graph(&travel.pose(&timeline, t));
-            assert!(
-                (graph.timing.phase_velocity / TAU - turn).abs() < 1e-9,
-                "{t}"
-            );
-            if turn == 0.0 && stopped.is_none() {
-                stopped = Some(t);
-            }
-        }
-        let t = stopped.expect("the cycle stops in the glide");
-        let graph = sample_rower_motion_graph(&travel.pose(&timeline, t));
-        let speed = travel.at(t).slope;
-        let (float, still) = (
-            rower_hull_float(&graph, speed),
-            hull_float(graph.timing.cycle, graph.timing.drive_fraction, 0.0, speed),
-        );
-        assert_eq!(float, still);
-        // The rate of the last stroke gives another float there.
-        let rowing = hull_float(graph.timing.cycle, graph.timing.drive_fraction, 0.5, speed);
-        assert!(
-            (rowing.pitch - still.pitch).abs() > 1e-5,
-            "{rowing:?} {still:?}"
         );
     }
 }

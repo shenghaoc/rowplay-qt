@@ -17,6 +17,7 @@
 use super::rests::{RestClock, Resting};
 use crate::models::Stroke;
 use glam::FloatExt as _;
+use rowplay_geometry::logged_line;
 
 /// One interpolated frame of the workout state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -185,33 +186,6 @@ impl ReplaySpeed {
 /// speed in it, thus the deceleration is visible
 /// ([`super::travel::Travel`]).
 pub const FINISH_GLIDE_SECONDS: f64 = 6.0;
-
-/// Returns the logged line on the workout clock: the rows, after an origin
-/// at 0 s and 0 m with the figures of the first row.
-///
-/// A log starts at the start of the workout, thus its first row ends after
-/// 0 s. A line that already starts at 0 s, or a row that is not finite or
-/// goes back in time or distance, gets no origin.
-#[must_use]
-pub fn logged_line(strokes: &[Stroke]) -> Vec<Stroke> {
-    let mut line = Vec::with_capacity(strokes.len() + 1);
-    if let Some(first) = strokes.first()
-        && first.t.is_finite()
-        && first.d.is_finite()
-        && first.t > 0.0
-        && first.d >= 0.0
-    {
-        line.push(Stroke {
-            t: 0.0,
-            d: 0.0,
-            raw_t: None,
-            raw_d: None,
-            ..*first
-        });
-    }
-    line.extend_from_slice(strokes);
-    line
-}
 
 /// Returns the logged line of a workout ([`logged_line`]) to the logbook
 /// time `time` (s) and distance `distance` (m).

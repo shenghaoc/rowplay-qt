@@ -359,6 +359,18 @@ pub fn map_workout(raw: &RawResult) -> Workout {
     map_workout_with_metadata(raw, None)
 }
 
+/// Returns the sport of a Concept2 result `type`.
+///
+/// The match is exact and case-sensitive. All other values, and `None`, give
+/// the RowErg.
+fn sport_of(kind: Option<&str>) -> Sport {
+    match kind {
+        Some("ski" | "skierg") => Sport::Skierg,
+        Some("bike" | "bikeerg") => Sport::Bike,
+        _ => Sport::Rower,
+    }
+}
+
 /// Maps a result to the domain summary. An explicit `metadata` (the
 /// top-level envelope of the detail endpoint) wins over the embedded copy.
 #[must_use]
@@ -366,7 +378,7 @@ pub(crate) fn map_workout_with_metadata(
     raw: &RawResult,
     metadata: Option<&RawMetadata>,
 ) -> Workout {
-    let sport = Sport::from_concept2_type(raw.sport_type.as_deref());
+    let sport = sport_of(raw.sport_type.as_deref());
     let time = raw.time / 10.0;
     let pace = if raw.distance > 0.0 {
         time / (raw.distance / 500.0)
@@ -565,7 +577,7 @@ pub(crate) fn map_splits(raw: &RawResult) -> Vec<Split> {
                     .machine
                     .as_deref()
                     .filter(|machine| !machine.is_empty())
-                    .map(|machine| Sport::from_concept2_type(Some(machine))),
+                    .map(|machine| sport_of(Some(machine))),
                 is_rest: Some(distance == 0.0 && time > 0.0),
             }
         })
@@ -667,6 +679,19 @@ pub fn assemble_detail(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sport_of_is_exact_like_the_web_app() {
+        assert_eq!(sport_of(Some("rower")), Sport::Rower);
+        assert_eq!(sport_of(Some("ski")), Sport::Skierg);
+        assert_eq!(sport_of(Some("skierg")), Sport::Skierg);
+        assert_eq!(sport_of(Some("bike")), Sport::Bike);
+        assert_eq!(sport_of(Some("bikeerg")), Sport::Bike);
+        assert_eq!(sport_of(None), Sport::Rower);
+        assert_eq!(sport_of(Some("unknown")), Sport::Rower);
+        assert_eq!(sport_of(Some("")), Sport::Rower);
+        assert_eq!(sport_of(Some("SKI")), Sport::Rower);
+    }
 
     fn raw_result() -> RawResult {
         RawResult {

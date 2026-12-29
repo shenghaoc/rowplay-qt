@@ -13,12 +13,12 @@ use qtbridge::qobject;
 use rowplay_core::demo::DEFAULT_WORKOUT_ID;
 use rowplay_core::models::Sport;
 use rowplay_core::replay::engine::ReplaySpeed;
-use rowplay_core::replay::motion::PerfGovernor;
-use rowplay_core::replay::motion_graph::sample_motion_graph;
-use rowplay_core::replay::quality::RenderQuality;
-use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
-use rowplay_core::replay::row_equipment::crossover_boat_roll;
-use rowplay_core::replay::stroke_model::{StrokePose, catch_transitions, reduced_motion};
+use rowplay_geometry::motion::PerfGovernor;
+use rowplay_geometry::motion_graph::sample_motion_graph;
+use rowplay_geometry::quality::RenderQuality;
+use rowplay_geometry::rig_pose::{SportRigPose, solve_rig_pose};
+use rowplay_geometry::row_equipment::crossover_boat_roll;
+use rowplay_geometry::stroke_model::{StrokePose, catch_transitions, reduced_motion};
 use rowplay_platform::logging::logger;
 use rowplay_viewmodel::replay::athlete::{Athlete, BoneRole, Side};
 use rowplay_viewmodel::replay::body::BodySolver;
@@ -1422,7 +1422,7 @@ impl ReplayBackend {
         // distance and the surge of the stroke. With reduced motion the
         // scene draws no surge.
         let hull_surge = if self.reduce_motion {
-            rowplay_core::replay::monotone_curve::CurvePoint::default()
+            rowplay_geometry::monotone_curve::CurvePoint::default()
         } else {
             player.surge()
         };
@@ -1660,7 +1660,7 @@ impl ReplayBackend {
             // After its finish the ghost glides on the clock of the player,
             // and its wake fades with its speed.
             let g_surge = if self.reduce_motion {
-                rowplay_core::replay::monotone_curve::CurvePoint::default()
+                rowplay_geometry::monotone_curve::CurvePoint::default()
             } else {
                 ghost.surge()
             };
@@ -1812,7 +1812,7 @@ impl ReplayBackend {
 
 /// Writes the BikeErg equipment: the crank, the wheels and the two pedals.
 /// The dimensions come from the markers of the drawn bicycle.
-fn write_bike_frame(frame: &mut [f32], bike: &rowplay_core::replay::rig_pose::BikeErgRigPose) {
+fn write_bike_frame(frame: &mut [f32], bike: &rowplay_geometry::rig_pose::BikeErgRigPose) {
     use rowplay_viewmodel::replay::athlete::Side;
     let fit = &assets::embedded_grip_surfaces().bike;
     write_quat(frame, frame::EQ_CRANK, crank_rotation(bike.crank_angle));

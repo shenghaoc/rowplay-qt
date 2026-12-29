@@ -14,8 +14,8 @@
 //! [`validate_bike`] is the build-time gate.
 
 use glam::{DQuat, DVec3};
-use rowplay_core::replay::bike_equipment::{SOLE_OVER_AXLE, shoe_pitch};
-use rowplay_core::replay::rig_pose::BikeErgRigPose;
+use rowplay_geometry::bike_equipment::{SOLE_OVER_AXLE, shoe_pitch};
+use rowplay_geometry::rig_pose::BikeErgRigPose;
 use serde::{Deserialize, Serialize};
 
 use super::athlete::Side;

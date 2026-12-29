@@ -4,9 +4,9 @@
 //! `sample_motion_graph` is a pure function of a [`StrokePose`]. Each transition
 //! has a C2-continuous envelope.
 
-use crate::models::Sport;
-use crate::replay::row_equipment::rower_rest_blade_water;
-use crate::replay::stroke_model::{StrokePose, drive_fraction};
+use crate::Sport;
+use crate::row_equipment::rower_rest_blade_water;
+use crate::stroke_model::{StrokePose, drive_fraction};
 
 const TAU: f64 = std::f64::consts::TAU;
 /// The tolerance at a curve landmark, for phase round-off.
@@ -883,13 +883,17 @@ pub fn sample_motion_graph(sport: Sport, pose: &StrokePose) -> ReplayMotionGraph
     }
 }
 
+/// Samples the RowErg motion graph for a stroke pose
+/// ([`sample_motion_graph`]).
 #[must_use]
-pub(crate) fn sample_rower_motion_graph(pose: &StrokePose) -> RowerMotionGraph {
+pub fn sample_rower_motion_graph(pose: &StrokePose) -> RowerMotionGraph {
     sample_rower(&timing_for(Sport::Rower, pose), pose)
 }
 
+/// Samples the BikeErg motion graph for a stroke pose
+/// ([`sample_motion_graph`]).
 #[must_use]
-pub(crate) fn sample_bike_motion_graph(pose: &StrokePose) -> BikeMotionGraph {
+pub fn sample_bike_motion_graph(pose: &StrokePose) -> BikeMotionGraph {
     sample_bike(&timing_for(Sport::Bike, pose))
 }
 
@@ -969,7 +973,7 @@ mod tests {
     /// recovery, where `blade_in_the_water` says.
     #[test]
     fn the_blade_centre_goes_into_the_water_at_the_published_time() {
-        use crate::replay::row_equipment::rower_blade_height;
+        use crate::row_equipment::rower_blade_height;
         for rate in [18.0, 24.0, 30.0, 40.0] {
             let drive = drive_fraction(Sport::Rower, rate);
             let height = |cycle: f64| {

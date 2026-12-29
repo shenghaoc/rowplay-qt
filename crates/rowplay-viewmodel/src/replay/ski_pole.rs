@@ -19,7 +19,7 @@
 //! [`SKI_LENGTH`] and [`SKI_WIDTH`].
 
 use glam::DVec3;
-use rowplay_core::replay::ski_equipment::{
+use rowplay_geometry::ski_equipment::{
     POLE_BASKET_RISE, POLE_FIS_LENGTH, POLE_LENGTH, POLE_STRAP_ABOVE_GRIP_CENTRE, SKI_LENGTH,
     SKI_WIDTH,
 };

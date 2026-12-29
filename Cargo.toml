@@ -2,6 +2,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/rowplay-geometry",
     "crates/rowplay-core",
     "crates/rowplay-platform",
     "crates/rowplay-viewmodel",
@@ -20,6 +21,7 @@ repository = "https://github.com/shenghaoc/rowplay-qt"
 authors = ["shenghaoc"]
 
 [workspace.dependencies]
+rowplay-geometry = { path = "crates/rowplay-geometry", version = "0.1.0" }
 rowplay-core = { path = "crates/rowplay-core", version = "0.1.0" }
 rowplay-platform = { path = "crates/rowplay-platform", version = "0.1.0" }
 rowplay-viewmodel = { path = "crates/rowplay-viewmodel", version = "0.1.0" }
@@ -41,7 +43,7 @@ regex = "1.11"
 # replay maths uses its types. `serde` writes a vector as `[x, y, z]` and a
 # quaternion as `[x, y, z, w]`, the forms of the fixtures and the assets.
 glam = { version = "0.34.3", features = ["serde"] }
-# The Nelder–Mead refinement of the SkiErg thumb search in rowplay-core
+# The Nelder–Mead refinement of the SkiErg thumb search in rowplay-geometry
 # (ADR 0007's dependency rule). No default features: no rand, no ctrlc. The
 # solver runs without the executor's timer, thus it reads no clock.
 argmin = { version = "0.11.0", default-features = false }

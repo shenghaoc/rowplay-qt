@@ -25,8 +25,8 @@
 
 use glam::{DAffine3, DMat3, DQuat, DVec3};
 use rowplay_core::models::Sport;
-use rowplay_core::replay::rig_pose::{SportRigPose, solve_rig_pose};
-use rowplay_core::replay::stroke_model::fallback_stroke_pose;
+use rowplay_geometry::rig_pose::{SportRigPose, solve_rig_pose};
+use rowplay_geometry::stroke_model::fallback_stroke_pose;
 use rowplay_viewmodel::replay::athlete::{
     Athlete, BoneRole, Limb, Segment, Side, helper_joint_name, read_athlete,
 };
@@ -946,7 +946,7 @@ fn the_skierg_thumb_wraps_the_grip_on_the_skin() {
             let turn = stroked.pivots[usize::from(side == Side::Right)];
             let (centre, axis) = (pivot.grip(turn), pivot.axis(turn));
             let grip = rig.solver.measured_grip(sport, side);
-            let basis = rowplay_core::replay::hand_grip::section_basis(centre, axis);
+            let basis = rowplay_geometry::hand_grip::section_basis(centre, axis);
             let clearance = |p: V3| {
                 let d = p - centre;
                 grip.surface

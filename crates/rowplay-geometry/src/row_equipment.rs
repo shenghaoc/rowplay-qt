@@ -151,7 +151,7 @@ pub const BLADE_OFFSET: DVec3 = DVec3::new(
 /// the rest pose, which lies flat on the water when it is feathered. It is
 /// the zero of [`rower_blade_height`].
 #[must_use]
-pub(crate) fn rower_rest_blade_water() -> f64 {
+pub fn rower_rest_blade_water() -> f64 {
     RECOVERY_BLADE_CLEARANCE / (RECOVERY_BLADE_CLEARANCE + DRIVE_BLADE_DEPTH)
 }
 /// Interior elbow flexion at a full draw (rad).

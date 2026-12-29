@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The float constants of `rowplay_core::replay::hull_float` against the
+//! The float constants of `rowplay_geometry::hull_float` against the
 //! hull mesh of the shell.
 
 use glam::DVec3;
-use rowplay_core::replay::hull_float as record;
+use rowplay_geometry::hull_float as record;
 use rowplay_viewmodel::replay::glb::node_triangles;
 
 const SHELL: &[u8] = include_bytes!("../../../assets/replay/authored/rowing-shell.glb");
