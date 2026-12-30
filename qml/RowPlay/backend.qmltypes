@@ -50,10 +50,16 @@ Module {
         Property { name: "paceAxisLabels"; type: "QStringList"; read: "paceAxisLabels"; notify: "detailChanged"; index: 35; isReadonly: true; isFinal: true }
         Property { name: "splitBoundaries"; type: "QList<double>"; read: "splitBoundaries"; notify: "detailChanged"; index: 36; isReadonly: true; isFinal: true }
         Property { name: "distanceAxis"; type: "QString"; read: "distanceAxis"; notify: "detailChanged"; index: 37; isReadonly: true; isFinal: true }
+        Property { name: "distanceAxisEnd"; type: "double"; read: "distanceAxisEnd"; notify: "detailChanged"; index: 38; isReadonly: true; isFinal: true }
         Signal { name: "detailChanged" }
         Method {
             name: "selectWorkout"
             Parameter { type: "qlonglong" }
+        }
+        Method {
+            name: "distanceTicks"
+            type: "QVariant"
+            Parameter { type: "int" }
         }
         Method { name: "refresh" }
     }

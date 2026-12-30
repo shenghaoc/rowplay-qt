@@ -14,6 +14,8 @@ Rectangle {
     id: chart
 
     property string titleText: ""
+    /// All stroke charts of a workout have the same distance axis.
+    readonly property real xMax: Detail.distanceAxisEnd
     property real yMin: 0
     property real yMax: 1
     property color seriesColor: Theme.metricPace
@@ -37,6 +39,19 @@ Rectangle {
                                           ? ChartUtils.yLabelOverflow(axisLabels, tickMetrics)
                                           : 0
 
+    // As many distance ticks as fit with a gap between the labels.
+    readonly property int maxDistanceIntervals: {
+        const label = ChartUtils.widestLabel(["88.88"], tickMetrics)
+        return Math.max(1, Math.min(8, Math.floor(view.plotArea.width
+                                                  / (label + Theme.spacingXLarge))))
+    }
+    // The call registers no binding dependency, but the read of the axis end
+    // does: a change of the workout, the unit or the language notifies it.
+    readonly property var xTicks: {
+        void Detail.distanceAxisEnd
+        return Detail.distanceTicks(maxDistanceIntervals)
+    }
+
     FontMetrics {
         id: tickMetrics
         font: Theme.chartLabel
@@ -54,20 +69,6 @@ Rectangle {
 
     color: "transparent"
     Accessible.name: accessibleText
-
-    readonly property real xMax: {
-        var max = 0
-        for (let s = 0; s < segments.length; ++s) {
-            let flat = segments[s]
-            for (let i = 0; i < flat.length; i += 2) {
-                max = Math.max(max, flat[i])
-            }
-        }
-        for (let b = 0; b < boundaryLines.length; b++) {
-            max = Math.max(max, boundaryLines[b])
-        }
-        return max > 0 ? max * 1.02 : 1
-    }
 
     Column {
         anchors.fill: parent
@@ -92,9 +93,25 @@ Rectangle {
             axisX: ValueAxis {
                 min: 0
                 max: chart.xMax
-                labelsVisible: false
+                labelsVisible: chart.xTicks.values.length > 1
+                // `nearestLabel` finds the tick from this number.
+                labelDecimals: 4
+                tickInterval: labelsVisible ? chart.xTicks.values[1] : 0
+                subTickCount: 0
                 gridVisible: false
                 subGridVisible: false
+                labelDelegate: Item {
+                    property string text
+                    implicitWidth: distanceLabel.implicitWidth
+                    implicitHeight: distanceLabel.implicitHeight
+                    Text {
+                        id: distanceLabel
+                        text: ChartUtils.nearestLabel(chart.xTicks.values,
+                                                      chart.xTicks.labels, parent.text)
+                        font: Theme.chartLabel
+                        color: Theme.textSecondary
+                    }
+                }
             }
             axisY: ValueAxis {
                 id: yAxis

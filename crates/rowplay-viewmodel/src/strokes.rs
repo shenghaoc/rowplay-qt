@@ -94,6 +94,54 @@ pub fn split_boundary_distances(splits: &[Split], unit: DistanceUnit) -> Vec<f64
         .collect()
 }
 
+/// Returns the right end of the distance axis, in chart units: the last
+/// distance of the strokes and the boundaries, with 2 % of space. The result
+/// is 1 without a distance.
+#[must_use]
+pub fn distance_axis_end(strokes: &[Stroke], boundaries: &[f64], unit: DistanceUnit) -> f64 {
+    let end = strokes
+        .iter()
+        .map(|stroke| chart_distance(stroke.d, unit))
+        .chain(boundaries.iter().copied())
+        .fold(0.0, f64::max);
+    if end.is_finite() && end > 0.0 {
+        end * 1.02
+    } else {
+        1.0
+    }
+}
+
+/// Returns the ticks of a distance axis from 0 to `end` and their labels:
+/// `max_intervals` round steps (1, 2, 2.5 or 5 × 10^k) at most.
+#[must_use]
+pub fn distance_ticks(end: f64, max_intervals: usize, locale: &Locale) -> Vec<(f64, String)> {
+    if !end.is_finite() || end <= 0.0 || max_intervals == 0 {
+        return Vec::new();
+    }
+    let smallest = end / max_intervals as f64;
+    let exponent = smallest.log10().floor() as i32;
+    // The factor, and the change of the number of decimals that it makes.
+    let steps = [(1.0, 0), (2.0, 0), (2.5, 1), (5.0, 0), (10.0, -1)]
+        .map(|(factor, decimals)| (factor * 10_f64.powi(exponent), decimals - exponent));
+    // With one interval, no round step is between `smallest` and `end`. The
+    // largest step below `end` then also gives one interval.
+    let fits = |step: f64| step >= smallest && step <= end;
+    let Some((step, decimals)) = steps
+        .into_iter()
+        .find(|(step, _)| fits(*step))
+        .or_else(|| steps.into_iter().rfind(|(step, _)| *step <= end))
+    else {
+        return Vec::new();
+    };
+    let decimals = decimals.clamp(0, 6) as u8;
+    (0..=(end / step) as usize)
+        .map(|index| {
+            let value = index as f64 * step;
+            (value, locale.number(value, decimals))
+        })
+        .collect()
+}
+
 /// Returns flat pairs of negated pace against chart distance. The
 /// negation puts a fast pace at the top.
 #[must_use]
@@ -290,6 +338,46 @@ mod tests {
         let imperial = split_boundary_distances(&splits, DistanceUnit::Imperial);
         assert!((imperial[0] - 500.0 / METRES_PER_MILE).abs() < 1e-9);
         assert!(split_boundary_distances(&splits[..1], DistanceUnit::Metric).is_empty());
+    }
+
+    #[test]
+    fn distance_ticks_are_round_and_fit_the_axis() {
+        let labels = |end, max| -> Vec<String> {
+            distance_ticks(end, max, &Locale::c())
+                .into_iter()
+                .map(|(_, label)| label)
+                .collect()
+        };
+        assert_eq!(labels(2.04, 5), ["0.0", "0.5", "1.0", "1.5", "2.0"]);
+        assert_eq!(labels(2.04, 2), ["0", "2"]);
+        assert_eq!(labels(2.04, 1), ["0", "2"]);
+        assert_eq!(labels(0.51, 3), ["0.0", "0.2", "0.4"]);
+        assert_eq!(labels(0.98, 4), ["0.00", "0.25", "0.50", "0.75"]);
+        assert_eq!(labels(43.0, 5), ["0", "10", "20", "30", "40"]);
+        assert_eq!(
+            distance_ticks(2.04, 5, &Locale::new("de"))[1],
+            (0.5, "0,5".to_owned())
+        );
+        for max in 1..12 {
+            for end in [0.102, 0.51, 1.02, 3.17, 21.5] {
+                let ticks = distance_ticks(end, max, &Locale::c());
+                assert!((2..=max + 1).contains(&ticks.len()), "{end} km in {max}");
+                assert!(ticks.iter().all(|(value, _)| *value <= end));
+            }
+        }
+        assert!(labels(f64::NAN, 5).is_empty());
+        assert!(labels(2.0, 0).is_empty());
+    }
+
+    #[test]
+    fn the_distance_axis_ends_after_the_last_stroke_and_boundary() {
+        let strokes = [stroke(0.0, 0.0, 120.0), stroke(10.0, 500.0, 130.0)];
+        let end = |rows: &[Stroke], boundaries: &[f64]| {
+            distance_axis_end(rows, boundaries, DistanceUnit::Metric)
+        };
+        assert!((end(&strokes, &[]) - 0.51).abs() < 1e-9);
+        assert!((end(&strokes, &[1.0]) - 1.02).abs() < 1e-9);
+        assert_eq!(end(&[], &[]), 1.0);
     }
 
     #[test]

@@ -15,9 +15,9 @@ use rowplay_viewmodel::detail::{
     header, metric_strip, split_column_ids, split_rows, splits_section_id, target_rows,
 };
 use rowplay_viewmodel::strokes::{
-    STROKE_CHART_LIMIT, distance_axis_label, downsample_strokes, hr_series_segments, overview,
-    pace_chart_domain, pace_series, power_series, rate_series, series_max,
-    split_boundary_distances,
+    STROKE_CHART_LIMIT, distance_axis_end, distance_axis_label, distance_ticks, downsample_strokes,
+    hr_series_segments, overview, pace_chart_domain, pace_series, power_series, rate_series,
+    series_max, split_boundary_distances,
 };
 
 use crate::backend::AppState;
@@ -69,6 +69,7 @@ pub(crate) struct DetailBackend {
     pace_axis_labels: Vec<String>,
     split_boundaries: Vec<f64>,
     distance_axis: String,
+    distance_axis_end: f64,
 }
 
 impl Default for DetailBackend {
@@ -115,6 +116,7 @@ impl Default for DetailBackend {
             pace_axis_labels: Vec::new(),
             split_boundaries: Vec::new(),
             distance_axis: "km".to_owned(),
+            distance_axis_end: 1.0,
         }
     }
 }
@@ -253,6 +255,12 @@ impl DetailBackend {
         Member = distance_axis,
         Notify = detail_changed
     );
+    // The right end of the distance axis of each stroke chart.
+    qproperty!(
+        "distanceAxisEnd",
+        Member = distance_axis_end,
+        Notify = detail_changed
+    );
 
     #[qsignal]
     fn detail_changed(&mut self);
@@ -264,6 +272,19 @@ impl DetailBackend {
         self.selected_workout_id = id;
         self.apply_selection();
         self.detail_changed();
+    }
+
+    /// Returns the ticks of the distance axis as `values` and `labels`, with
+    /// `max_intervals` intervals at most.
+    #[qslot]
+    fn distance_ticks(&self, max_intervals: i32) -> serde_json::Value {
+        let ticks = distance_ticks(
+            self.distance_axis_end,
+            usize::try_from(max_intervals).unwrap_or(0),
+            &AppState::get().locale(),
+        );
+        let (values, labels): (Vec<f64>, Vec<String>) = ticks.into_iter().unzip();
+        serde_json::json!({ "values": values, "labels": labels })
     }
 
     /// Reads the shared snapshot again and renders it with the current
@@ -396,6 +417,7 @@ impl DetailBackend {
         self.pace_axis_labels = axis.into_iter().map(|(_, label)| label).collect();
         self.split_boundaries = split_boundary_distances(&detail.splits, unit);
         distance_axis_label(unit).clone_into(&mut self.distance_axis);
+        self.distance_axis_end = distance_axis_end(&sampled, &self.split_boundaries, unit);
     }
 
     fn clear(&mut self) {
@@ -433,6 +455,7 @@ impl DetailBackend {
         self.pace_axis_values.clear();
         self.pace_axis_labels.clear();
         self.split_boundaries.clear();
+        self.distance_axis_end = 1.0;
     }
 }
 
