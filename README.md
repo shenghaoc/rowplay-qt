@@ -10,7 +10,9 @@ evidence (the ghost's clock, the High-tier shadow fix), and (`native/`) the
 native-style stack's before-and-after captures per pull request and OS,
 and (`hull-roll/`) the blade-lens and ghost before/after sheets for the
 RowErg hull-roll damping (refs #186), cropped from the gate's captures on
-Windows 11 (D3D11, a real window).
+Windows 11 (D3D11, a real window),
+and (`ui-navigation/`) the before-and-after captures of the dashboard button,
+the sidebar rows and the date fields (demo library, Xvfb with openbox).
 It shares no history with `main` and is **never to be merged**: the pairs
 belong in PR bodies, not in the repository's tree (the stack keeps one
 current screenshot set under `docs/screenshots/`).
