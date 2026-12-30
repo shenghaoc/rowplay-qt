@@ -628,11 +628,27 @@ Item {
     property int gateWaterWaits: 0
     property string gateWaterGrab: ""
     property string gateWaterTag: ""
-    // The idle check: the ticks held without a frame request (0 when not
-    // holding), and the frame counts at its start and after five ticks.
-    property int gateIdleTicks: 0
-    property int gateIdleFrom: 0
-    property int gateIdleMark: 0
+    // True from the start of a frame to its synchronization, and from there to
+    // its swap. A swap that fails gives no signal: the next frame corrects it.
+    property bool gateFrameStarted: false
+    property bool gateFrameDrawing: false
+    // The idle check: true while the walk holds without a frame request, and
+    // the times (ms) of its start, of the unload of the particle system (0
+    // before it) and of the last swap.
+    property bool gateIdleHolding: false
+    property bool gateIdleUnloadedBefore: false
+    // True when the system is unloaded and the frames that the scene draws
+    // after each pause (`ReplayScene.settle`) are done, and the frames that
+    // started after that. On a slow renderer the settle ends after the unload.
+    property bool gateIdleSettled: false
+    property real gateIdleFrom: 0
+    property real gateIdleUnloadedAt: 0
+    property real gateIdleFrameAt: 0
+    property int gateIdleFrames: 0
+    // The scene is idle after this time without a frame. The walk goes on
+    // after the limit if it does not become idle.
+    readonly property int gateIdleQuietMs: 900
+    readonly property int gateIdleLimitMs: 10000
     property int gateReplayWaits: 0
     // A scene change shows after one or two rendered frames, and `grabToImage`
     // composites the last rendered View3D frame. Thus the walk counts presented
@@ -646,9 +662,28 @@ Item {
     property bool gateSwapGrabNow: false
     Connections {
         target: harness.shell
+        // Qt Quick starts a frame: this comes on the GUI thread, before the
+        // scene graph gets the changes.
+        function onAfterAnimating() {
+            if (!harness.gateMode) return
+            harness.gateFrameStarted = true
+            if (harness.gateIdleHolding && harness.gateIdleSettled)
+                harness.gateIdleFrames += 1
+        }
+        // This and `frameSwapped` come from the render thread, in order. Thus
+        // the swap of a frame can come after the start of the next frame, but
+        // not after its synchronization.
+        function onAfterSynchronizing() {
+            if (!harness.gateMode) return
+            harness.gateFrameStarted = false
+            harness.gateFrameDrawing = true
+        }
         function onFrameSwapped() {
             if (!harness.gateMode) return
+            harness.gateFrameDrawing = false
             harness.gateRenderedFrames += 1
+            if (harness.gateIdleHolding)
+                harness.gateIdleFrameAt = Date.now()
             if (harness.gateFrameMarkStep > 0) {
                 console.log("gate frame after step", harness.gateFrameMarkStep)
                 harness.gateFrameMarkStep = 0
@@ -827,11 +862,31 @@ Item {
             harness.gateShadowPairs("ski")
     }
 
-    // Holds the walk for 8 ticks without a frame request. A paused replay must
-    // present no frames after the particle system is unloaded.
+    // Holds the walk without a frame request until the scene is idle. A paused
+    // replay must draw no frames after the particle system is unloaded and the
+    // scene has settled. Thus the count of the frames starts there and not at a
+    // tick: on a slow renderer the last frames come late.
     function gateHoldIdle() {
-        gateIdleTicks = 1
-        gateIdleFrom = gateRenderedFrames
+        gateIdleHolding = true
+        gateIdleFrom = Date.now()
+        gateIdleFrameAt = gateIdleFrom
+        gateIdleUnloadedBefore = !gateWaterLive
+        gateIdleUnloadedAt = gateWaterLive ? 0 : gateIdleFrom
+        gateIdleFrames = 0
+        gateIdleSettled = !gateSceneBusy
+    }
+    readonly property bool gateWaterLive: harness.ui.replayScene.gateWaterLive
+    readonly property bool gateSceneBusy: gateWaterLive || harness.ui.replayScene.settleFrames > 0
+    // Only the first end counts: the frames of a new settle are too many.
+    onGateSceneBusyChanged: {
+        if (gateIdleHolding && !gateSceneBusy)
+            gateIdleSettled = true
+    }
+    onGateWaterLiveChanged: {
+        if (gateIdleHolding && !gateWaterLive) {
+            gateIdleUnloadedAt = Date.now()
+            gateIdleFrameAt = gateIdleUnloadedAt
+        }
     }
 
     function grabSettledScene(name) {
@@ -1122,20 +1177,21 @@ Item {
                 console.log("gate water: played to " + Replay.progress.toFixed(5)
                             + " in " + harness.gateWaterWaits + " ticks")
             }
-            if (harness.gateIdleTicks > 0) {
-                harness.gateIdleTicks += 1
-                if (harness.gateIdleTicks === 6) {
-                    harness.gateIdleMark = harness.gateRenderedFrames
-                }
-                if (harness.gateIdleTicks < 9) {
+            if (harness.gateIdleHolding) {
+                const now = Date.now()
+                const unloaded = harness.gateIdleUnloadedAt > 0
+                const idle = harness.gateIdleSettled && !harness.gateFrameStarted && !harness.gateFrameDrawing
+                           && now - harness.gateIdleFrameAt >= harness.gateIdleQuietMs
+                if (!idle && now - harness.gateIdleFrom < harness.gateIdleLimitMs) {
                     return
                 }
-                harness.gateIdleTicks = 0
-                console.log("gate water idle: "
-                            + (harness.gateRenderedFrames - harness.gateIdleMark)
-                            + " frames in three ticks, "
-                            + (harness.gateIdleMark - harness.gateIdleFrom)
-                            + " in the five before; " + harness.ui.replayScene.gateWaterReport())
+                harness.gateIdleHolding = false
+                const when = harness.gateIdleUnloadedBefore ? "unloaded before the hold"
+                           : unloaded ? "unloaded after " + (harness.gateIdleUnloadedAt - harness.gateIdleFrom) + " ms"
+                           : "not unloaded"
+                console.log("gate water idle: " + (idle ? "idle" : "not idle") + ", " + when
+                            + ", frames " + harness.gateIdleFrames
+                            + "; " + harness.ui.replayScene.gateWaterReport())
             }
             if (harness.gateAwaitingReplay) {
                 if (Replay.loadState === "ready") {

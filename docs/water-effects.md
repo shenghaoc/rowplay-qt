@@ -262,8 +262,14 @@ The water walk makes these captures:
   water (`wakeHeight`).
 - At the pause in the drive, the mist is on and the two blade leaves are
   below the water plane.
-- After the pause, the application presents no frame in three ticks, and no
-  particle system exists.
+- After the pause, the particle system unloads, and the application becomes
+  idle: one or two frames start, and then none for 0.9 s after the swap of
+  the last one. The first frame removes the particles. Qt always asks for
+  the second one after it advances an animation. The count starts when the
+  system is unloaded and the 6 frames that the scene draws after each pause
+  are done. It does not start at a fixed time, because these frames come
+  late on a slow renderer. If a slow capture delays the check until after
+  the unload, zero frames are correct too.
 - The SkiErg walk makes a new system, puts down the trail and bursts at the
   pole plant. Its trail starts 1.6 m behind the skier, 0.02 m above the
   snow.
