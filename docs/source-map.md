@@ -408,7 +408,7 @@ in the Rust column shows that the port follows Studio.
 | Colours | daisyUI themes | System colours | System palette, fitted to contrast floors (`fitContrast`) | ADR 0015. |
 | Typography | SF Pro Rounded | SF Pro Rounded | System font, `tnum`, a text floor | SF Pro is Apple only. |
 | Start selection | — | Default demo workout | Studio | The gate captures use it. |
-| Sidebar dates | "Mar 5, 2026" | "5 Mar 26" | Web | |
+| Sidebar dates | "Mar 5, 2026" in each row | "5 Mar 26" | "Mar 5, 2026" in the heading of the day. A row shows the time of day. | The heading has the date. A row under a different day, from the home time zone, also shows its date. |
 | Day sections | Flat list | Flat list | Sections by local day | Desktop behaviour. |
 | Sport badge | SVG icons | SF Symbols | Own glyphs (`Glyphs.qml`) | No new asset. |
 | "Challenge" tile | None | Tile | None | No web key. |

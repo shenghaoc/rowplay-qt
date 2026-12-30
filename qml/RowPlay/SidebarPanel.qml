@@ -333,7 +333,6 @@ Pane {
                         // The role names are the QModelItem field names.
                         required property int workout_id
                         required property string title
-                        required property string date_text
                         required property string time_text
                         required property string distance_text
                         required property string pace_text
@@ -437,9 +436,10 @@ Pane {
                                         Layout.fillWidth: true
                                         spacing: Theme.spacingSmall
 
-                                        // The distance moves below the date if the
-                                        // two do not fit, as with Chinese and
-                                        // Japanese dates. The widths are full
+                                        // The section heading has the day. The
+                                        // distance moves below the time if the two
+                                        // do not fit, as with the date of a
+                                        // different day. The widths are full
                                         // pixels, to keep the Flow on the pixel
                                         // grid.
                                         Flow {
@@ -449,7 +449,8 @@ Pane {
 
                                             Label {
                                                 width: Math.min(Math.ceil(implicitWidth), metaFlow.width)
-                                                text: rowItem.date_text
+                                                visible: text.length > 0
+                                                text: rowItem.time_text
                                                 font: Theme.metricLabel
                                                 color: rowItem.secondaryText
                                                 elide: Text.ElideRight

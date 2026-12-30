@@ -41,9 +41,8 @@ pub(crate) struct SidebarRowItem {
     pub workout_id: i64,
     /// The workout type of the logbook, or the sport name.
     pub title: String,
-    /// The short date in the locale format.
-    pub date_text: String,
-    /// The time of day at the monitor.
+    /// The time of day at the monitor, with its date if the row is under a
+    /// different day.
     pub time_text: String,
     /// The distance in the preferred unit.
     pub distance_text: String,
@@ -545,7 +544,6 @@ impl LibraryBackend {
             .map(|row| SidebarRowItem {
                 workout_id: row.id,
                 title: row.title,
-                date_text: row.date_text,
                 time_text: row.time_text,
                 distance_text: row.distance_text,
                 pace_text: row.pace_text,

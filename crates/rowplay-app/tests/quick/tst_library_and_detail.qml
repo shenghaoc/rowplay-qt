@@ -41,14 +41,15 @@ Item {
         delegate: QtObject {
             required property int workout_id
             required property string section_text
+            required property string time_text
         }
 
-        function sectionOf(workoutId) {
+        function rowOf(workoutId) {
             for (let i = 0; i < count; ++i) {
                 if (objectAt(i).workout_id === workoutId)
-                    return objectAt(i).section_text
+                    return objectAt(i)
             }
-            return ""
+            return null
         }
     }
 
@@ -115,13 +116,16 @@ Item {
         // list files it under that day; the detail header keeps the
         // logbook's own date and time.
         function test_home_timezone_moves_a_late_workout_to_the_next_day() {
-            const before = rows.sectionOf(9001)
+            const before = rows.rowOf(9001).section_text
+            compare(rows.rowOf(9001).time_text, "11:30\u202fPM")
             Settings.setHomeTimezoneIndex(40)
             compare(Settings.timezoneLabels[39], "(UTC+09:00) Tokyo")
             verify(detailSpy.count > 0)
-            const after = rows.sectionOf(9001)
+            const after = rows.rowOf(9001).section_text
             compare(before, "Jan 14, 2024")
             compare(after, "Jan 15, 2024")
+            // The row shows its own date, because the heading has another day.
+            compare(rows.rowOf(9001).time_text, "Jan 14, 2024 11:30\u202fPM")
             Library.selectWorkout(9001)
             compare(Detail.dateText + " " + Detail.timeText, "Jan 14, 2024 11:30\u202fPM")
         }
