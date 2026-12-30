@@ -399,6 +399,7 @@ in the Rust column shows that the port follows Studio.
 | Width classes | One column, mobile drawer | Split view | M3 size classes. Below 840 px the sidebar is a drawer. | ADR 0013. |
 | Shortcuts | Browser | Cmd+1, Cmd+R, Cmd+, | `QKeySequence.StandardKey` where Qt has one | ADR 0013. Each OS keeps its chords. |
 | Access keys | None | None | Alt+letter on Windows and Linux (`Tr.m`) | ADR 0019. The buttons of the screens have none (tracked in #104). |
+| Way to the dashboard | Header navigation | Sidebar | The second button of the toolbar, on each platform. | macOS has no application menu in the toolbar. |
 | Application menu | Header navigation | Native menu bar | macOS: native roles. Windows, Linux: a toolbar menu with About. | The About dialog has the log folder. |
 | macOS Settings title | — | SwiftUI `Settings` | Own translation of Qt's "Preferences..." (`macos_app_menu.rs`) | Qt catalogues have the old wording. |
 | Icons | lucide SVG | SF Symbols | SF Symbols, Segoe Fluent, or SVG on Linux (`Glyphs.iconName`) | ADR 0015. |

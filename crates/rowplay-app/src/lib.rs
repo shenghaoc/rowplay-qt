@@ -193,6 +193,7 @@ pub fn set_up_quick_test_with_cache_file(cache_file: &std::path::Path) {
 fn register_for_quick_test() {
     assert!(qtbridge::qresource::register_bytes(RESOURCES));
     assert!(qtbridge::qresource::register_bytes(I18N_RESOURCES));
+    assert!(qtbridge::qresource::register_bytes(REPLAY_RESOURCES));
     register_singletons();
 }
 

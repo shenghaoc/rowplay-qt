@@ -110,6 +110,8 @@ of principles. They are not sources of a look.
   - Qt has no standard key for the sidebar, and the application adds none.
     The first button of the toolbar shows and hides the sidebar at each
     width.
+  - The second button of the toolbar opens the dashboard on each platform.
+    It has no shortcut, because Qt has no standard key for it.
   - No custom shortcut replaces the Quit key or the Close key of the
     platform.
   - The replay has its own keys.
