@@ -2484,13 +2484,9 @@ fn shell_walk_produces_no_qml_runtime_errors() {
                 leaf.position[1]
             );
         }
-        // A paused replay is idle: 1 s after the pause it has no particle system
-        // and presents no frame.
-        let idle = report("idle");
-        assert!(
-            idle.starts_with("0 frames in three ticks,") && idle.contains(", system none,"),
-            "a paused replay still presents frames, or keeps its particle system: {idle:?}"
-        );
+        if let Err(fault) = check_idle(&report("idle")) {
+            panic!("{fault}");
+        }
         // The SkiErg plays through a pole plant. The counts start at the end of
         // the rower walk.
         let ski = report("walk ski");
@@ -2859,6 +2855,85 @@ struct BladeLeaf {
     sign: f64,
     /// The origin of the leaf in metres. The water plane is y = 0.
     position: [f64; 3],
+}
+
+/// Checks the `gate water idle:` line of a paused replay: the particle system
+/// unloads 1 s after the pause, and then the application stops drawing.
+///
+/// The count starts when the system is unloaded and the frames that the scene
+/// draws after each pause (`settle` in `ReplayScene.qml`) are done. Two frames
+/// can start after that: the frame that removes the particles, and one that Qt
+/// always asks for after it advances an animation
+/// (`QSGThreadedRenderLoop::polishAndSync`). At least one must come, unless
+/// the system unloaded before the hold: a slow capture can delay the hold
+/// until the scene is idle. The bound is a number of frames, thus it is the
+/// same on a slow renderer.
+fn check_idle(line: &str) -> Result<(), String> {
+    let parsed = line.strip_prefix("idle, unloaded ").and_then(|rest| {
+        let (when, rest) = rest.split_once(", frames ")?;
+        let (frames, _) = rest.split_once(';')?;
+        Some((when, frames.parse::<u32>().ok()?))
+    });
+    let Some((when, frames)) = parsed else {
+        return Err(format!(
+            "a paused replay does not stop drawing, or keeps its particle system: {line:?}"
+        ));
+    };
+    let least = if when == "before the hold" {
+        0
+    } else {
+        let in_time = when
+            .strip_prefix("after ")
+            .and_then(|rest| rest.strip_suffix(" ms"))
+            .and_then(|ms| ms.parse::<u32>().ok())
+            .is_some_and(|ms| ms < 2400);
+        if !in_time {
+            return Err(format!(
+                "a paused replay unloads its particle system too late: {line:?}"
+            ));
+        }
+        1
+    };
+    if !line.contains(", system none,") {
+        return Err(format!(
+            "a paused replay keeps its particle system: {line:?}"
+        ));
+    }
+    if !(least..=2).contains(&frames) {
+        return Err(format!(
+            "a paused replay must draw {least} to 2 frames after it settles: \
+             {line:?}"
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_paused_replay_is_idle_after_two_frames_at_most() {
+    let line = |head: &str| format!("{head}; on true, per catch 7, system none, catches 1");
+    for good in [
+        "idle, unloaded after 1131 ms, frames 1",
+        "idle, unloaded after 1131 ms, frames 2",
+        // A slow capture: the scene was idle before the hold.
+        "idle, unloaded before the hold, frames 0",
+        "idle, unloaded before the hold, frames 2",
+    ] {
+        assert_eq!(check_idle(&line(good)), Ok(()));
+    }
+    for bad in [
+        "idle, unloaded after 1131 ms, frames 0",
+        "idle, unloaded after 1131 ms, frames 3",
+        "idle, unloaded after 2400 ms, frames 2",
+        "idle, unloaded before the hold, frames 3",
+        "not idle, unloaded before the hold, frames 0",
+        "not idle, unloaded after 1131 ms, frames 2",
+        "not idle, not unloaded, frames 0",
+    ] {
+        assert!(check_idle(&line(bad)).is_err(), "{bad} must fail");
+    }
+    let kept =
+        "idle, unloaded after 1131 ms, frames 2; on true, system allocated 52/52/112, catches 1";
+    assert!(check_idle(kept).is_err());
 }
 
 fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {

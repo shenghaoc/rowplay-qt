@@ -87,6 +87,7 @@ Item {
     property var mirrorByTemplate: ({})
     property var ghostJointNodes: []
     function gateWaterReport() { return waterEffects.gateReport() }
+    readonly property bool gateWaterLive: waterEffects.live
     property var ghostPoleShaftNodes: ({})
     property var ghostGripNodes: ({})
     property var ghostBasketNodes: ({})
