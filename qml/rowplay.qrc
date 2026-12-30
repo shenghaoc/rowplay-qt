@@ -28,6 +28,8 @@
         <file>RowPlay/CommandButton.qml</file>
         <file>RowPlay/FocusRing.qml</file>
         <file>RowPlay/ChartTheme.qml</file>
+        <file>RowPlay/ChartCursor.qml</file>
+        <file>RowPlay/ChartCursorState.qml</file>
         <file>RowPlay/AppSlider.qml</file>
         <file>RowPlay/AppBusyIndicator.qml</file>
         <file>RowPlay/Replay/qmldir</file>

@@ -309,6 +309,19 @@ impl AppState {
     }
 }
 
+/// Converts the values of a chart readout for QML.
+fn readout_rows(rows: Vec<rowplay_viewmodel::chart::ReadoutRow>) -> serde_json::Value {
+    rows.into_iter()
+        .map(|row| {
+            serde_json::json!({
+                "labelId": row.label_id,
+                "valueText": row.value_text,
+                "role": row.role.index(),
+            })
+        })
+        .collect()
+}
+
 /// Runs the body of a worker. Returns `None` if it panics, thus the worker can
 /// report the panic to the Qt thread. The panic hook writes the panic to the
 /// log.

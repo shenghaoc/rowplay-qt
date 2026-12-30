@@ -26,6 +26,11 @@ Rectangle {
     /// In chart units.
     property var boundaryLines: []
     property string accessibleText: titleText
+    property ChartCursorState cursorState: ChartCursorState {}
+    /// The values of the stroke with the cursor (`Detail.strokeReadout`).
+    property var readout: null
+    /// The y value of the stroke with the cursor, or null in a gap.
+    property var markY
     /// Optional Y ticks that Rust formats, from yMin to yMax, and their
     /// labels.
     property var axisValues: []
@@ -66,9 +71,9 @@ Rectangle {
     }
 
     readonly property alias graph: view
+    readonly property alias cursor: chartCursor
 
     color: "transparent"
-    Accessible.name: accessibleText
 
     Column {
         anchors.fill: parent
@@ -157,6 +162,24 @@ Rectangle {
                 dashPattern: [5, 4]
             }
         }
+    }
+
+    ChartCursor {
+        id: chartCursor
+        parent: view
+        anchors.fill: parent
+        plotArea: view.plotArea
+        xMin: 0
+        xMax: chart.xMax
+        yMin: chart.yMin
+        yMax: chart.yMax
+        count: Detail.chartStrokeCount
+        position: chart.cursorState
+        nearest: x => Detail.nearestStroke(x)
+        readout: chart.readout
+        markY: chart.markY
+        markColor: chart.seriesColor
+        Accessible.name: chart.accessibleText
     }
 
     // One line for each segment, above the boundaries and the rule. A

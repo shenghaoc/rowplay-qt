@@ -9,9 +9,12 @@
 //! loads with one `replace`.
 
 use rowplay_core::analytics::{StrokeSummary, stroke_summary};
-use rowplay_core::formatting::fmt_pace;
-use rowplay_core::models::{DistanceUnit, Split, Stroke};
+use rowplay_core::formatting::{fmt_distance_in, fmt_pace};
+use rowplay_core::models::{DistanceUnit, Split, Sport, Stroke};
 use rowplay_qtcore::Locale;
+
+use crate::chart::{ReadoutRow, nearest_index};
+use crate::role::ColorRole;
 
 /// The maximum number of chart samples.
 pub const STROKE_CHART_LIMIT: usize = 500;
@@ -140,6 +143,97 @@ pub fn distance_ticks(end: f64, max_intervals: usize, locale: &Locale) -> Vec<(f
             (value, locale.number(value, decimals))
         })
         .collect()
+}
+
+/// Returns the index of the stroke nearest to a chart distance.
+#[must_use]
+pub fn nearest_stroke(strokes: &[Stroke], x: f64, unit: DistanceUnit) -> Option<usize> {
+    nearest_index(
+        strokes.iter().map(|stroke| chart_distance(stroke.d, unit)),
+        x,
+    )
+}
+
+/// Tells if a stroke has a heart rate. A value between two gaps has no line in
+/// the chart (`hr_series_segments`), but it counts.
+#[must_use]
+pub fn has_heart_rate(strokes: &[Stroke]) -> bool {
+    strokes
+        .iter()
+        .filter_map(|stroke| stroke.hr)
+        .any(|hr| hr.is_finite() && hr > 0.0)
+}
+
+/// One stroke at the cursor of the stroke charts. A value that the charts do
+/// not draw is `None`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StrokeReadout {
+    /// The chart distance.
+    pub x: f64,
+    /// The negated pace.
+    pub pace_y: Option<f64>,
+    /// The watts.
+    pub power_y: Option<f64>,
+    /// The stroke rate.
+    pub rate_y: Option<f64>,
+    /// The heart rate.
+    pub heart_rate_y: Option<f64>,
+    /// The values as text: distance, pace, power, rate and heart rate.
+    pub rows: Vec<ReadoutRow>,
+}
+
+/// Returns the readout of a stroke. A workout with no heart rate
+/// (`has_heart_rate` clear) has no row for it, and a gap has a dash.
+#[must_use]
+pub fn stroke_readout(
+    stroke: &Stroke,
+    sport: Sport,
+    unit: DistanceUnit,
+    has_heart_rate: bool,
+    locale: &Locale,
+) -> StrokeReadout {
+    let positive = |value: f64| (value.is_finite() && value > 0.0).then_some(value);
+    let finite = |value: f64| value.is_finite().then_some(value);
+    let whole = |value: Option<f64>, symbol: &str| match value {
+        Some(value) => format!("{} {symbol}", value.round() as i64),
+        None => "-".to_owned(),
+    };
+    let power = finite(stroke.watts);
+    let rate = finite(stroke.spm);
+    let heart_rate = stroke.hr.and_then(positive);
+    let mut rows = vec![
+        ReadoutRow::new(
+            "replay.mDistance",
+            fmt_distance_in(stroke.d, unit, locale),
+            ColorRole::Distance,
+        ),
+        ReadoutRow::new(
+            "replay.cPace",
+            fmt_pace(stroke.pace, locale),
+            ColorRole::Pace,
+        ),
+        ReadoutRow::new("replay.cPower", whole(power, "W"), ColorRole::Watts),
+        ReadoutRow::new(
+            "replay.cRate",
+            whole(rate, sport.cadence_unit()),
+            ColorRole::Cadence,
+        ),
+    ];
+    if has_heart_rate {
+        rows.push(ReadoutRow::new(
+            "replay.cHeart",
+            whole(heart_rate, "bpm"),
+            ColorRole::HeartRate,
+        ));
+    }
+    StrokeReadout {
+        x: chart_distance(stroke.d, unit),
+        pace_y: positive(stroke.pace).map(|pace| -pace),
+        power_y: power,
+        rate_y: rate,
+        heart_rate_y: heart_rate,
+        rows,
+    }
 }
 
 /// Returns flat pairs of negated pace against chart distance. The
@@ -416,6 +510,53 @@ mod tests {
         assert_eq!(segments[0], vec![0.0, 140.0, 0.025, 145.0, 0.05, 150.0]);
         assert_eq!(segments[1], vec![0.1, 152.0, 0.125, 154.0]);
         assert!(hr_series_segments(&[stroke(0.0, 0.0, 120.0)], DistanceUnit::Metric).is_empty());
+    }
+
+    #[test]
+    fn a_readout_has_the_values_of_the_nearest_stroke() {
+        let mut strokes = vec![stroke(0.0, 0.0, 120.0), stroke(300.0, 1250.0, 118.3)];
+        strokes[0].hr = Some(140.0);
+        let index = nearest_stroke(&strokes, 0.7, DistanceUnit::Metric).expect("a stroke");
+        assert_eq!(index, 1);
+        assert_eq!(nearest_stroke(&[], 0.7, DistanceUnit::Metric), None);
+
+        assert!(has_heart_rate(&strokes), "one value between gaps counts");
+        assert!(!has_heart_rate(&strokes[1..]));
+
+        let texts = |sport, unit, has_heart_rate| -> Vec<String> {
+            stroke_readout(&strokes[index], sport, unit, has_heart_rate, &Locale::c())
+                .rows
+                .into_iter()
+                .map(|row| row.value_text)
+                .collect()
+        };
+        // The second stroke is in a gap of the heart rate.
+        assert_eq!(
+            texts(Sport::Rower, DistanceUnit::Metric, true),
+            ["1.25 km", "1:58.3/500m", "200 W", "24 spm", "-"]
+        );
+        assert_eq!(
+            texts(Sport::Bike, DistanceUnit::Imperial, false),
+            ["0.78 mi", "1:58.3/500m", "200 W", "24 rpm"]
+        );
+
+        let gap = stroke_readout(
+            &strokes[1],
+            Sport::Rower,
+            DistanceUnit::Metric,
+            true,
+            &Locale::c(),
+        );
+        assert_eq!((gap.x, gap.pace_y), (1.25, Some(-118.3)));
+        assert_eq!(gap.heart_rate_y, None);
+        let still = stroke_readout(
+            &stroke(0.0, 0.0, 0.0),
+            Sport::Rower,
+            DistanceUnit::Metric,
+            true,
+            &Locale::c(),
+        );
+        assert_eq!(still.pace_y, None, "the chart does not draw a pace of 0");
     }
 
     #[test]

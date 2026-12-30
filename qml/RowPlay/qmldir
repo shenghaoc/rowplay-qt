@@ -21,5 +21,7 @@ Icon 1.0 Icon.qml
 CommandButton 1.0 CommandButton.qml
 FocusRing 1.0 FocusRing.qml
 ChartTheme 1.0 ChartTheme.qml
+ChartCursor 1.0 ChartCursor.qml
+ChartCursorState 1.0 ChartCursorState.qml
 AppSlider 1.0 AppSlider.qml
 AppBusyIndicator 1.0 AppBusyIndicator.qml

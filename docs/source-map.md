@@ -161,7 +161,7 @@ equivalent.
 | `qml/RowPlay/SidebarPanel.qml` | `components/WorkoutList.svelte` | `SidebarView.swift` | |
 | `qml/RowPlay/DashboardScreen.qml`, `qml/RowPlay/MetricTile.qml` | `routes/dashboard/+page.svelte` | `DashboardView.swift`, `MetricTile.swift` | Qt Graphs. |
 | `qml/RowPlay/DetailScreen.qml` | `routes/replay/[id]/+page.svelte` | `WorkoutDetailView.swift` | No tools, annotations, comparison or export. |
-| `qml/RowPlay/StrokeAnalysisPanel.qml`, `qml/RowPlay/StrokeChart.qml` | chart derivations | `WorkoutStrokeAnalysisView.swift` | |
+| `qml/RowPlay/StrokeAnalysisPanel.qml`, `qml/RowPlay/StrokeChart.qml`, `qml/RowPlay/ChartCursorState.qml`, `qml/RowPlay/ChartCursor.qml` | chart derivations | `WorkoutStrokeAnalysisView.swift` | The cursor and its values are our own. |
 | `qml/RowPlay/LiveModePanel.qml`, `crates/rowplay-app/src/backend/live.rs` | `liveMode.svelte.ts` | `LiveModePanelView.swift` | |
 | `crates/rowplay-app/src/backend/replay.rs` | — (`CourseRenderer3D` has this state) | `Replay3D/RealityReplaySceneView.swift` | Adapter only. |
 | `qml/RowPlay/Replay/ReplayScene.qml` | `renderer3d.ts` | `Replay3D/Replay3DSceneBuilder.swift` | |

@@ -9,6 +9,19 @@ import RowPlay
 ColumnLayout {
     id: panel
 
+    // The charts have one cursor in common.
+    ChartCursorState {
+        id: strokeCursor
+    }
+    readonly property var readout: Detail.strokeReadout(strokeCursor.index)
+
+    Connections {
+        target: Detail
+        function onDetailChanged() {
+            strokeCursor.reset()
+        }
+    }
+
     spacing: Theme.spacingMedium
 
     // The empty state.
@@ -116,6 +129,9 @@ ColumnLayout {
                 axisLabels: Detail.paceAxisLabels
                 seriesColor: Theme.metricPace
                 segments: [Detail.paceSeries]
+                cursorState: strokeCursor
+                readout: panel.readout
+                markY: panel.readout?.paceY
                 ruleY: Detail.averagePaceRuleY
                 boundaryLines: Detail.splitBoundaries
                 accessibleText: qsTrId("replay.cPace") + ", " + Detail.averagePaceText
@@ -130,6 +146,9 @@ ColumnLayout {
                 yMax: Math.max(Detail.peakWatts, Detail.averageWatts, 1.0) * 1.1
                 seriesColor: Theme.metricWatts
                 segments: [Detail.powerSeries]
+                cursorState: strokeCursor
+                readout: panel.readout
+                markY: panel.readout?.powerY
                 ruleY: Detail.averageWatts > 0 ? Detail.averageWatts : NaN
                 boundaryLines: Detail.splitBoundaries
                 accessibleText: qsTrId("replay.cPower") + ", "
@@ -153,6 +172,9 @@ ColumnLayout {
                     yMax: Detail.rateMax > 0 ? Detail.rateMax * 1.15 : 40
                     seriesColor: Theme.metricCadence
                     segments: [Detail.rateSeries]
+                    cursorState: strokeCursor
+                    readout: panel.readout
+                    markY: panel.readout?.rateY
                     ruleY: NaN
                     boundaryLines: Detail.splitBoundaries
                     accessibleText: qsTrId("replay.cRate")
@@ -168,6 +190,9 @@ ColumnLayout {
                     yMax: Detail.hrMax > 0 ? Detail.hrMax * 1.15 : 180
                     seriesColor: Theme.metricHeartRate
                     segments: Detail.hrSegmentsJson
+                    cursorState: strokeCursor
+                    readout: panel.readout
+                    markY: panel.readout?.heartRateY
                     ruleY: NaN
                     boundaryLines: Detail.splitBoundaries
                     accessibleText: qsTrId("replay.cHeart")

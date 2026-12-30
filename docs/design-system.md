@@ -105,7 +105,9 @@ The procedure for a native gate walk is in
 
 The application draws the content:
 
-- the charts (`ChartTheme`, `StrokeChart`) and `MetricTile`
+- the charts (`ChartTheme`, `StrokeChart`) and `MetricTile`. `ChartCursor`
+  gives the values at a point to the pointer, the keyboard and the screen
+  reader
 - the personal-best cards and the splits table
 - the personal-best capsule of a sidebar row, in the comparison orange with
   its label in `Theme.textOn`

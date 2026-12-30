@@ -770,6 +770,10 @@ The rowing water samples a second `View3D` that imports the same scene.
   `seriesList` and the series draws nothing.
 - A `Repeater` cannot create a series. Use an `Instantiator` with
   `insertSeries` and `removeSeries` (`StrokeChart.qml`).
+- The `hover` signals of a `LineSeries` with `hoverable` come only while the
+  pointer is on the line, with a tolerance of some pixels. In a gap and away
+  from the line, there is no signal. `ChartCursor.qml` has a `HoverHandler`
+  on the full chart and calculates the position from `GraphsView.plotArea`.
 - The Y axis has a fixed label column of 40 px. For wider labels, anchor the
   text to the right and add `marginLeft` (`ChartUtils.yLabelOverflow`).
 - The X axis shows a label at each tick. `ChartUtils.labelStep` calculates a
