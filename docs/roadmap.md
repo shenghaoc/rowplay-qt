@@ -126,8 +126,6 @@ its design is in [athlete.md](athlete.md).
 
 - **Detail features.** Heart-rate import, annotations, the comparison
   panel, and file actions with export are not built.
-- **Stroke chart.** The heart-rate stroke chart draws only the first
-  segment. `hrSegmentsJson` exports all segments.
 - **Time zone picker.** The picker shows no region groups.
 - **Translations.** An AI agent must review each catalogue in `i18n/`
   against the English source: the meaning, the register, the terms already

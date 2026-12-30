@@ -115,7 +115,7 @@ ColumnLayout {
                 axisValues: Detail.paceAxisValues
                 axisLabels: Detail.paceAxisLabels
                 seriesColor: Theme.metricPace
-                flatSeries: Detail.paceSeries
+                segments: [Detail.paceSeries]
                 ruleY: Detail.averagePaceRuleY
                 boundaryLines: Detail.splitBoundaries
                 accessibleText: qsTrId("replay.cPace") + ", " + Detail.averagePaceText
@@ -129,15 +129,14 @@ ColumnLayout {
                 yMin: 0
                 yMax: Math.max(Detail.peakWatts, Detail.averageWatts, 1.0) * 1.1
                 seriesColor: Theme.metricWatts
-                flatSeries: Detail.powerSeries
+                segments: [Detail.powerSeries]
                 ruleY: Detail.averageWatts > 0 ? Detail.averageWatts : NaN
                 boundaryLines: Detail.splitBoundaries
                 accessibleText: qsTrId("replay.cPower") + ", "
                                 + Detail.averageWattsText + " W"
             }
 
-            // The heart-rate chart draws only the first segment without a gap,
-            // not the segments after a belt dropout (docs/source-map.md).
+            // The heart-rate line has a gap where the belt gave no value.
             GridLayout {
                 Layout.fillWidth: true
                 columns: width >= 2 * Theme.px(240) + columnSpacing ? 2 : 1
@@ -153,7 +152,7 @@ ColumnLayout {
                     yMin: 0
                     yMax: Detail.rateMax > 0 ? Detail.rateMax * 1.15 : 40
                     seriesColor: Theme.metricCadence
-                    flatSeries: Detail.rateSeries
+                    segments: [Detail.rateSeries]
                     ruleY: NaN
                     boundaryLines: Detail.splitBoundaries
                     accessibleText: qsTrId("replay.cRate")
@@ -168,8 +167,7 @@ ColumnLayout {
                     yMin: 0
                     yMax: Detail.hrMax > 0 ? Detail.hrMax * 1.15 : 180
                     seriesColor: Theme.metricHeartRate
-                    flatSeries: Detail.hrSegmentsJson.length > 0
-                                ? Detail.hrSegmentsJson[0] : []
+                    segments: Detail.hrSegmentsJson
                     ruleY: NaN
                     boundaryLines: Detail.splitBoundaries
                     accessibleText: qsTrId("replay.cHeart")

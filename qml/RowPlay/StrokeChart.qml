@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One stroke chart: a line series over distance, with optional split
-// boundaries and an average rule.
+// One stroke chart: a line over distance, with optional split boundaries and
+// an average rule. A gap in the data divides the line into segments.
 // Each boundary and rule is a LineSeries of two points. The negated pace axis
 // uses ticks that Rust formats.
 pragma ComponentBehavior: Bound
@@ -17,8 +17,8 @@ Rectangle {
     property real yMin: 0
     property real yMax: 1
     property color seriesColor: Theme.metricPace
-    /// [x0,y0,…] from the bridge.
-    property var flatSeries: []
+    /// One [x0,y0,…] array from the bridge for each segment.
+    property var segments: []
     /// NaN hides the rule.
     property real ruleY: NaN
     /// In chart units.
@@ -50,13 +50,18 @@ Rectangle {
         when: chart.customTicks
     }
 
+    readonly property alias graph: view
+
     color: "transparent"
     Accessible.name: accessibleText
 
     readonly property real xMax: {
         var max = 0
-        for (let i = 0; i < flatSeries.length; i += 2) {
-            max = Math.max(max, flatSeries[i])
+        for (let s = 0; s < segments.length; ++s) {
+            let flat = segments[s]
+            for (let i = 0; i < flat.length; i += 2) {
+                max = Math.max(max, flat[i])
+            }
         }
         for (let b = 0; b < boundaryLines.length; b++) {
             max = Math.max(max, boundaryLines[b])
@@ -134,17 +139,30 @@ Rectangle {
                 strokeStyle: LineSeries.StrokeStyle.DashLine
                 dashPattern: [5, 4]
             }
-
-            LineSeries {
-                id: dataLine
-                color: chart.seriesColor
-                width: 2
-            }
         }
     }
 
-    // The split boundaries. A LineSeries is not an Item, thus a Repeater
-    // creates nothing.
+    // One line for each segment, above the boundaries and the rule. A
+    // LineSeries is not an Item, thus a Repeater creates nothing.
+    Instantiator {
+        model: chart.segments
+
+        delegate: LineSeries {
+            required property var modelData
+            color: chart.seriesColor
+            width: 2
+            Component.onCompleted: replace(ChartUtils.points(modelData))
+        }
+
+        onObjectAdded: function(index, object) {
+            view.addSeries(object)
+        }
+        onObjectRemoved: function(index, object) {
+            view.removeSeries(object)
+        }
+    }
+
+    // The split boundaries.
     Instantiator {
         id: boundarySeries
         model: chart.boundaryLines
@@ -166,22 +184,12 @@ Rectangle {
         }
     }
 
-    // One replace() for each data change.
-    onFlatSeriesChanged: reload()
     onYMinChanged: reloadDecorations()
     onYMaxChanged: reloadDecorations()
     onXMaxChanged: reloadDecorations()
     onRuleYChanged: reloadDecorations()
     onBoundaryLinesChanged: reloadBoundaries()
-    Component.onCompleted: {
-        reload()
-        reloadDecorations()
-    }
-
-    function reload() {
-        dataLine.replace(ChartUtils.points(flatSeries))
-        reloadDecorations()
-    }
+    Component.onCompleted: reloadDecorations()
 
     function reloadDecorations() {
         if (isFinite(ruleY)) {

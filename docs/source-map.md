@@ -414,7 +414,7 @@ in the Rust column shows that the port follows Studio.
 | PB labels | "2k", "Half", "Full" | "Marathon" | Web | |
 | Pace chart x axis | Date scale | Date scale | Index axis with Rust date labels | Qt Graphs has no date axis with text ticks. |
 | Splits table | `index + 1`, `—` for rest rows, heart rate at the end | 0-based, rest rows as work rows | Web numbers and rest rows. Studio rate and heart-rate values. | `heartRate.average` falls back to `hr`. |
-| Stroke charts | Four gauges and charts | Pace and power | Pace, power, rate, heart rate. Heart rate draws the first segment without a gap. | |
+| Stroke charts | Four gauges and charts | Pace and power | Pace, power, rate, heart rate. A gap in the heart rate stays a gap. | |
 | Replay availability | Replays from splits | Stroke data necessary | Studio (`nav.rs`) | |
 | Replay transport | Card below the canvas | Bar below the scene | HUD on the scene, hidden after 3 s of play | ADR 0013. |
 | Replay route | Site header, back link | Sidebar stays | No sidebar. Back returns to the workout. | The destination of Studio. |
