@@ -81,6 +81,14 @@ pub fn sidebar_rows(
     rows
 }
 
+/// Returns the type of the workout, or its sport without a type.
+pub(crate) fn workout_title(workout: &Workout) -> String {
+    workout
+        .workout_type
+        .clone()
+        .unwrap_or_else(|| workout.sport.display_name().to_owned())
+}
+
 fn sidebar_row(
     workout: &Workout,
     pb_ids: &BTreeSet<i64>,
@@ -89,10 +97,7 @@ fn sidebar_row(
     home_timezone: Option<&str>,
 ) -> SidebarRow {
     let section = workout_local_day_key(&workout.date, workout.timezone.as_deref(), home_timezone);
-    let title = workout
-        .workout_type
-        .clone()
-        .unwrap_or_else(|| workout.sport.display_name().to_owned());
+    let title = workout_title(workout);
     let date_text = fmt_date(&workout.date, locale, home_timezone);
     let time_text = fmt_time_of_day(&workout.date, locale);
     let distance_text = fmt_distance_in(workout.distance, unit, locale);

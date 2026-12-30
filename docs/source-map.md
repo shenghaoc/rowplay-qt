@@ -159,7 +159,7 @@ equivalent.
 | `qml/RowPlay/SettingsScreen.qml`, `crates/rowplay-app/src/backend/settings.rs` | `routes/settings/+page.svelte`, `routes/auth/token/+page.svelte` | `SettingsView.swift` | QML sees `hasToken` only. |
 | `crates/rowplay-app/src/backend/sync.rs` | `server/data.ts` (sync flow) | `Platform/Concept2SyncController.swift` | Worker thread and `QThreadHandle`. |
 | `qml/RowPlay/SidebarPanel.qml` | `components/WorkoutList.svelte` | `SidebarView.swift` | |
-| `qml/RowPlay/DashboardScreen.qml`, `qml/RowPlay/MetricTile.qml` | `routes/dashboard/+page.svelte` | `DashboardView.swift`, `MetricTile.swift` | Qt Graphs. |
+| `qml/RowPlay/DashboardScreen.qml`, `qml/RowPlay/MetricTile.qml` | `routes/dashboard/+page.svelte` | `DashboardView.swift`, `MetricTile.swift` | Qt Graphs. A point of the pace chart opens its workout. |
 | `qml/RowPlay/DetailScreen.qml` | `routes/replay/[id]/+page.svelte` | `WorkoutDetailView.swift` | No tools, annotations, comparison or export. |
 | `qml/RowPlay/StrokeAnalysisPanel.qml`, `qml/RowPlay/StrokeChart.qml`, `qml/RowPlay/ChartCursorState.qml`, `qml/RowPlay/ChartCursor.qml` | chart derivations | `WorkoutStrokeAnalysisView.swift` | The cursor and its values are our own. |
 | `qml/RowPlay/LiveModePanel.qml`, `crates/rowplay-app/src/backend/live.rs` | `liveMode.svelte.ts` | `LiveModePanelView.swift` | |

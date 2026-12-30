@@ -20,8 +20,9 @@ use rowplay_core::workout_query::{
 };
 use rowplay_platform::library::{WorkoutLibrarySnapshot, WorkoutLibrarySource, load_library};
 use rowplay_platform::workout_cache::CacheError;
+use rowplay_viewmodel::chart::nearest_index;
 use rowplay_viewmodel::dashboard::{
-    by_sport_series, distance_axis_label, pace_axis_labels, pace_chart_sport, pb_cards,
+    PacePoint, by_sport_series, distance_axis_label, pace_axis_labels, pace_chart_sport, pb_cards,
     recent_pace_domain, recent_pace_series, tiles,
 };
 use rowplay_viewmodel::library::{
@@ -99,6 +100,7 @@ pub(crate) struct LibraryBackend {
     sport_bar_values: Vec<f64>,
     pace_series: Vec<f64>,
     pace_date_texts: Vec<String>,
+    pace_points: Vec<PacePoint>,
     pace_domain_low: f64,
     pace_domain_high: f64,
     pace_axis_values: Vec<f64>,
@@ -152,6 +154,7 @@ impl Default for LibraryBackend {
             sport_bar_values: Vec::new(),
             pace_series: Vec::new(),
             pace_date_texts: Vec::new(),
+            pace_points: Vec::new(),
             pace_domain_low: -180.0,
             pace_domain_high: -60.0,
             pace_axis_values: Vec::new(),
@@ -321,6 +324,32 @@ impl LibraryBackend {
         self.reset();
         self.library_changed();
         self.selection_changed();
+    }
+
+    /// Returns the index of the pace point nearest to a position on the x
+    /// axis, or -1 without points.
+    #[qslot]
+    fn nearest_pace_point(&self, x: f64) -> i64 {
+        nearest_index(self.pace_points.iter().map(|point| point.x), x)
+            .map_or(-1, |index| index as i64)
+    }
+
+    /// Returns the values and the workout of a pace point, or `null` for an
+    /// index out of the range.
+    #[qslot]
+    fn pace_readout(&self, index: i64) -> serde_json::Value {
+        usize::try_from(index)
+            .ok()
+            .and_then(|index| self.pace_points.get(index))
+            .map_or(serde_json::Value::Null, |point| {
+                serde_json::json!({
+                    "x": point.x,
+                    "y": point.y,
+                    "title": point.title,
+                    "workoutId": point.workout_id,
+                    "rows": super::readout_rows(point.readout_rows()),
+                })
+            })
     }
 
     /// Selects a workout. `-1` selects the dashboard. A new selection resets
@@ -616,6 +645,7 @@ impl LibraryBackend {
             .iter()
             .map(|point| point.date_text.clone())
             .collect();
+        self.pace_points = pace_points;
         let domain = recent_pace_domain(&filtered);
         self.pace_domain_low = domain.0;
         self.pace_domain_high = domain.1;

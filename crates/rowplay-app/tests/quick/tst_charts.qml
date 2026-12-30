@@ -29,6 +29,13 @@ Item {
         width: 800
     }
 
+    DashboardScreen {
+        id: dashboard
+        visible: false
+        width: 900
+        height: 800
+    }
+
     TextMetrics {
         id: labelWidth
         font: Theme.chartLabel
@@ -48,6 +55,7 @@ Item {
         }
 
         function cleanup() {
+            dashboard.visible = false
             root.forceActiveFocus()
             mouseMove(root, 850, 5)
             panel.x = 0
@@ -225,6 +233,35 @@ Item {
             for (const cursor of cursors()) {
                 verify(!cursor.activeFocusOnTab)
             }
+        }
+
+        // The point under the pointer is the workout that a click opens.
+        function test_a_click_on_a_pace_point_opens_its_workout() {
+            Library.clearSelection()
+            dashboard.visible = true
+            const cursor = dashboard.paceCursor
+            cursor.showInView()
+            tryVerify(() => cursor.plotArea.width > 0)
+            const x = cursor.plotX(3.3)
+            point(cursor, x)
+            tryCompare(cursor, "index", 3)
+            compare(cursor.readout.rows[0].valueText, Library.paceDateTexts[3])
+            mouseClick(cursor, x, 5)
+            compare(Library.selectedWorkoutId, Library.paceReadout(3).workoutId)
+        }
+
+        function test_enter_on_a_pace_point_opens_its_workout() {
+            Library.clearSelection()
+            dashboard.visible = true
+            const cursor = dashboard.paceCursor
+            cursor.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_End)
+            compare(cursor.index, Library.paceDateTexts.length - 1)
+            keyClick(Qt.Key_Left)
+            const workout = cursor.readout.workoutId
+            keyClick(Qt.Key_Return)
+            compare(Library.selectedWorkoutId, workout)
+            verify(workout !== Library.paceReadout(0).workoutId)
         }
     }
 }

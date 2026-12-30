@@ -11,6 +11,8 @@ import RowPlay
 Pane {
     id: screen
 
+    readonly property alias paceCursor: trendCursor
+
     // The page margin is in the scroll view, thus the scroll bar is at the
     // pane's edge.
     padding: 0
@@ -313,6 +315,7 @@ Pane {
                             marginRight: Math.max(20, Math.ceil(widestDate / 2))
 
                             axisX: ValueAxis {
+                                id: dateAxis
                                 min: -0.5
                                 max: Math.max(0.5, Library.paceDateTexts.length - 0.5)
                                 tickAnchor: Math.max(0, Library.paceDateTexts.length - 1)
@@ -380,6 +383,27 @@ Pane {
                             }
                         }
                     }
+
+                    ChartCursor {
+                        id: trendCursor
+                        parent: paceChart
+                        anchors.fill: parent
+                        plotArea: paceChart.plotArea
+                        xMin: dateAxis.min
+                        xMax: dateAxis.max
+                        yMin: Library.paceDomainLow
+                        yMax: Library.paceDomainHigh
+                        count: Library.paceDateTexts.length
+                        nearest: x => Library.nearestPacePoint(x)
+                        readout: Library.paceReadout(index)
+                        markY: readout?.y
+                        opens: true
+                        Accessible.name: qsTrId("dashboard.trendTitle") + ", "
+                                         + Library.paceSportName
+                        onOpened: function(index) {
+                            Library.selectWorkout(Library.paceReadout(index).workoutId)
+                        }
+                    }
                 }
             }
         }
@@ -387,6 +411,7 @@ Pane {
 
     // One `replace()` for each change.
     function reloadSeries() {
+        trendCursor.position.reset()
         sportBarSet.values = Library.sportBarValues
         paceLine.replace(ChartUtils.points(Library.paceSeries))
     }

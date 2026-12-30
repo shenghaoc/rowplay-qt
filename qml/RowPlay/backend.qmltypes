@@ -117,6 +117,16 @@ Module {
         Signal { name: "selectionChanged" }
         Method { name: "reload" }
         Method {
+            name: "nearestPacePoint"
+            type: "qlonglong"
+            Parameter { type: "double" }
+        }
+        Method {
+            name: "paceReadout"
+            type: "QVariant"
+            Parameter { type: "qlonglong" }
+        }
+        Method {
             name: "selectWorkout"
             Parameter { type: "qlonglong" }
         }
