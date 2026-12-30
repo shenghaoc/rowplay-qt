@@ -177,22 +177,38 @@ Pane {
             onTriggered: Library.setSearchText(searchField.text)
         }
 
-        // The date-range filter. An invalid date marks its field, and the
-        // message below the field shows the date format. The catalogues have no
-        // string for an invalid date (docs/source-map.md).
+        // The date-range filter. A label names each field, thus the
+        // placeholder can show the format. The message below a refused field
+        // tells the mistake.
         GridLayout {
             Layout.fillWidth: true
             columns: 2
             columnSpacing: Theme.spacingSmall
             rowSpacing: Theme.spacingXSmall
 
+            Repeater {
+                model: ["workoutList.dateFrom", "workoutList.dateTo"]
+
+                Label {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    text: qsTrId(modelData)
+                    font: Theme.subheadline
+                    color: Theme.textSecondary
+                    elide: Text.ElideRight
+                    // The field has the name.
+                    Accessible.ignored: true
+                }
+            }
+
             TextField {
                 id: dateFromField
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                placeholderText: qsTrId("workoutList.dateFrom")
+                placeholderText: qsTrId("workoutList.dateFormat")
                 Accessible.name: qsTrId("workoutList.dateFrom")
-                Accessible.description: panel.dateFromInvalid ? panel.dateErrorText : ""
+                Accessible.description: panel.dateFromMessage || placeholderText
                 onEditingFinished: panel.applyDateRange()
             }
 
@@ -200,40 +216,30 @@ Pane {
                 id: dateToField
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                placeholderText: qsTrId("workoutList.dateTo")
+                placeholderText: qsTrId("workoutList.dateFormat")
                 Accessible.name: qsTrId("workoutList.dateTo")
-                Accessible.description: panel.dateToInvalid ? panel.dateErrorText : ""
+                Accessible.description: panel.dateToMessage || placeholderText
                 onEditingFinished: panel.applyDateRange()
             }
 
             Repeater {
-                model: 2
+                model: [panel.dateFromMessage, panel.dateToMessage]
 
-                ColumnLayout {
+                Label {
+                    required property string modelData
                     required property int index
-                    Layout.row: 1
+                    Layout.row: 2
                     Layout.column: index
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
-                    visible: index === 0 ? panel.dateFromInvalid : panel.dateToInvalid
-                    spacing: 0
+                    Layout.alignment: Qt.AlignTop
+                    visible: modelData.length > 0
+                    text: modelData
+                    font: Theme.subheadline
+                    color: Theme.alertRed
+                    wrapMode: Text.WordWrap
                     // The field gives the message to screen readers.
                     Accessible.ignored: true
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTrId("common.tryAgain")
-                        font: Theme.subheadline
-                        color: Theme.alertRed
-                        wrapMode: Text.WordWrap
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: Library.dayKeyExample
-                        font: Theme.subheadline
-                        color: Theme.textSecondary
-                        elide: Text.ElideRight
-                    }
                 }
             }
         }
@@ -512,16 +518,23 @@ Pane {
         }
     }
 
-    // True if the field has an invalid date.
-    property bool dateFromInvalid: false
-    property bool dateToInvalid: false
-    readonly property string dateErrorText: qsTrId("common.tryAgain") + " "
-                                            + Library.dayKeyExample
+    // The message about the mistake in each date field, or "".
+    readonly property string dateFromMessage: dateMessage(dateFromError)
+    readonly property string dateToMessage: dateMessage(dateToError)
+    property string dateFromError: ""
+    property string dateToError: ""
+
+    function dateMessage(errorId) {
+        if (errorId === "workoutList.dateWrongFormat") {
+            return qsTrId(errorId).arg(Library.dayKeyExample)
+        }
+        return errorId.length > 0 ? qsTrId(errorId) : ""
+    }
 
     function applyDateRange() {
-        dateFromInvalid = !Library.isDayKey(dateFromField.text)
-        dateToInvalid = !Library.isDayKey(dateToField.text)
-        if (!dateFromInvalid && !dateToInvalid) {
+        dateFromError = Library.dayKeyError(dateFromField.text)
+        dateToError = Library.dayKeyError(dateToField.text)
+        if (!dateFromError && !dateToError) {
             Library.setDateRange(dateFromField.text, dateToField.text)
         }
     }

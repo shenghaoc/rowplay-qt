@@ -2991,6 +2991,24 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>To</oldsource>
         <translation>To</translation>
     </message>
+    <message id="workoutList.dateFormat">
+        <source></source>
+        <oldsource>YYYY-MM-DD</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>YYYY-MM-DD</translation>
+    </message>
+    <message id="workoutList.dateWrongFormat">
+        <source></source>
+        <oldsource>Wrong format. Example: %1</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Wrong format. Example: %1</translation>
+    </message>
+    <message id="workoutList.dateNotReal">
+        <source></source>
+        <oldsource>This day does not exist.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>This day does not exist.</translation>
+    </message>
     <message id="workoutList.workoutType">
         <source></source>
         <oldsource>Logbook type</oldsource>

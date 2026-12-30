@@ -158,6 +158,24 @@ pub fn normalize_day_key(text: &str) -> Option<Option<String>> {
         .map(|date| Some(date.format("%Y-%m-%d").to_string()))
 }
 
+/// Returns the message id of the mistake in a date-range field, or `None` for
+/// a text that [`normalize_day_key`] accepts.
+#[must_use]
+pub fn day_key_error(text: &str) -> Option<&'static str> {
+    if normalize_day_key(text).is_some() {
+        return None;
+    }
+    let shape = text
+        .trim()
+        .chars()
+        .map(|c| if c.is_ascii_digit() { '0' } else { c });
+    Some(if shape.eq("0000-00-00".chars()) {
+        "workoutList.dateNotReal"
+    } else {
+        "workoutList.dateWrongFormat"
+    })
+}
+
 /// Returns the key that QML uses for the badge style.
 #[must_use]
 pub const fn sport_key(sport: Sport) -> &'static str {
@@ -458,6 +476,18 @@ mod tests {
         );
         assert_eq!(normalize_day_key("2024-13-45"), None);
         assert_eq!(normalize_day_key("yesterday"), None);
+    }
+
+    #[test]
+    fn a_refused_day_key_names_its_mistake() {
+        for (text, error) in [
+            ("", None),
+            (" 2024-03-05 ", None),
+            ("2026-02-30", Some("workoutList.dateNotReal")),
+            ("30/02/2026", Some("workoutList.dateWrongFormat")),
+        ] {
+            assert_eq!(day_key_error(text), error, "{text:?}");
+        }
     }
 
     #[test]

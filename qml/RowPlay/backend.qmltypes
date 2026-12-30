@@ -113,8 +113,8 @@ Module {
             Parameter { type: "QString" }
         }
         Method {
-            name: "isDayKey"
-            type: "bool"
+            name: "dayKeyError"
+            type: "QString"
             Parameter { type: "QString" }
         }
         Method {

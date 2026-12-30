@@ -199,6 +199,7 @@ translations.
 
 | Id | Used by | Reason |
 | --- | --- | --- |
+| `workoutList.dateFormat`, `workoutList.dateWrongFormat`, `workoutList.dateNotReal` | `SidebarPanel.qml` | The web has native date inputs. |
 | `settings.reduceMotion` | `SettingsScreen.qml` | The web has no toggle. |
 | `settings.demoMode` | `SettingsScreen.qml` | `common.demoMode` of the web is a lower-case badge. |
 | `common.back` | Replay toolbar, replay overlay | `replay.back` of the web names the dashboard. |
@@ -393,7 +394,7 @@ in the Rust column shows that the port follows Studio.
 | Connected state | Log out button | Text rows | Web | No web key for "Connected". |
 | Unit picker | Metric only | "Metric", "Imperial" | `km`, `mi` | No web key for the words. |
 | Time-zone picker | Grouped `<select>` | Date-picker sheet | Filter field and `ComboBox` (`timezone_matches`), no groups | The pop-up has no section headers. |
-| Date range | Native date inputs | `DatePicker` | Text day keys. A refused field shows `common.tryAgain` and an example. | The web has no key for a bad date. |
+| Date range | Native date inputs | `DatePicker` | Text day keys. The placeholder shows the format, and a refused field shows its mistake. | Qt Quick Controls has no date picker. |
 | Sync failure | — | Status text | `sync.failed`, the error and `sync.retry` | The error alone gave no retry. |
 | Window | Tab title | "RowPlay Studio", 1000×680 | `rowplay`, 480×480 minimum, scaled with the text | The width classes go down to 480 px. |
 | Width classes | One column, mobile drawer | Split view | M3 size classes. Below 840 px the sidebar is a drawer. | ADR 0013. |

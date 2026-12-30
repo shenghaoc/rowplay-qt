@@ -2991,6 +2991,24 @@ Confirma primero que el entrenamiento llegó a tu cuaderno de Concept2 (debe sub
         <oldsource>To</oldsource>
         <translation>Hasta</translation>
     </message>
+    <message id="workoutList.dateFormat">
+        <source></source>
+        <oldsource>YYYY-MM-DD</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>AAAA-MM-DD</translation>
+    </message>
+    <message id="workoutList.dateWrongFormat">
+        <source></source>
+        <oldsource>Wrong format. Example: %1</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Formato incorrecto. Ejemplo: %1</translation>
+    </message>
+    <message id="workoutList.dateNotReal">
+        <source></source>
+        <oldsource>This day does not exist.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Este día no existe.</translation>
+    </message>
     <message id="workoutList.workoutType">
         <source></source>
         <oldsource>Logbook type</oldsource>
