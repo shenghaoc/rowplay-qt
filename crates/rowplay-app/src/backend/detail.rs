@@ -9,15 +9,15 @@
 
 use qtbridge::QmlElement;
 use qtbridge::qobject;
-use rowplay_core::models::WorkoutDetail;
+use rowplay_core::models::{DistanceUnit, Sport, Stroke, WorkoutDetail};
 use rowplay_viewmodel::dashboard::pace_axis_labels;
 use rowplay_viewmodel::detail::{
     header, metric_strip, split_column_ids, split_rows, splits_section_id, target_rows,
 };
 use rowplay_viewmodel::strokes::{
-    STROKE_CHART_LIMIT, distance_axis_label, downsample_strokes, hr_series_segments, overview,
-    pace_chart_domain, pace_series, power_series, rate_series, series_max,
-    split_boundary_distances,
+    STROKE_CHART_LIMIT, distance_axis_end, distance_axis_label, distance_ticks, downsample_strokes,
+    has_heart_rate, hr_series_segments, nearest_stroke, overview, pace_chart_domain, pace_series,
+    power_series, rate_series, series_max, split_boundary_distances, stroke_readout,
 };
 
 use crate::backend::AppState;
@@ -69,6 +69,13 @@ pub(crate) struct DetailBackend {
     pace_axis_labels: Vec<String>,
     split_boundaries: Vec<f64>,
     distance_axis: String,
+    distance_axis_end: f64,
+    /// The strokes that the charts draw, for the readout at the cursor.
+    chart_strokes: Vec<Stroke>,
+    chart_stroke_count: i64,
+    chart_has_heart_rate: bool,
+    chart_unit: DistanceUnit,
+    chart_sport: Sport,
 }
 
 impl Default for DetailBackend {
@@ -115,6 +122,12 @@ impl Default for DetailBackend {
             pace_axis_labels: Vec::new(),
             split_boundaries: Vec::new(),
             distance_axis: "km".to_owned(),
+            distance_axis_end: 1.0,
+            chart_strokes: Vec::new(),
+            chart_stroke_count: 0,
+            chart_has_heart_rate: false,
+            chart_unit: DistanceUnit::Metric,
+            chart_sport: Sport::Rower,
         }
     }
 }
@@ -253,6 +266,19 @@ impl DetailBackend {
         Member = distance_axis,
         Notify = detail_changed
     );
+    // The right end of the distance axis of each stroke chart.
+    qproperty!(
+        "distanceAxisEnd",
+        Member = distance_axis_end,
+        Notify = detail_changed
+    );
+
+    // The number of strokes that the charts draw, 500 at most.
+    qproperty!(
+        "chartStrokeCount",
+        Member = chart_stroke_count,
+        Notify = detail_changed
+    );
 
     #[qsignal]
     fn detail_changed(&mut self);
@@ -264,6 +290,54 @@ impl DetailBackend {
         self.selected_workout_id = id;
         self.apply_selection();
         self.detail_changed();
+    }
+
+    /// Returns the ticks of the distance axis as `values` and `labels`, with
+    /// `max_intervals` intervals at most.
+    #[qslot]
+    fn distance_ticks(&self, max_intervals: i32) -> serde_json::Value {
+        let ticks = distance_ticks(
+            self.distance_axis_end,
+            usize::try_from(max_intervals).unwrap_or(0),
+            &AppState::get().locale(),
+        );
+        let (values, labels): (Vec<f64>, Vec<String>) = ticks.into_iter().unzip();
+        serde_json::json!({ "values": values, "labels": labels })
+    }
+
+    /// Returns the index of the drawn stroke nearest to a position on the
+    /// distance axis, or -1 without strokes.
+    #[qslot]
+    fn nearest_stroke(&self, x: f64) -> i64 {
+        nearest_stroke(&self.chart_strokes, x, self.chart_unit).map_or(-1, |index| index as i64)
+    }
+
+    /// Returns the values of a drawn stroke, or `null` for an index out of the
+    /// range. `x` and the `…Y` members are in chart units, and a value that a
+    /// chart does not draw is `null`.
+    #[qslot]
+    fn stroke_readout(&self, index: i64) -> serde_json::Value {
+        let Some(stroke) = usize::try_from(index)
+            .ok()
+            .and_then(|index| self.chart_strokes.get(index))
+        else {
+            return serde_json::Value::Null;
+        };
+        let readout = stroke_readout(
+            stroke,
+            self.chart_sport,
+            self.chart_unit,
+            self.chart_has_heart_rate,
+            &AppState::get().locale(),
+        );
+        serde_json::json!({
+            "x": readout.x,
+            "paceY": readout.pace_y,
+            "powerY": readout.power_y,
+            "rateY": readout.rate_y,
+            "heartRateY": readout.heart_rate_y,
+            "rows": super::readout_rows(readout.rows),
+        })
     }
 
     /// Reads the shared snapshot again and renders it with the current
@@ -299,7 +373,7 @@ impl DetailBackend {
         detail: &WorkoutDetail,
         locale: &rowplay_qtcore::Locale,
         home_timezone: Option<&str>,
-        unit: rowplay_core::models::DistanceUnit,
+        unit: DistanceUnit,
     ) {
         let workout = &detail.workout;
         let header = header(detail, locale, home_timezone);
@@ -396,6 +470,12 @@ impl DetailBackend {
         self.pace_axis_labels = axis.into_iter().map(|(_, label)| label).collect();
         self.split_boundaries = split_boundary_distances(&detail.splits, unit);
         distance_axis_label(unit).clone_into(&mut self.distance_axis);
+        self.distance_axis_end = distance_axis_end(&sampled, &self.split_boundaries, unit);
+        self.chart_stroke_count = sampled.len() as i64;
+        self.chart_has_heart_rate = has_heart_rate(&sampled);
+        self.chart_strokes = sampled;
+        self.chart_unit = unit;
+        self.chart_sport = workout.sport;
     }
 
     fn clear(&mut self) {
@@ -433,6 +513,9 @@ impl DetailBackend {
         self.pace_axis_values.clear();
         self.pace_axis_labels.clear();
         self.split_boundaries.clear();
+        self.distance_axis_end = 1.0;
+        self.chart_strokes.clear();
+        self.chart_stroke_count = 0;
     }
 }
 

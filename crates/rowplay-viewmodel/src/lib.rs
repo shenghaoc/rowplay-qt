@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 #![warn(clippy::shadow_unrelated)]
 
+pub mod chart;
 pub mod dashboard;
 pub mod dates;
 pub mod detail;

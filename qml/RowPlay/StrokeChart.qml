@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One stroke chart: a line series over distance, with optional split
-// boundaries and an average rule.
+// One stroke chart: a line over distance, with optional split boundaries and
+// an average rule. A gap in the data divides the line into segments.
 // Each boundary and rule is a LineSeries of two points. The negated pace axis
 // uses ticks that Rust formats.
 pragma ComponentBehavior: Bound
@@ -14,16 +14,23 @@ Rectangle {
     id: chart
 
     property string titleText: ""
+    /// All stroke charts of a workout have the same distance axis.
+    readonly property real xMax: Detail.distanceAxisEnd
     property real yMin: 0
     property real yMax: 1
     property color seriesColor: Theme.metricPace
-    /// [x0,y0,…] from the bridge.
-    property var flatSeries: []
+    /// One [x0,y0,…] array from the bridge for each segment.
+    property var segments: []
     /// NaN hides the rule.
     property real ruleY: NaN
     /// In chart units.
     property var boundaryLines: []
     property string accessibleText: titleText
+    property ChartCursorState cursorState: ChartCursorState {}
+    /// The values of the stroke with the cursor (`Detail.strokeReadout`).
+    property var readout: null
+    /// The y value of the stroke with the cursor, or null in a gap.
+    property var markY
     /// Optional Y ticks that Rust formats, from yMin to yMax, and their
     /// labels.
     property var axisValues: []
@@ -36,6 +43,19 @@ Rectangle {
     readonly property real labelOverflow: customTicks
                                           ? ChartUtils.yLabelOverflow(axisLabels, tickMetrics)
                                           : 0
+
+    // As many distance ticks as fit with a gap between the labels.
+    readonly property int maxDistanceIntervals: {
+        const label = ChartUtils.widestLabel(["88.88"], tickMetrics)
+        return Math.max(1, Math.min(8, Math.floor(view.plotArea.width
+                                                  / (label + Theme.spacingXLarge))))
+    }
+    // The call registers no binding dependency, but the read of the axis end
+    // does: a change of the workout, the unit or the language notifies it.
+    readonly property var xTicks: {
+        void Detail.distanceAxisEnd
+        return Detail.distanceTicks(maxDistanceIntervals)
+    }
 
     FontMetrics {
         id: tickMetrics
@@ -50,19 +70,10 @@ Rectangle {
         when: chart.customTicks
     }
 
-    color: "transparent"
-    Accessible.name: accessibleText
+    readonly property alias graph: view
+    readonly property alias cursor: chartCursor
 
-    readonly property real xMax: {
-        var max = 0
-        for (let i = 0; i < flatSeries.length; i += 2) {
-            max = Math.max(max, flatSeries[i])
-        }
-        for (let b = 0; b < boundaryLines.length; b++) {
-            max = Math.max(max, boundaryLines[b])
-        }
-        return max > 0 ? max * 1.02 : 1
-    }
+    color: "transparent"
 
     Column {
         anchors.fill: parent
@@ -87,9 +98,25 @@ Rectangle {
             axisX: ValueAxis {
                 min: 0
                 max: chart.xMax
-                labelsVisible: false
+                labelsVisible: chart.xTicks.values.length > 1
+                // `nearestLabel` finds the tick from this number.
+                labelDecimals: 4
+                tickInterval: labelsVisible ? chart.xTicks.values[1] : 0
+                subTickCount: 0
                 gridVisible: false
                 subGridVisible: false
+                labelDelegate: Item {
+                    property string text
+                    implicitWidth: distanceLabel.implicitWidth
+                    implicitHeight: distanceLabel.implicitHeight
+                    Text {
+                        id: distanceLabel
+                        text: ChartUtils.nearestLabel(chart.xTicks.values,
+                                                      chart.xTicks.labels, parent.text)
+                        font: Theme.chartLabel
+                        color: Theme.textSecondary
+                    }
+                }
             }
             axisY: ValueAxis {
                 id: yAxis
@@ -134,17 +161,48 @@ Rectangle {
                 strokeStyle: LineSeries.StrokeStyle.DashLine
                 dashPattern: [5, 4]
             }
-
-            LineSeries {
-                id: dataLine
-                color: chart.seriesColor
-                width: 2
-            }
         }
     }
 
-    // The split boundaries. A LineSeries is not an Item, thus a Repeater
-    // creates nothing.
+    ChartCursor {
+        id: chartCursor
+        parent: view
+        anchors.fill: parent
+        plotArea: view.plotArea
+        xMin: 0
+        xMax: chart.xMax
+        yMin: chart.yMin
+        yMax: chart.yMax
+        count: Detail.chartStrokeCount
+        position: chart.cursorState
+        nearest: x => Detail.nearestStroke(x)
+        readout: chart.readout
+        markY: chart.markY
+        markColor: chart.seriesColor
+        Accessible.name: chart.accessibleText
+    }
+
+    // One line for each segment, above the boundaries and the rule. A
+    // LineSeries is not an Item, thus a Repeater creates nothing.
+    Instantiator {
+        model: chart.segments
+
+        delegate: LineSeries {
+            required property var modelData
+            color: chart.seriesColor
+            width: 2
+            Component.onCompleted: replace(ChartUtils.points(modelData))
+        }
+
+        onObjectAdded: function(index, object) {
+            view.addSeries(object)
+        }
+        onObjectRemoved: function(index, object) {
+            view.removeSeries(object)
+        }
+    }
+
+    // The split boundaries.
     Instantiator {
         id: boundarySeries
         model: chart.boundaryLines
@@ -166,22 +224,12 @@ Rectangle {
         }
     }
 
-    // One replace() for each data change.
-    onFlatSeriesChanged: reload()
     onYMinChanged: reloadDecorations()
     onYMaxChanged: reloadDecorations()
     onXMaxChanged: reloadDecorations()
     onRuleYChanged: reloadDecorations()
     onBoundaryLinesChanged: reloadBoundaries()
-    Component.onCompleted: {
-        reload()
-        reloadDecorations()
-    }
-
-    function reload() {
-        dataLine.replace(ChartUtils.points(flatSeries))
-        reloadDecorations()
-    }
+    Component.onCompleted: reloadDecorations()
 
     function reloadDecorations() {
         if (isFinite(ruleY)) {

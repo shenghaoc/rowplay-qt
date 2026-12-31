@@ -159,9 +159,9 @@ equivalent.
 | `qml/RowPlay/SettingsScreen.qml`, `crates/rowplay-app/src/backend/settings.rs` | `routes/settings/+page.svelte`, `routes/auth/token/+page.svelte` | `SettingsView.swift` | QML sees `hasToken` only. |
 | `crates/rowplay-app/src/backend/sync.rs` | `server/data.ts` (sync flow) | `Platform/Concept2SyncController.swift` | Worker thread and `QThreadHandle`. |
 | `qml/RowPlay/SidebarPanel.qml` | `components/WorkoutList.svelte` | `SidebarView.swift` | |
-| `qml/RowPlay/DashboardScreen.qml`, `qml/RowPlay/MetricTile.qml` | `routes/dashboard/+page.svelte` | `DashboardView.swift`, `MetricTile.swift` | Qt Graphs. |
+| `qml/RowPlay/DashboardScreen.qml`, `qml/RowPlay/MetricTile.qml` | `routes/dashboard/+page.svelte` | `DashboardView.swift`, `MetricTile.swift` | Qt Graphs. A point of the pace chart opens its workout. |
 | `qml/RowPlay/DetailScreen.qml` | `routes/replay/[id]/+page.svelte` | `WorkoutDetailView.swift` | No tools, annotations, comparison or export. |
-| `qml/RowPlay/StrokeAnalysisPanel.qml`, `qml/RowPlay/StrokeChart.qml` | chart derivations | `WorkoutStrokeAnalysisView.swift` | |
+| `qml/RowPlay/StrokeAnalysisPanel.qml`, `qml/RowPlay/StrokeChart.qml`, `qml/RowPlay/ChartCursorState.qml`, `qml/RowPlay/ChartCursor.qml` | chart derivations | `WorkoutStrokeAnalysisView.swift` | The cursor and its values are our own. |
 | `qml/RowPlay/LiveModePanel.qml`, `crates/rowplay-app/src/backend/live.rs` | `liveMode.svelte.ts` | `LiveModePanelView.swift` | |
 | `crates/rowplay-app/src/backend/replay.rs` | — (`CourseRenderer3D` has this state) | `Replay3D/RealityReplaySceneView.swift` | Adapter only. |
 | `qml/RowPlay/Replay/ReplayScene.qml` | `renderer3d.ts` | `Replay3D/Replay3DSceneBuilder.swift` | |
@@ -414,7 +414,7 @@ in the Rust column shows that the port follows Studio.
 | PB labels | "2k", "Half", "Full" | "Marathon" | Web | |
 | Pace chart x axis | Date scale | Date scale | Index axis with Rust date labels | Qt Graphs has no date axis with text ticks. |
 | Splits table | `index + 1`, `—` for rest rows, heart rate at the end | 0-based, rest rows as work rows | Web numbers and rest rows. Studio rate and heart-rate values. | `heartRate.average` falls back to `hr`. |
-| Stroke charts | Four gauges and charts | Pace and power | Pace, power, rate, heart rate. Heart rate draws the first segment without a gap. | |
+| Stroke charts | Four gauges and charts | Pace and power | Pace, power, rate, heart rate. A gap in the heart rate stays a gap. | |
 | Replay availability | Replays from splits | Stroke data necessary | Studio (`nav.rs`) | |
 | Replay transport | Card below the canvas | Bar below the scene | HUD on the scene, hidden after 3 s of play | ADR 0013. |
 | Replay route | Site header, back link | Sidebar stays | No sidebar. Back returns to the workout. | The destination of Studio. |

@@ -12,6 +12,9 @@ use rowplay_core::models::{DistanceUnit, Sport, Workout};
 use rowplay_core::workout_query::pb_workout_ids;
 use rowplay_qtcore::Locale;
 
+use crate::chart::ReadoutRow;
+use crate::library::workout_title;
+
 use crate::dates::fmt_date;
 use crate::role::ColorRole;
 
@@ -159,6 +162,21 @@ pub struct PacePoint {
     pub date_text: String,
     /// Pace text.
     pub pace_text: String,
+    /// The workout of the point.
+    pub workout_id: i64,
+    /// The title of the workout, as in the sidebar.
+    pub title: String,
+}
+
+impl PacePoint {
+    /// Returns the values that the chart shows for the point.
+    #[must_use]
+    pub fn readout_rows(&self) -> Vec<ReadoutRow> {
+        vec![
+            ReadoutRow::new("replay.mDate", self.date_text.clone(), ColorRole::Neutral),
+            ReadoutRow::new("replay.cPace", self.pace_text.clone(), ColorRole::Pace),
+        ]
+    }
 }
 
 /// Returns the recent-pace series for one sport: the last 10 workouts.
@@ -177,6 +195,8 @@ pub fn recent_pace_series(
             y: -workout.pace,
             date_text: fmt_date(&workout.date, locale, home_timezone),
             pace_text: fmt_pace(workout.pace, locale),
+            workout_id: workout.id,
+            title: workout_title(workout),
         })
         .collect()
 }
@@ -354,6 +374,24 @@ mod tests {
             assert!(point.y <= 0.0);
             assert!(point.pace_text.contains(':'));
             assert!(!point.date_text.is_empty());
+            let workout = workouts
+                .iter()
+                .find(|workout| workout.id == point.workout_id)
+                .expect("the point has a workout");
+            assert_eq!(point.y, -workout.pace);
+            assert_eq!(Some(&point.title), workout.workout_type.as_ref());
+            let values: Vec<String> = point
+                .readout_rows()
+                .into_iter()
+                .map(|row| row.value_text)
+                .collect();
+            assert_eq!(
+                values,
+                [
+                    fmt_date(&workout.date, &Locale::c(), None),
+                    fmt_pace(workout.pace, &Locale::c())
+                ]
+            );
         }
     }
 
