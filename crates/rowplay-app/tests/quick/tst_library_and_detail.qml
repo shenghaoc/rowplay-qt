@@ -41,14 +41,15 @@ Item {
         delegate: QtObject {
             required property int workout_id
             required property string section_text
+            required property string time_text
         }
 
-        function sectionOf(workoutId) {
+        function rowOf(workoutId) {
             for (let i = 0; i < count; ++i) {
                 if (objectAt(i).workout_id === workoutId)
-                    return objectAt(i).section_text
+                    return objectAt(i)
             }
-            return ""
+            return null
         }
     }
 
@@ -115,13 +116,16 @@ Item {
         // list files it under that day; the detail header keeps the
         // logbook's own date and time.
         function test_home_timezone_moves_a_late_workout_to_the_next_day() {
-            const before = rows.sectionOf(9001)
+            const before = rows.rowOf(9001).section_text
+            compare(rows.rowOf(9001).time_text, "11:30\u202fPM")
             Settings.setHomeTimezoneIndex(40)
             compare(Settings.timezoneLabels[39], "(UTC+09:00) Tokyo")
             verify(detailSpy.count > 0)
-            const after = rows.sectionOf(9001)
+            const after = rows.rowOf(9001).section_text
             compare(before, "Jan 14, 2024")
             compare(after, "Jan 15, 2024")
+            // The row shows its own date, because the heading has another day.
+            compare(rows.rowOf(9001).time_text, "Jan 14, 2024 11:30\u202fPM")
             Library.selectWorkout(9001)
             compare(Detail.dateText + " " + Detail.timeText, "Jan 14, 2024 11:30\u202fPM")
         }
@@ -151,13 +155,24 @@ Item {
             compare(Detail.workoutType, "")
         }
 
-        // A refused From date marks its own field, not the To field.
-        function test_refused_from_date_marks_its_own_field() {
-            sidebar.enterDateRange("nope", "")
-            compare(sidebar.dateFromInvalid, true)
-            compare(sidebar.dateToInvalid, false)
+        // A refused date tells its mistake at its own field, and the range
+        // stays as it was.
+        function test_a_refused_date_tells_its_mistake_data() {
+            return [
+                { tag: "format", text: "27/05/2026", message: "workoutList.dateWrongFormat" },
+                { tag: "no such day", text: "2026-02-30", message: "workoutList.dateNotReal" }
+            ]
+        }
+        function test_a_refused_date_tells_its_mistake(data) {
+            sidebar.enterDateRange("2026-05-01", "")
+            const rows = Library.filteredCount
+            sidebar.enterDateRange("2026-05-01", data.text)
+            compare(sidebar.dateFromMessage, "")
+            // The test engine loads no catalogue, thus the text is the id.
+            compare(sidebar.dateToMessage, data.message)
+            compare(Library.filteredCount, rows)
             sidebar.enterDateRange("", "")
-            compare(sidebar.dateFromInvalid, false)
+            compare(sidebar.dateToMessage, "")
         }
 
         // A workout without per-stroke data says why Replay is

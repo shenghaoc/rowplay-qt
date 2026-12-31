@@ -2983,6 +2983,24 @@ Still stuck? The [FAQ](/docs/faq) covers more, and every page of this guide is r
         <oldsource>To</oldsource>
         <translation>截止</translation>
     </message>
+    <message id="workoutList.dateFormat">
+        <source></source>
+        <oldsource>YYYY-MM-DD</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>YYYY-MM-DD</translation>
+    </message>
+    <message id="workoutList.dateWrongFormat">
+        <source></source>
+        <oldsource>Wrong format. Example: %1</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>格式不正确。示例：%1</translation>
+    </message>
+    <message id="workoutList.dateNotReal">
+        <source></source>
+        <oldsource>This day does not exist.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>该日期不存在。</translation>
+    </message>
     <message id="workoutList.workoutType">
         <source></source>
         <oldsource>Logbook type</oldsource>

@@ -22,9 +22,8 @@ pub struct SidebarRow {
     pub id: i64,
     /// The logbook workout type, or the sport name.
     pub title: String,
-    /// Locale short date.
-    pub date_text: String,
-    /// Monitor-local time of day.
+    /// Monitor-local time of day, or an empty string without one. The date is
+    /// before it if the home time zone puts the row under a different day.
     pub time_text: String,
     /// Distance in the preferred unit.
     pub distance_text: String,
@@ -64,7 +63,22 @@ pub fn sidebar_rows(
         std::collections::HashMap::new();
     let mut rows: Vec<SidebarRow> = filtered
         .iter()
-        .map(|workout| sidebar_row(workout, pb_ids, unit, locale, home_timezone))
+        .map(|workout| {
+            let section =
+                workout_local_day_key(&workout.date, workout.timezone.as_deref(), home_timezone);
+            let section_text = section_texts
+                .entry(section.clone())
+                .or_insert_with_key(|key| fmt_date(key, locale, home_timezone))
+                .clone();
+            sidebar_row(
+                workout,
+                pb_ids,
+                unit,
+                locale,
+                home_timezone,
+                (section, section_text),
+            )
+        })
         .collect();
     // Each row has the grouping role, thus QML makes no empty section
     // between workouts of the same day.
@@ -72,10 +86,6 @@ pub fn sidebar_rows(
     for row in &mut rows {
         let start = previous_key != Some(row.section.as_str());
         row.is_section_start = start;
-        let text = section_texts
-            .entry(row.section.clone())
-            .or_insert_with_key(|key| fmt_date(key, locale, home_timezone));
-        row.section_text.clone_from(text);
         previous_key = Some(row.section.as_str());
     }
     rows
@@ -87,14 +97,19 @@ fn sidebar_row(
     unit: DistanceUnit,
     locale: &Locale,
     home_timezone: Option<&str>,
+    (section, section_text): (String, String),
 ) -> SidebarRow {
-    let section = workout_local_day_key(&workout.date, workout.timezone.as_deref(), home_timezone);
     let title = workout
         .workout_type
         .clone()
         .unwrap_or_else(|| workout.sport.display_name().to_owned());
     let date_text = fmt_date(&workout.date, locale, home_timezone);
-    let time_text = fmt_time_of_day(&workout.date, locale);
+    let time_of_day = fmt_time_of_day(&workout.date, locale);
+    let time_text = if date_text == section_text {
+        time_of_day.clone()
+    } else {
+        format!("{date_text} {time_of_day}").trim_end().to_owned()
+    };
     let distance_text = fmt_distance_in(workout.distance, unit, locale);
     let pace_text = fmt_pace(workout.pace, locale);
     let is_pb = pb_ids.contains(&workout.id);
@@ -108,13 +123,16 @@ fn sidebar_row(
     if title != sport_name {
         spoken.push(sport_name.to_owned());
     }
-    spoken.extend([date_text.clone(), distance_text.clone(), pace_text.clone()]);
+    spoken.push(date_text);
+    if !time_of_day.is_empty() {
+        spoken.push(time_of_day);
+    }
+    spoken.extend([distance_text.clone(), pace_text.clone()]);
     let accessible_text = spoken.join("; ");
 
     SidebarRow {
         id: workout.id,
         title,
-        date_text,
         time_text,
         distance_text,
         pace_text,
@@ -122,7 +140,7 @@ fn sidebar_row(
         sport_name,
         is_pb,
         section,
-        section_text: String::new(),
+        section_text,
         is_section_start: false,
         accessible_text,
     }
@@ -138,6 +156,24 @@ pub fn normalize_day_key(text: &str) -> Option<Option<String>> {
     }
     rowplay_core::datetime::naive_date_from_key(trimmed)
         .map(|date| Some(date.format("%Y-%m-%d").to_string()))
+}
+
+/// Returns the message id of the mistake in a date-range field, or `None` for
+/// a text that [`normalize_day_key`] accepts.
+#[must_use]
+pub fn day_key_error(text: &str) -> Option<&'static str> {
+    if normalize_day_key(text).is_some() {
+        return None;
+    }
+    let shape = text
+        .trim()
+        .chars()
+        .map(|c| if c.is_ascii_digit() { '0' } else { c });
+    Some(if shape.eq("0000-00-00".chars()) {
+        "workoutList.dateNotReal"
+    } else {
+        "workoutList.dateWrongFormat"
+    })
 }
 
 /// Returns the key that QML uses for the badge style.
@@ -220,7 +256,7 @@ mod tests {
         let rows = demo_rows(DistanceUnit::Metric);
         assert_eq!(rows.len(), mock_workouts().len());
         let first = &rows[0];
-        assert!(!first.date_text.is_empty());
+        assert!(first.time_text.contains(':'));
         assert!(first.distance_text.ends_with("km") || first.distance_text.ends_with(" m"));
         assert!(first.pace_text.contains(':'));
         assert!(!first.accessible_text.is_empty());
@@ -241,7 +277,7 @@ mod tests {
             assert_eq!(
                 parts[parts.len() - 3..],
                 [
-                    row.date_text.as_str(),
+                    row.time_text.as_str(),
                     row.distance_text.as_str(),
                     row.pace_text.as_str()
                 ]
@@ -279,7 +315,7 @@ mod tests {
         );
         let untyped_row = render(&untyped);
         assert_eq!(untyped_row.title, sport);
-        assert_eq!(untyped_row.accessible_text.split("; ").count(), 4);
+        assert_eq!(untyped_row.accessible_text.split("; ").count(), 5);
     }
 
     #[test]
@@ -300,10 +336,12 @@ mod tests {
     }
 
     #[test]
-    fn same_day_workouts_share_a_populated_grouping_role() {
-        let first = mock_workouts()[0].clone();
+    fn same_day_workouts_share_a_heading_and_show_their_times() {
+        let mut first = mock_workouts()[0].clone();
+        first.date = "2026-05-27 18:40:00".to_owned();
         let mut second = first.clone();
         second.id += 1;
+        second.date = "2026-05-27 06:05:00".to_owned();
         let rows = sidebar_rows(
             &[first, second],
             &WorkoutListQuery::default(),
@@ -317,6 +355,28 @@ mod tests {
         assert!(!rows[1].is_section_start);
         assert!(!rows[0].section_text.is_empty());
         assert_eq!(rows[0].section_text, rows[1].section_text);
+        assert_eq!(
+            [&*rows[0].time_text, &*rows[1].time_text],
+            ["18:40", "06:05"]
+        );
+        assert!(rows[1].accessible_text.contains("; 27 May 2026; 06:05; "));
+    }
+
+    #[test]
+    fn a_workout_without_a_time_has_no_time_text() {
+        let mut workout = mock_workouts()[0].clone();
+        workout.date = "2026-05-27".to_owned();
+        let rows = sidebar_rows(
+            &[workout],
+            &WorkoutListQuery::default(),
+            &BTreeSet::new(),
+            DistanceUnit::Metric,
+            &Locale::c(),
+            None,
+        );
+        assert_eq!(rows[0].section_text, "27 May 2026");
+        assert_eq!(rows[0].time_text, "");
+        assert!(!rows[0].accessible_text.contains("; ;"));
     }
 
     #[test]
@@ -349,6 +409,9 @@ mod tests {
         // 23:30 in New York is the next day in Tokyo.
         assert_eq!(utc_row.section, "2024-01-14");
         assert_eq!(tokyo_row.section, "2024-01-15");
+        // The time is that of the monitor, thus it has its own date there.
+        assert_eq!(utc_row.time_text, "23:30");
+        assert_eq!(tokyo_row.time_text, "14 Jan 2024 23:30");
     }
 
     #[test]
@@ -413,6 +476,18 @@ mod tests {
         );
         assert_eq!(normalize_day_key("2024-13-45"), None);
         assert_eq!(normalize_day_key("yesterday"), None);
+    }
+
+    #[test]
+    fn a_refused_day_key_names_its_mistake() {
+        for (text, error) in [
+            ("", None),
+            (" 2024-03-05 ", None),
+            ("2026-02-30", Some("workoutList.dateNotReal")),
+            ("30/02/2026", Some("workoutList.dateWrongFormat")),
+        ] {
+            assert_eq!(day_key_error(text), error, "{text:?}");
+        }
     }
 
     #[test]

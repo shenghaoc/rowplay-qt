@@ -25,7 +25,7 @@ use rowplay_viewmodel::dashboard::{
     recent_pace_domain, recent_pace_series, tiles,
 };
 use rowplay_viewmodel::library::{
-    normalize_day_key, sidebar_rows, sort_field_id, sort_fields, toggle_sort,
+    day_key_error, normalize_day_key, sidebar_rows, sort_field_id, sort_fields, toggle_sort,
 };
 use rowplay_viewmodel::nav::{DetailNavigationState, ReplayUnavailability};
 
@@ -41,9 +41,8 @@ pub(crate) struct SidebarRowItem {
     pub workout_id: i64,
     /// The workout type of the logbook, or the sport name.
     pub title: String,
-    /// The short date in the locale format.
-    pub date_text: String,
-    /// The time of day at the monitor.
+    /// The time of day at the monitor, with its date if the row is under a
+    /// different day.
     pub time_text: String,
     /// The distance in the preferred unit.
     pub distance_text: String,
@@ -371,16 +370,16 @@ impl LibraryBackend {
         self.library_changed();
     }
 
-    /// Returns true if the text of a date field is a date that the range
-    /// accepts. Empty text is no bound.
+    /// Returns the message id of the mistake in the text of a date field, or
+    /// an empty string for a text that the range accepts.
     #[expect(
         clippy::unused_self,
         clippy::needless_pass_by_value,
         reason = "qtbridge gives a slot owned arguments, and a slot is a method"
     )]
     #[qslot]
-    fn is_day_key(&self, text: String) -> bool {
-        normalize_day_key(&text).is_some()
+    fn day_key_error(&self, text: String) -> String {
+        day_key_error(&text).unwrap_or_default().to_owned()
     }
 
     /// Sets the date range. An empty string clears a bound. Returns false if a
@@ -545,7 +544,6 @@ impl LibraryBackend {
             .map(|row| SidebarRowItem {
                 workout_id: row.id,
                 title: row.title,
-                date_text: row.date_text,
                 time_text: row.time_text,
                 distance_text: row.distance_text,
                 pace_text: row.pace_text,

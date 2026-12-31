@@ -2991,6 +2991,24 @@ Toujours bloqué ? La [FAQ](/docs/faq) couvre d'autres cas, et chaque page de ce
         <oldsource>To</oldsource>
         <translation>Au</translation>
     </message>
+    <message id="workoutList.dateFormat">
+        <source></source>
+        <oldsource>YYYY-MM-DD</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>AAAA-MM-JJ</translation>
+    </message>
+    <message id="workoutList.dateWrongFormat">
+        <source></source>
+        <oldsource>Wrong format. Example: %1</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Format incorrect. Exemple : %1</translation>
+    </message>
+    <message id="workoutList.dateNotReal">
+        <source></source>
+        <oldsource>This day does not exist.</oldsource>
+        <extracomment>Desktop supplement: no web key (docs/source-map.md).</extracomment>
+        <translation>Cette date n’existe pas.</translation>
+    </message>
     <message id="workoutList.workoutType">
         <source></source>
         <oldsource>Logbook type</oldsource>

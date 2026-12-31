@@ -31,9 +31,12 @@ ApplicationWindow {
     // The narrowest toolbar that shows all its controls. It is also the content
     // column's minimum, which stops a dragged sidebar.
     readonly property real toolbarMinimumWidth: 4 * Theme.spacingLarge
-                                                + sidebarButton.implicitWidth
+                                                + leadingButtons.implicitWidth
                                                 + sportFilter.implicitWidth
                                                 + trailingButtons.implicitWidth
+
+    /// For the component tests.
+    readonly property alias dashboardButton: dashboardButton
 
     // 0 = dashboard, 1 = workout detail, 2 = settings, 3 = replay.
     property int screenIndex: 0
@@ -208,17 +211,39 @@ ApplicationWindow {
 
                     readonly property bool replayShown: root.screenIndex === 3
 
-                    CommandButton {
-                        id: sidebarButton
+                    RowLayout {
+                        id: leadingButtons
                         visible: !toolbar.replayShown
                         anchors.left: parent.left
                         anchors.leftMargin: Theme.spacingMedium
                         anchors.verticalCenter: parent.verticalCenter
-                        glyph: "sidebar.left"
-                        text: qsTrId("dashboard.sectionWorkoutsEyebrow")
-                        checkable: true
-                        checked: root.sidebarInDrawer ? sidebarDrawer.shown : root.sidebarShown
-                        onClicked: root.toggleSidebar(visualFocus)
+                        spacing: Theme.spacingXSmall
+
+                        CommandButton {
+                            id: sidebarButton
+                            glyph: "sidebar.left"
+                            text: qsTrId("dashboard.sectionWorkoutsEyebrow")
+                            checkable: true
+                            checked: root.sidebarInDrawer ? sidebarDrawer.shown : root.sidebarShown
+                            onClicked: root.toggleSidebar(visualFocus)
+                        }
+
+                        CommandButton {
+                            id: dashboardButton
+                            // At compact, the open drawer covers the dashboard.
+                            readonly property bool current: root.screenIndex === 0
+                                                            && !(root.compactLayout && sidebarDrawer.shown)
+                            glyph: "square.grid.2x2"
+                            text: qsTrId("nav.dashboard")
+                            checkable: true
+                            checked: current
+                            // A click on the button of the open screen must
+                            // not clear its checked state.
+                            onClicked: {
+                                root.showDashboard()
+                                checked = Qt.binding(() => current)
+                            }
+                        }
                     }
 
                     RowLayout {
@@ -259,10 +284,8 @@ ApplicationWindow {
                     // buttons, and as wide as its widest sport.
                     ComboBox {
                         id: sportFilter
-                        readonly property real leadingEdge: sidebarButton.visible
-                                                            ? sidebarButton.x + sidebarButton.width
-                                                              + Theme.spacingLarge
-                                                            : Theme.spacingLarge
+                        readonly property real leadingEdge: leadingButtons.x + leadingButtons.width
+                                                            + Theme.spacingLarge
                         visible: !toolbar.replayShown
                         anchors.verticalCenter: parent.verticalCenter
                         implicitContentWidthPolicy: ComboBox.WidestText

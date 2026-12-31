@@ -75,6 +75,12 @@ QtObject {
                   + " A2 2 0 0 1 4 3 Z M6.5 3 V13",
             fill: ""
         },
+        // Four tiles: the dashboard.
+        "square.grid.2x2": {
+            stroke: "M2.75 2.75 H6.25 V6.25 H2.75 Z M9.75 2.75 H13.25 V6.25 H9.75 Z"
+                  + " M2.75 9.75 H6.25 V13.25 H2.75 Z M9.75 9.75 H13.25 V13.25 H9.75 Z",
+            fill: ""
+        },
         "ellipsis": {
             stroke: "",
             fill: "M3.1 8 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z M6.9 8 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z M10.7 8 a1.1 1.1 0 1 0 2.2 0 a1.1 1.1 0 1 0 -2.2 0 Z"
@@ -114,6 +120,7 @@ QtObject {
         "chevron.left": { mac: "go-previous", windows: "go-previous", other: "go-previous" },
         "sliders": { mac: "preferences-system", windows: "\uE713", other: "" },
         "sidebar.left": { mac: "sidebar.left", windows: "\uE8A0", other: "" },
+        "square.grid.2x2": { mac: "square.grid.2x2", windows: "\uE8A9", other: "" },
         "line.3.horizontal": { mac: "line.3.horizontal", windows: "\uE700", other: "" },
         "magnifyingglass": { mac: "system-search", windows: "system-search", other: "system-search" },
         "arrow.up.arrow.down": { mac: "arrow.up.arrow.down", windows: "\uE8CB", other: "view-sort-ascending" },

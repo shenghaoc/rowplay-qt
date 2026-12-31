@@ -199,6 +199,7 @@ translations.
 
 | Id | Used by | Reason |
 | --- | --- | --- |
+| `workoutList.dateFormat`, `workoutList.dateWrongFormat`, `workoutList.dateNotReal` | `SidebarPanel.qml` | The web has native date inputs. |
 | `settings.reduceMotion` | `SettingsScreen.qml` | The web has no toggle. |
 | `settings.demoMode` | `SettingsScreen.qml` | `common.demoMode` of the web is a lower-case badge. |
 | `common.back` | Replay toolbar, replay overlay | `replay.back` of the web names the dashboard. |
@@ -393,12 +394,13 @@ in the Rust column shows that the port follows Studio.
 | Connected state | Log out button | Text rows | Web | No web key for "Connected". |
 | Unit picker | Metric only | "Metric", "Imperial" | `km`, `mi` | No web key for the words. |
 | Time-zone picker | Grouped `<select>` | Date-picker sheet | Filter field and `ComboBox` (`timezone_matches`), no groups | The pop-up has no section headers. |
-| Date range | Native date inputs | `DatePicker` | Text day keys. A refused field shows `common.tryAgain` and an example. | The web has no key for a bad date. |
+| Date range | Native date inputs | `DatePicker` | Text day keys. The placeholder shows the format, and a refused field shows its mistake. | Qt Quick Controls has no date picker. |
 | Sync failure | — | Status text | `sync.failed`, the error and `sync.retry` | The error alone gave no retry. |
 | Window | Tab title | "RowPlay Studio", 1000×680 | `rowplay`, 480×480 minimum, scaled with the text | The width classes go down to 480 px. |
 | Width classes | One column, mobile drawer | Split view | M3 size classes. Below 840 px the sidebar is a drawer. | ADR 0013. |
 | Shortcuts | Browser | Cmd+1, Cmd+R, Cmd+, | `QKeySequence.StandardKey` where Qt has one | ADR 0013. Each OS keeps its chords. |
 | Access keys | None | None | Alt+letter on Windows and Linux (`Tr.m`) | ADR 0019. The buttons of the screens have none (tracked in #104). |
+| Way to the dashboard | Header navigation | Sidebar | The second button of the toolbar, on each platform. | macOS has no application menu in the toolbar. |
 | Application menu | Header navigation | Native menu bar | macOS: native roles. Windows, Linux: a toolbar menu with About. | The About dialog has the log folder. |
 | macOS Settings title | — | SwiftUI `Settings` | Own translation of Qt's "Preferences..." (`macos_app_menu.rs`) | Qt catalogues have the old wording. |
 | Icons | lucide SVG | SF Symbols | SF Symbols, Segoe Fluent, or SVG on Linux (`Glyphs.iconName`) | ADR 0015. |
@@ -407,7 +409,7 @@ in the Rust column shows that the port follows Studio.
 | Colours | daisyUI themes | System colours | System palette, fitted to contrast floors (`fitContrast`) | ADR 0015. |
 | Typography | SF Pro Rounded | SF Pro Rounded | System font, `tnum`, a text floor | SF Pro is Apple only. |
 | Start selection | — | Default demo workout | Studio | The gate captures use it. |
-| Sidebar dates | "Mar 5, 2026" | "5 Mar 26" | Web | |
+| Sidebar dates | "Mar 5, 2026" in each row | "5 Mar 26" | "Mar 5, 2026" in the heading of the day. A row shows the time of day. | The heading has the date. A row under a different day, from the home time zone, also shows its date. |
 | Day sections | Flat list | Flat list | Sections by local day | Desktop behaviour. |
 | Sport badge | SVG icons | SF Symbols | Own glyphs (`Glyphs.qml`) | No new asset. |
 | "Challenge" tile | None | Tile | None | No web key. |
