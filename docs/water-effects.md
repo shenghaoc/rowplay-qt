@@ -263,13 +263,16 @@ The water walk makes these captures:
 - At the pause in the drive, the mist is on and the two blade leaves are
   below the water plane.
 - After the pause, the particle system unloads, and the application becomes
-  idle: one or two frames start, and then none for 0.9 s after the swap of
-  the last one. The first frame removes the particles. Qt always asks for
-  the second one after it advances an animation. The count starts when the
-  system is unloaded and the 6 frames that the scene draws after each pause
-  are done. It does not start at a fixed time, because these frames come
-  late on a slow renderer. If a slow capture delays the check until after
-  the unload, zero frames are correct too.
+  idle. Since the unload, at least one frame starts: it removes the
+  particles, and it shows that the count operates. Since the settle, two
+  frames start at most, and then none for 0.9 s after the swap of the last
+  one. The settle ends when the system is unloaded and the 6 frames that the
+  scene draws after each pause are done. Zero frames since the settle are
+  correct: the unload can come before the last of the 6 frames, and Qt asks
+  for one more frame only while vsync operates. Thus the bound of two frames
+  can miss one stray frame, and the check also fails on each frame that
+  starts after the settled scene was quiet. The start of the count is not a
+  fixed time, because the frames come late on a slow renderer.
 - The SkiErg walk makes a new system, puts down the trail and bursts at the
   pole plant. Its trail starts 1.6 m behind the skier, 0.02 m above the
   snow.
