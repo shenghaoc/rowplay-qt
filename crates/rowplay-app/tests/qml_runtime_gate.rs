@@ -2860,49 +2860,66 @@ struct BladeLeaf {
 /// Checks the `gate water idle:` line of a paused replay: the particle system
 /// unloads 1 s after the pause, and then the application stops drawing.
 ///
-/// The count starts when the system is unloaded and the frames that the scene
-/// draws after each pause (`settle` in `ReplayScene.qml`) are done. Two frames
-/// can start after that: the frame that removes the particles, and one that Qt
-/// always asks for after it advances an animation
-/// (`QSGThreadedRenderLoop::polishAndSync`). At least one must come, unless
-/// the system unloaded before the hold: a slow capture can delay the hold
-/// until the scene is idle. The bound is a number of frames, thus it is the
-/// same on a slow renderer.
+/// The harness counts the started frames from two times:
+///
+/// - Since the unload, at least one frame must start: the frame that removes
+///   the particles. It also shows that the count operates in this walk.
+/// - Since the settle, two frames can start at most: that same frame, and one
+///   that Qt asks for after it advances an animation
+///   (`QSGThreadedRenderLoop::polishAndSync`). The settle ends when the system
+///   is unloaded and the frames that the scene draws after each pause
+///   (`settle` in `ReplayScene.qml`) are done.
+///
+/// Zero frames since the settle are correct. When the system unloads before
+/// the last frame of the pause, that frame removes the particles. And when Qt
+/// finds that vsync does not operate, as with Xvfb, it advances the animations
+/// from a timer and does not ask for the second frame.
+///
+/// Thus the second bound alone can miss one stray frame. The harness also
+/// counts the frames that start after the settled scene was quiet, and none is
+/// correct.
+///
+/// The bounds are numbers of frames, thus they are the same on a slow
+/// renderer.
 fn check_idle(line: &str) -> Result<(), String> {
     let parsed = line.strip_prefix("idle, unloaded ").and_then(|rest| {
-        let (when, rest) = rest.split_once(", frames ")?;
-        let (frames, _) = rest.split_once(';')?;
-        Some((when, frames.parse::<u32>().ok()?))
+        let (when, rest) = rest.split_once(", frames since the unload ")?;
+        let (unload, rest) = rest.split_once(", since the settle ")?;
+        let (settle, rest) = rest.split_once(", strays ")?;
+        let (strays, _) = rest.split_once(';')?;
+        let count = |text: &str| text.parse::<u32>().ok();
+        Some((when, count(unload)?, count(settle)?, count(strays)?))
     });
-    let Some((when, frames)) = parsed else {
+    let Some((when, since_unload, since_settle, strays)) = parsed else {
         return Err(format!(
             "a paused replay does not stop drawing, or keeps its particle system: {line:?}"
         ));
     };
-    let least = if when == "before the hold" {
-        0
-    } else {
-        let in_time = when
+    let in_time = when == "before the hold"
+        || when
             .strip_prefix("after ")
             .and_then(|rest| rest.strip_suffix(" ms"))
             .and_then(|ms| ms.parse::<u32>().ok())
             .is_some_and(|ms| ms < 2400);
-        if !in_time {
-            return Err(format!(
-                "a paused replay unloads its particle system too late: {line:?}"
-            ));
-        }
-        1
-    };
+    if !in_time {
+        return Err(format!(
+            "a paused replay unloads its particle system too late: {line:?}"
+        ));
+    }
     if !line.contains(", system none,") {
         return Err(format!(
             "a paused replay keeps its particle system: {line:?}"
         ));
     }
-    if !(least..=2).contains(&frames) {
+    if since_unload == 0 {
         return Err(format!(
-            "a paused replay must draw {least} to 2 frames after it settles: \
-             {line:?}"
+            "no frame removed the particles of a paused replay, or the frame count does not \
+             operate: {line:?}"
+        ));
+    }
+    if since_settle > 2 || strays > 0 {
+        return Err(format!(
+            "a paused replay must draw 2 frames at most after it settles, and no stray: {line:?}"
         ));
     }
     Ok(())
@@ -2910,30 +2927,43 @@ fn check_idle(line: &str) -> Result<(), String> {
 
 #[test]
 fn a_paused_replay_is_idle_after_two_frames_at_most() {
-    let line = |head: &str| format!("{head}; on true, per catch 7, system none, catches 1");
-    for good in [
-        "idle, unloaded after 1131 ms, frames 1",
-        "idle, unloaded after 1131 ms, frames 2",
+    let line = |when: &str, unload: u32, settle: u32, strays: u32| {
+        format!(
+            "{when}, frames since the unload {unload}, since the settle {settle}, \
+             strays {strays}; on true, \
+             per catch 7, system none, catches 1"
+        )
+    };
+    for (when, unload, settle) in [
+        ("idle, unloaded after 1131 ms", 1, 1),
+        ("idle, unloaded after 1131 ms", 2, 2),
+        // The unload came before the last frame of the settle.
+        ("idle, unloaded after 219 ms", 1, 0),
+        ("idle, unloaded after 0 ms", 4, 0),
         // A slow capture: the scene was idle before the hold.
-        "idle, unloaded before the hold, frames 0",
-        "idle, unloaded before the hold, frames 2",
+        ("idle, unloaded before the hold", 2, 0),
     ] {
-        assert_eq!(check_idle(&line(good)), Ok(()));
+        assert_eq!(check_idle(&line(when, unload, settle, 0)), Ok(()));
     }
-    for bad in [
-        "idle, unloaded after 1131 ms, frames 0",
-        "idle, unloaded after 1131 ms, frames 3",
-        "idle, unloaded after 2400 ms, frames 2",
-        "idle, unloaded before the hold, frames 3",
-        "not idle, unloaded before the hold, frames 0",
-        "not idle, unloaded after 1131 ms, frames 2",
-        "not idle, not unloaded, frames 0",
+    for (when, unload, settle, strays) in [
+        // One stray frame, which the bound of two frames does not find.
+        ("idle, unloaded after 319 ms", 2, 2, 1),
+        // The count does not operate.
+        ("idle, unloaded after 219 ms", 0, 0, 0),
+        ("idle, unloaded before the hold", 0, 0, 0),
+        ("idle, unloaded after 1131 ms", 3, 3, 0),
+        ("idle, unloaded before the hold", 5, 3, 0),
+        ("idle, unloaded after 2400 ms", 2, 2, 0),
+        ("not idle, unloaded before the hold", 1, 0, 0),
+        ("not idle, unloaded after 1131 ms", 2, 2, 0),
+        ("not idle, not unloaded", 1, 0, 0),
     ] {
-        assert!(check_idle(&line(bad)).is_err(), "{bad} must fail");
+        let bad = line(when, unload, settle, strays);
+        assert!(check_idle(&bad).is_err(), "{bad} must fail");
     }
-    let kept =
-        "idle, unloaded after 1131 ms, frames 2; on true, system allocated 52/52/112, catches 1";
-    assert!(check_idle(kept).is_err());
+    let kept = line("idle, unloaded after 1131 ms", 2, 2, 0)
+        .replace("system none", "system allocated 52/52/112");
+    assert!(check_idle(&kept).is_err());
 }
 
 fn parse_blade_leaf(text: &str) -> Option<(String, BladeLeaf)> {
